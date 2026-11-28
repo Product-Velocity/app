@@ -1,7 +1,7 @@
 import { formatDate, PROFILE_STALE_DAYS, summarizeProfile, type ProfileSections } from "@pv/domain";
 import { requireWorkspace } from "@/lib/session";
 import { ProfileForm } from "./form";
-import { BrandCard, type BrandRow } from "./brand-card";
+import { BrandCard, type BrandRow, type ThemeRow } from "./brand-card";
 import { hasFeature } from "@/lib/entitlements";
 import { supabaseFileStore } from "@/lib/files/store";
 
@@ -26,6 +26,7 @@ export default async function CompanyProfilePage() {
   const brandRaw = (b as (Omit<BrandRow, "has_logo"> & { logo_path: string | null }) | null) ?? null;
   let logoDataUrl: string | null = null;
   if (brandRaw?.logo_path) { const bytes = await supabaseFileStore().get(brandRaw.logo_path).catch(() => null); if (bytes) logoDataUrl = `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`; }
+  const { data: themeRows } = await supabase.from("workspace_brand_files").select("kind, file_name, theme").eq("tenant_id", active.tenantId).order("kind");
   const brand: BrandRow | null = brandRaw ? { ...brandRaw, has_logo: !!brandRaw.logo_path } : null;
   const brandAllowed = await hasFeature(supabase, active.tenantId, "branding");
   return (
@@ -46,7 +47,7 @@ export default async function CompanyProfilePage() {
         </p>
         <ProfileForm sections={(row?.sections ?? {}) as Record<string, string>} version={row?.version ?? null} canEdit={isAdmin} status={sum.state} />
       </div>
-      {brandAllowed ? <BrandCard brand={brand} companyUrl={url} logoDataUrl={logoDataUrl} canEdit={isAdmin && !active.platform} /> : (
+      {brandAllowed ? <BrandCard brand={brand} companyUrl={url} logoDataUrl={logoDataUrl} canEdit={isAdmin && !active.platform} themes={(themeRows ?? []) as ThemeRow[]} tenantId={active.tenantId} /> : (
         <section className="card stack" id="brand"><h2>Brand</h2><p className="muted">Company branding is not part of this workspace&apos;s plan.</p></section>
       )}
     </div>

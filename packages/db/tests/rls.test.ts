@@ -436,6 +436,16 @@ const probes: Probe[] = [
     ],
   },
   {
+    table: "workspace_brand_files",
+    tenantColumn: "tenant_id",
+    attacks: (v, a) => [
+      { sql: "update public.workspace_brand_files set file_name = 'pwned' where tenant_id = $1", params: [v.tenantId] },
+      { sql: "delete from public.workspace_brand_files where tenant_id = $1", params: [v.tenantId] },
+      { sql: "insert into public.workspace_brand_files (tenant_id, kind, file_name, storage_path, sha256, size_bytes) values ($1, 'docx', 'x', 'brand/x/files/y.docx', repeat('a', 64), 10)", params: [v.tenantId] },
+      { sql: "update public.workspace_brand_files set tenant_id = $1 where tenant_id = $2", params: [v.tenantId, a.tenantId] },
+    ],
+  },
+  {
     table: "alignment_rank_reasons",
     tenantColumn: "tenant_id",
     attacks: (v, a) => [
