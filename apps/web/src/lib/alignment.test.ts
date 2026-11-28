@@ -50,3 +50,19 @@ describe("consent wording names product managers (issue #592)", () => {
     expect(CONSENT_VERSION >= "2026-11-v2").toBe(true);
   });
 });
+
+describe("voterStartCopy (#756)", () => {
+  it("gives second-person welcoming copy and method bullets for all four methods", async () => {
+    const { METHODS, voterStartCopy } = await import("./alignment");
+    for (const m of METHODS) {
+      const c = voterStartCopy(m.value, { itemCount: 3, coinsTotal: 100, coinsMax: 30 });
+      expect(c.eyebrow).toBe("Shape what comes next");
+      expect(c.pills[0]).toBe("3 initiatives");
+      expect(c.intro).toContain("your perspective");
+      expect(c.bullets.length).toBeGreaterThanOrEqual(2);
+      expect(c.reassurance).toContain("Anonymous to other participants");
+    }
+    expect(voterStartCopy("coins", { itemCount: 4, coinsTotal: 50, coinsMax: 20 }).bullets[0]!.text).toContain("20 coins");
+    expect(voterStartCopy("top5_duels", { itemCount: 3, coinsTotal: 100, coinsMax: 30 }).bullets[0]!.text).toContain("3 initiatives");
+  });
+});

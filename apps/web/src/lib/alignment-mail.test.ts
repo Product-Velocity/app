@@ -29,19 +29,24 @@ describe("parseParticipants", () => {
 });
 
 describe("buildParticipantEmail", () => {
-  const ctx = { name: "Ann <b>", session: "Q1 priorities", closesAt: "2026-11-30T17:00:00Z", link: "https://pv.example/a/TOKEN", unsubscribe: "https://pv.example/a/TOKEN/unsubscribe" };
-  it("fills the placeholders, always adds the personal link and escapes what people wrote", () => {
+  const ctx = { name: "Ann<b> Smith", session: "Q1 priorities", closesAt: "2026-11-30T17:00:00Z", link: "https://pv.example/a/TOKEN", unsubscribe: "https://pv.example/a/TOKEN/unsubscribe" };
+  it("fills the placeholders, uses <firstname> in subject, adds the personal link and escapes what people wrote", () => {
     const e = buildParticipantEmail({ kind: "invitation", ...DEFAULT_TEXT.invitation }, ctx);
-    expect(e.subject).toBe("Help us decide what comes first: Q1 priorities");
-    expect(e.text).toContain("Hello Ann <b>,");
+    expect(e.subject).toBe("Ann<b>, help us decide what comes first: Q1 priorities");
+    expect(e.text).toContain("Hi Ann<b>,");
     expect(e.text).toContain("Voting closes on 30 November 2026");
     expect(e.text).toContain("https://pv.example/a/TOKEN");
-    expect(e.html).toContain("Hello Ann &lt;b&gt;,");
+    expect(e.html).toContain("Hi Ann&lt;b&gt;,");
     expect(e.html).not.toContain("<b>");
     // the branded frame carries one logo (issue #370); never any other image, pixel or tracking
     expect([...e.html.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual(["https://productvelocity.app/email/logo.png"]);
     expect(e.html).not.toMatch(/pixel|track/i);
     expect(e.text).not.toContain("Stop them here");
+  });
+  it("falls back cleanly without a leading 'there,' when a participant has no name", () => {
+    const e = buildParticipantEmail({ kind: "invitation", ...DEFAULT_TEXT.invitation }, { ...ctx, name: null });
+    expect(e.subject).toBe("Help us decide what comes first: Q1 priorities");
+    expect(e.text).toContain("Hi there,");
   });
   it("puts the link once even when the writer used {{link}}, and a reminder offers to stop reminders", () => {
     const e = buildParticipantEmail({ kind: "reminder", subject: "Reminder", body: "Go to {{link}} now" }, ctx);

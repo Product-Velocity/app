@@ -1,4 +1,4 @@
-import { cardRows } from "@/lib/voter-card";
+import { cardRows, stripBusinessLineFromSummary } from "@/lib/voter-card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MarkdownPreview } from "@/features/portfolio/markdown-preview";
@@ -26,8 +26,8 @@ export default async function AlignmentSessionPage({ params, searchParams }: { p
   await supabase.rpc("alignment_close_due", { p_tenant: active.tenantId });
   const { data: s } = await supabase.from("alignment_sessions").select("*").eq("tenant_id", active.tenantId).eq("id", id).maybeSingle();
   if (!s) notFound();
-  const { data: itemRows } = await supabase.from("alignment_items").select("item_id, position, shown_name, shown_summary, shown_value_proposition, shown_business_line, shown_business_value, shown_effort, snapshot_at").eq("tenant_id", active.tenantId).eq("session_id", id).order("position");
-  const items = (itemRows ?? []) as { item_id: string | null; position: number; shown_name: string | null; shown_summary: string | null; shown_value_proposition: string | null; shown_business_line: string | null; shown_business_value: number | string | null; shown_effort: string | null; snapshot_at: string | null }[];
+  const { data: itemRows } = await supabase.from("alignment_items").select("item_id, position, shown_name, shown_summary, shown_value_proposition, shown_business_line, shown_value_type, shown_business_value, shown_effort, snapshot_at").eq("tenant_id", active.tenantId).eq("session_id", id).order("position");
+  const items = (itemRows ?? []) as { item_id: string | null; position: number; shown_name: string | null; shown_summary: string | null; shown_value_proposition: string | null; shown_business_line: string | null; shown_value_type: string | null; shown_business_value: number | string | null; shown_effort: string | null; snapshot_at: string | null }[];
   const { data: tenantRow } = await supabase.from("tenants").select("currency").eq("id", active.tenantId).maybeSingle();
   const currency = (tenantRow as { currency: string | null } | null)?.currency ?? null;
   const voterFields = ((s.voter_fields as string[] | null) ?? []);
@@ -35,11 +35,11 @@ export default async function AlignmentSessionPage({ params, searchParams }: { p
   const { data: brandRow } = await supabase.from("workspace_brand").select("status, use_on_voting, primary_color").eq("tenant_id", active.tenantId).maybeSingle();
   const brandAvailable = (brandRow as { status: string; use_on_voting: boolean; primary_color: string | null } | null)?.status === "confirmed" && (brandRow as { use_on_voting: boolean } | null)?.use_on_voting === true && !!(brandRow as { primary_color: string | null } | null)?.primary_color;
   // before the session opens the preview reads the initiatives live (customer-safe fields only); after, it shows the frozen snapshot
-  let shown = items.map((i) => ({ name: i.shown_name, summary: i.shown_summary, value: i.shown_value_proposition, id: i.item_id, more: cardRows({ businessLine: i.shown_business_line, businessValue: i.shown_business_value, effort: i.shown_effort }, currency) }));
+  let shown = items.map((i) => ({ name: i.shown_name, summary: i.shown_summary, value: i.shown_value_proposition, id: i.item_id, more: cardRows({ businessLine: i.shown_business_line, valueType: i.shown_value_type, businessValue: i.shown_business_value, effort: i.shown_effort }, currency) }));
   if (s.status === "draft" && items.length > 0) {
-    const { data: live } = await supabase.from("items").select("id, initiative_name, summary, value_proposition, business_line, value_12m, effort").eq("tenant_id", active.tenantId).in("id", items.map((i) => i.item_id).filter((x): x is string => !!x));
-    const by = new Map(((live ?? []) as { id: string; initiative_name: string; summary: string | null; value_proposition: string | null; business_line: string | null; value_12m: number | string | null; effort: string | null }[]).map((r) => [r.id, r]));
-    shown = items.map((i) => { const r = i.item_id ? by.get(i.item_id) : undefined; return { id: i.item_id, name: r?.initiative_name ?? null, summary: r?.summary ?? null, value: r?.value_proposition ?? null, more: cardRows({ businessLine: voterFields.includes("business_line") ? r?.business_line ?? null : null, businessValue: voterFields.includes("business_value") ? r?.value_12m ?? null : null, effort: voterFields.includes("effort") ? r?.effort ?? null : null }, currency) }; });
+    const { data: live } = await supabase.from("items").select("id, initiative_name, summary, value_proposition, business_line, value_type, value_12m, effort").eq("tenant_id", active.tenantId).in("id", items.map((i) => i.item_id).filter((x): x is string => !!x));
+    const by = new Map(((live ?? []) as { id: string; initiative_name: string; summary: string | null; value_proposition: string | null; business_line: string | null; value_type: string | null; value_12m: number | string | null; effort: string | null }[]).map((r) => [r.id, r]));
+    shown = items.map((i) => { const r = i.item_id ? by.get(i.item_id) : undefined; return { id: i.item_id, name: r?.initiative_name ?? null, summary: r?.summary ?? null, value: r?.value_proposition ?? null, more: cardRows({ businessLine: voterFields.includes("business_line") ? r?.business_line ?? null : null, valueType: voterFields.includes("business_value_type") ? r?.value_type ?? null : null, businessValue: voterFields.includes("business_value") ? r?.value_12m ?? null : null, effort: voterFields.includes("effort") ? r?.effort ?? null : null }, currency) }; });
   }
   const state = s.status as SessionState;
   const method = METHODS.find((m) => m.value === s.method)!;
@@ -94,19 +94,22 @@ export default async function AlignmentSessionPage({ params, searchParams }: { p
         ) : <p className="muted">No consent step: voters press Start voting. Your company&apos;s own policies apply.</p>}
         <p><strong>{method.label}.</strong> {method.help}{s.method === "coins" ? ` You have ${s.coins_total} coins, at most ${s.coins_max_per_item} on one initiative.` : ""}</p>
         <ol className="plain-list">
-          {shown.map((i, n) => (
-            <li key={i.id ?? n}>
-              <strong>{i.name ?? "Initiative"}</strong>
-              {i.summary && <MarkdownPreview text={i.summary} />}
-              {i.value && <p className="muted">{i.value}</p>}
-              {i.more.length > 0 && (
-                <details className="ballot-more">
-                  <summary>More about this initiative</summary>
-                  <dl>{i.more.map((r) => <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>
-                </details>
-              )}
-            </li>
-          ))}
+          {shown.map((i, n) => {
+            const line = i.more.find((r) => r.label === "Business Line")?.value;
+            const summary = stripBusinessLineFromSummary(i.summary, line);
+            return (
+              <li key={i.id ?? n}>
+                <strong>{i.name ?? "Initiative"}</strong>
+                {i.more.length > 0 && (
+                  <div className="admin-voter-pills">
+                    {i.more.map((r) => <span key={r.label} className="admin-voter-pill">{r.pill ?? r.value}</span>)}
+                  </div>
+                )}
+                {summary && <MarkdownPreview text={summary} />}
+                {i.value && <p className="muted">{i.value}</p>}
+              </li>
+            );
+          })}
         </ol>
         <p className="muted">Groups: {groups.map((g) => g.name).join(", ")} · {s.show_results ? "Participants see the anonymous results after the session closes." : "Participants do not see results."}</p>
       </div>

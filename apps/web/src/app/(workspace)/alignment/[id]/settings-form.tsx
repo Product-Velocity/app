@@ -75,8 +75,8 @@ export function SettingsForm({ session, locked, brandAvailable }: { session: Ses
           )}
         </fieldset>
         <fieldset className="stack">
-          <legend>What voters can open under &ldquo;More&rdquo; on each initiative</legend>
-          <p className="muted">Voters always see the name, summary and value proposition. The card is closed until they open it. Only what you tick is copied when the session opens, and it cannot change afterwards.</p>
+          <legend>Pills shown below each initiative name</legend>
+          <p className="muted">Voters always see the name, summary and value proposition in full. Ticked fields appear as pills below each initiative&apos;s name. Only what you tick is copied when the session opens, and it cannot change afterwards.</p>
           <input type="hidden" name="voter_fields_present" value="1" />
           {VOTER_FIELDS.map((f) => (
             <label key={f.key} className="check"><input type="checkbox" name="voter_fields" value={f.key} defaultChecked={session.voterFields.includes(f.key)} /> {f.label}{f.commercial && <span className="muted"> (commercial: voters will see the number)</span>}</label>

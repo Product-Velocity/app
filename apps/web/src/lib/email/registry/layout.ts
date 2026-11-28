@@ -37,7 +37,9 @@ export function renderHtml(i: LayoutInput): string {
   const b = i.brand ?? null;
   const btn = b ? escapeHtml(b.color) : "#2270ed", btnText = b ? escapeHtml(b.onColor) : "#ffffff", link = b ? escapeHtml(b.linkColor) : "#1a56c4";
   const header = b
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${b.logoUrl ? `<td style="padding-right:12px;"><img src="${escapeHtml(b.logoUrl)}" height="48" alt="" style="display:block;border:0;height:48px;width:auto;max-width:200px;"></td>` : ""}<td style="font-family:${FONT};font-size:20px;line-height:24px;font-weight:600;letter-spacing:-0.01em;color:#111827;">${escapeHtml(b.name)}</td></tr></table>`
+    ? b.logoUrl
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td><img src="${escapeHtml(b.logoUrl)}" alt="${escapeHtml(b.name)}" style="display:block;border:0;width:auto;height:auto;max-width:200px;max-height:36px;"></td></tr></table>`
+      : `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="font-family:${FONT};font-size:20px;line-height:24px;font-weight:600;letter-spacing:-0.01em;color:#111827;">${escapeHtml(b.name)}</td></tr></table>`
     : `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-right:12px;"><img src="${escapeHtml(i.siteUrl)}/email/logo.png" width="48" height="48" alt="" style="display:block;border:0;height:48px;width:48px;"></td><td style="font-family:${FONT};font-size:20px;line-height:24px;font-weight:600;letter-spacing:-0.01em;color:#111827;">Product Velocity</td></tr></table>`;
   const signoff = b ? `<strong style="color:#111827;font-weight:600;">${escapeHtml(b.name)}</strong>` : `<strong style="color:#111827;font-weight:600;">Product Velocity</strong><br>${TAGLINE}`;
   return `<!doctype html>
