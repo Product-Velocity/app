@@ -610,6 +610,7 @@ export const AGENT_GUIDES: Record<"claude" | "chatgpt" | "gemini", AgentGuide> =
         ["PRD authoring (pv-prd)", "Ask \"Write a PRD for [feature]\" or /pv-prd", "Drafts 4D PRD, asks for team/KRs in one grouped batch, diff preview, and saves AI draft to Spec tab with safe tracker extract"],
         ["Opportunity discovery (pv-discovery)", "Ask \"Run discovery on [topic]\" or /pv-discovery", "Evaluates candidate solutions, checks evidence depth, and prepares Gate A decision dossier"],
         ["Company & partner research (pv-company)", "Ask \"Research the company\" or /pv-company", "Drafts company profile, competitor context, and glossary for workspace admin confirmation"],
+        ["Skills (pv-)", `Pick a pv- prompt in the menu (${SKILL_LIST}; pv-help lists them) with an initiative code where the skill needs one, your own words and optionally draft = true (the report skills take format = email, slides, document, slack or chat)`, "A document (on the initiative, or in Documents for company-level skills) saved as an AI draft, or for pv-weekly and pv-release-notes a report in the format you choose; nothing is saved when you ask for a draft only"],
         ["Roadmap & portfolio queries", "Ask in natural language (e.g. \"Which Q3 initiatives are stalled?\")", "Real-time roadmap intelligence, dependencies, and dry-run proposal diffs"],
       ],
     },
