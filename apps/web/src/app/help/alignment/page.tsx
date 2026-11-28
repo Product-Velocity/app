@@ -68,9 +68,9 @@ export default function AlignmentPage() {
         <HelpCards
           columns={4}
           items={[
-            { number: "01", title: "Set up", text: "Choose the initiatives, the method, the groups (such as role, region or customer type), how groups are weighted, when it closes and how long personal data is kept." },
-            { number: "02", title: "Invite", text: "Add participants. An AI co-worker can draft the invitation. Nothing is sent until you confirm." },
-            { number: "03", title: "Vote", text: "Each person opens their link on a phone or computer, gives consent and votes. They can change their vote until the session closes." },
+            { number: "01", title: "Set up", text: "Choose the initiatives, the method, the groups (such as role, region or customer type), which pills show on each card, when it closes and how long personal data is kept, then check the voter preview." },
+            { number: "02", title: "Open and invite", text: "Add participants, then open the session and write your invitation in one step. An AI co-worker can also draft the invitation; nothing is sent until you confirm." },
+            { number: "03", title: "Vote", text: "Each person opens their personal link on a phone or computer and votes (accepting consent first only when you switched that step on). They can change their vote until the session closes." },
             { number: "04", title: "Close and read", text: "Closing stores a snapshot of the results. Who voted is visible to admins; what each person voted is shown only through Show names, which admins and product managers (the Creator role) can use once the session has closed. It asks for a reason and is logged. Participants are told this before they vote." },
           ]}
         />
