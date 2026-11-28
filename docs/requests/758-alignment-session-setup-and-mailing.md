@@ -2,6 +2,7 @@
 issue: 758
 status: done
 logged: 2026-11-28
+done: 2026-11-28
 title: Redesign alignment session setup into numbered steps, fix inputs, add combined open & invite, and improve mailing composer
 ---
 Ashu, 2026-11-28: fix the alignment session setup page and the write-invitation/send page:
