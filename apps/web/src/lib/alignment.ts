@@ -80,3 +80,72 @@ export const CONSENT_LINES = [
   "Workspace admins and product managers (people with the Creator role) can see who gave which answers.",
   "Your personal data is deleted after the retention period; the anonymous results stay.",
 ];
+
+export type VoterStartCopy = {
+  eyebrow: string;
+  pills: string[];
+  intro: string;
+  howTitle: string;
+  howIntro: string;
+  bullets: { term: string; text: string }[];
+  reassurance: string;
+};
+
+/** Warm, second-person start-screen copy for all four voting methods (#756). */
+export function voterStartCopy(method: Method, opts: { itemCount: number; coinsTotal: number; coinsMax: number }): VoterStartCopy {
+  const n = Math.max(1, opts.itemCount);
+  const mins = method === "ice" || method === "top5_duels" ? Math.max(2, Math.ceil(n * 0.6)) : Math.max(2, Math.ceil(n * 0.45));
+  const pills = [`${n} ${n === 1 ? "initiative" : "initiatives"}`, `About ${mins} minutes`];
+  const base = {
+    eyebrow: "Shape what comes next",
+    pills,
+    intro:
+      "We're deciding where to focus next, and your perspective makes the plan stronger. Read through the initiatives and tell us what matters most from where you sit — there are no wrong answers.",
+    howTitle: "How your vote works",
+    reassurance: "Saves automatically as you go · Anonymous to other participants",
+  };
+
+  if (method === "moscow") {
+    return {
+      ...base,
+      howIntro: "Give every initiative one honest call:",
+      bullets: [
+        { term: "Must", text: "Essential right now — we cannot succeed without it" },
+        { term: "Should", text: "High value — bring it in if we possibly can" },
+        { term: "Could", text: "Worth doing if there is room left" },
+        { term: "Won't", text: "Leave out for this round" },
+      ],
+    };
+  }
+  if (method === "coins") {
+    return {
+      ...base,
+      howIntro: `You have ${opts.coinsTotal} coins to back the work you believe in most:`,
+      bullets: [
+        { term: "Back conviction", text: `Put up to ${opts.coinsMax} coins on a single initiative that really matters` },
+        { term: "Or spread them", text: "Split coins across several strong contenders" },
+        { term: `Spend all ${opts.coinsTotal}`, text: "Once every coin is placed, your vote is ready to send" },
+      ],
+    };
+  }
+  if (method === "ice") {
+    return {
+      ...base,
+      howIntro: "Rate each initiative from 1 to 10 on three quick sliders — go with your gut:",
+      bullets: [
+        { term: "Impact", text: "How big a difference will this make if we ship it?" },
+        { term: "Confidence", text: "How sure are you it will deliver that result?" },
+        { term: "Ease", text: "How straightforward does it look to get done?" },
+      ],
+    };
+  }
+  const k = Math.min(5, n);
+  return {
+    ...base,
+    howIntro: "Two quick steps — no need to agonise over a long ranked list:",
+    bullets: [
+      { term: "1. Pick your favourites", text: `Choose the ${k} ${k === 1 ? "initiative" : "initiatives"} that matter most to you` },
+      { term: "2. Quick head-to-heads", text: "We show them two at a time; tap the winner in each pair and we build your order" },
+    ],
+  };
+}

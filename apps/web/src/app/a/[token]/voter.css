@@ -1,5 +1,5 @@
 /*
- * Voting screens (issue #749). Product Velocity brand guide: white and light grey surfaces, hairline borders, one accent (--brand) for fills and focus,
+ * Voting screens (issues #749, #756). Product Velocity brand guide: white and light grey surfaces, hairline borders, one accent (--brand) for fills and focus,
  * --brand-strong for brand-coloured text, IBM Plex Sans, radius tokens, shadow only on the floating bars. A voter is not a daily user, so the type is the
  * website scale (16px) rather than the 13px app scale. Everything here is scoped to .voter so nothing leaks into the app.
  * A workspace brand (issue #750) replaces --brand, --brand-strong, --brand-tint and --on-brand on the .voter element; nothing below hard-codes a colour.
@@ -13,27 +13,27 @@
 .voter-header { background: var(--bg); border-bottom: 1px solid var(--border); }
 .voter-header-inner { max-width: 720px; margin: 0 auto; padding: 12px 16px; min-height: 56px; display: flex; align-items: center; }
 .voter-brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.voter-logo { display: block; height: 32px; width: auto; max-width: 160px; object-fit: contain; flex: none; }
+.voter-logo { display: block; height: 32px; width: auto; max-width: 180px; object-fit: contain; flex: none; }
 .voter-brand-name { font: 600 16px/20px var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); color: var(--ink); overflow-wrap: anywhere; }
 
 .voter-main { max-width: 720px; margin: 0 auto; padding: 24px 16px 96px; }
-.voter-panel { display: grid; gap: 16px; }
+.voter-panel { display: grid; gap: 16px; overflow-anchor: none; }
 .voter-panel > * { margin: 0; }
-.voter-eyebrow { font: 500 12px/16px var(--font-mono, "IBM Plex Mono", ui-monospace, monospace); letter-spacing: 0.06em; text-transform: uppercase; color: var(--brand-strong); }
+.voter-eyebrow { font: 600 12px/16px var(--font-mono, "IBM Plex Mono", ui-monospace, monospace); letter-spacing: 0.06em; text-transform: uppercase; color: var(--brand-strong); }
 .voter h1 { font: 600 24px/30px var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); letter-spacing: 0; color: var(--ink); overflow-wrap: anywhere; }
 .voter p, .voter li { overflow-wrap: anywhere; }
 .voter .stack { display: grid; gap: 16px; }
 .voter ul { margin: 0; padding-left: 20px; }
 
-/* controls: 44px tap targets, hairline borders, brand fill for the one main action */
-.voter .btn { min-height: 44px; height: auto; padding: 8px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); font: 600 15px/22px var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+/* controls: 44px tap targets, hairline borders, brand fill for the one main action; position: relative anchors .sr-only inside the button so focusing never jumps scroll */
+.voter .btn { position: relative; min-height: 44px; height: auto; padding: 8px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); font: 600 15px/22px var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .voter .btn:hover { background: var(--surface-muted); }
 .voter .btn-primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .voter .btn-primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); }
 .voter .btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .voter .btn:disabled { background: var(--surface-muted); border-color: var(--border); color: var(--ink-subtle); cursor: not-allowed; }
 /* the big choice and step buttons: bold words and a stronger outline, the same on every method */
-.voter .ballot-big { min-height: 52px; border-width: 2px; font-weight: 700; }
+.voter .ballot-big { min-height: 50px; border-width: 2px; font-weight: 700; }
 .voter .ballot-big:disabled { border-width: 2px; }
 .voter input[type="number"] { min-height: 44px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); font: inherit; text-align: center; }
 .voter .notice { padding: 12px 16px; border-radius: var(--radius-md); background: var(--brand-tint); border: 1px solid var(--brand-tint); color: var(--ink); }
@@ -41,12 +41,27 @@
 .voter .error { padding: 12px 16px; border-radius: var(--radius-md); background: var(--health-bad-bg); color: var(--health-bad-fg); }
 .voter .success { padding: 12px 16px; border-radius: var(--radius-md); background: var(--health-good-bg); color: var(--health-good-fg); }
 
+/* vote-button-coloured pills shown below the initiative title and on the start screen */
+.voter .voter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.voter .voter-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--brand); color: var(--on-brand); font: 600 12px/18px var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); }
+
+/* start-voting screen */
+.voter .voter-how-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); }
+.voter .voter-how-card > * { margin: 0; }
+.voter .voter-how-title { font: 600 16px/22px var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); color: var(--ink); }
+.voter .voter-how-intro { font-size: 15px; line-height: 22px; color: var(--ink-muted); }
+.voter .voter-how-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.voter .voter-how-list li { display: flex; align-items: baseline; gap: 8px; font-size: 15px; line-height: 22px; color: var(--ink); }
+.voter .voter-how-list li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--brand); transform: translateY(-2px); }
+.voter .voter-start-btn { width: 100%; }
+.voter .voter-reassurance { font-size: 13px; line-height: 20px; color: var(--ink-muted); text-align: center; }
+
 /* the ballot */
-.voter .ballot { display: grid; gap: 16px; }
-.voter .ballot-sticky { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--border); font-weight: 600; }
-.voter .ballot-card { position: relative; display: grid; gap: 8px; padding: 16px 16px 16px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); }
+.voter .ballot { display: grid; gap: 16px; overflow-anchor: none; }
+.voter .ballot-card { position: relative; display: grid; gap: 10px; padding: 16px 16px 16px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); }
 .voter .ballot-card > * { margin: 0; }
-.voter .ballot-card > strong { font: 600 17px/24px var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); }
+.voter .ballot-card-head { display: grid; gap: 6px; }
+.voter .ballot-card-head > strong { font: 600 17px/24px var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); }
 /* selection is shown by the capsule and a filled button with its words, never by colour alone (brand guide, pill motif) */
 .voter .ballot-card.selected { border-color: var(--brand); background: var(--brand-tint); }
 .voter .ballot-card.selected::before { content: ""; position: absolute; left: 8px; top: 18px; width: 4px; height: 16px; border-radius: var(--radius-pill); background: var(--brand); }
@@ -57,15 +72,16 @@
 .voter .ballot-meter > span { display: block; height: 100%; background: var(--brand); border-radius: var(--radius-pill); }
 .voter .ballot-card.selected .ballot-meter { background: var(--bg); }
 /* the app styles every input at width 100% with a three-part selector, so this one is as specific */
-.voter .ballot-stepper input[type="number"][inputmode="numeric"] { width: 100%; min-height: 52px; border-width: 2px; font: 700 24px/1 var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); }
+.voter .ballot-stepper input[type="number"][inputmode="numeric"] { width: 100%; min-height: 50px; border-width: 2px; font: 700 24px/1 var(--font-sans, "IBM Plex Sans", system-ui, sans-serif); }
 .voter .ballot-card.selected .ballot-stepper input[type="number"][inputmode="numeric"] { border-color: var(--brand); color: var(--brand-strong); }
 .voter .ballot-slider { display: grid; gap: 4px; }
 .voter .ballot-slider input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--brand); }
 .voter .ballot-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .voter .ballot-choices .btn { width: 100%; }
-.voter .ballot-submit { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 12px 16px; background: var(--bg); border-top: 1px solid var(--border); box-shadow: var(--shadow-float); display: grid; gap: 8px; }
+.voter .ballot-submit { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 10px 16px; background: var(--bg); border-top: 1px solid var(--border); box-shadow: var(--shadow-float); display: grid; gap: 8px; }
 .voter .ballot-submit .btn { width: 100%; }
-.voter .ballot-save { margin: 0; min-height: 22px; }
+.voter .ballot-submit .btn:disabled { color: var(--ink-muted); }
+.voter .ballot-save { margin: 0; min-height: 20px; font-size: 13px; line-height: 20px; }
 .voter .row-form { display: flex; flex-wrap: wrap; gap: 8px; }
 .voter ol.plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: place; }
 .voter ol.plain-list li { padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); }
@@ -76,10 +92,6 @@
 .voter .ballot-card .md-preview > :last-child { margin-bottom: 0; }
 .voter .ballot-card .md-preview h1, .voter .ballot-card .md-preview h2, .voter .ballot-card .md-preview h3 { font-size: 16px; margin: 12px 0 4px; }
 
-/* the card a voter can open under "More" */
-.voter .ballot-more > summary { color: var(--brand-strong); }
-.voter .ballot-more dl > div { border-top-color: var(--border); }
-
 /* the results a voter may see after the close */
 .voter .voter-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 
@@ -88,11 +100,12 @@
   .voter-main { padding: 48px 24px 96px; }
   .voter h1 { font-size: 32px; line-height: 38px; }
   .voter-panel { gap: 20px; }
-  .voter .ballot-sticky { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md); }
   .voter .ballot-card { padding: 20px 20px 20px 28px; }
   .voter .ballot-card.selected::before { left: 10px; top: 22px; }
   .voter .ballot-choices { grid-template-columns: repeat(4, 1fr); }
   .voter .ballot-submit { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); }
   .voter .ballot-submit .btn { width: auto; justify-self: start; min-width: 220px; }
+  .voter .voter-start-btn { width: auto; min-width: 220px; }
+  .voter .voter-reassurance { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { .voter * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

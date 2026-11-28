@@ -8,8 +8,13 @@ const input: LayoutInput = { subject: "Your vote", preheader: "p", heading: "Vot
 
 describe("voter emails with a company brand", () => {
   const html = renderHtml({ ...input, brand });
-  it("shows the company's logo and name, and its button and link colours", () => {
+  it("shows the company's logo with natural aspect ratio, omits duplicate header text beside the logo, and keeps its colours", () => {
     expect(html).toContain(brand.logoUrl!);
+    expect(html).toContain('alt="Acme Media"');
+    expect(html).toContain("height:auto;max-width:200px;max-height:36px;");
+    expect(html).not.toContain('height="48"');
+    // Header omits duplicate visible text next to the logo; sign-off still names the company
+    expect(html).not.toContain("font-size:20px;line-height:24px;font-weight:600;letter-spacing:-0.01em;color:#111827;\">Acme Media");
     expect(html).toContain("Acme Media");
     expect(html).toContain('bgcolor="#0b6e4f"');
     expect(html).toContain("color:#ffffff;text-decoration:none");

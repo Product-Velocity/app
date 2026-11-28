@@ -36,18 +36,24 @@ export function parseParticipants(text: string, groups: Group[], defaultGroup: s
 
 export const DEFAULT_TEXT = {
   invitation: {
-    subject: "Help us decide what comes first: {{session}}",
+    subject: "{{firstname}}, help us decide what comes first: {{session}}",
     body: [
-      "Hello {{name}},",
+      "Hi {{firstname}},",
       "",
-      "We are choosing what to build first and your view counts. It takes a few minutes, on your phone or your computer.",
+      "We're deciding where to focus next, and we'd love your perspective before we lock the plan. You see things from a vantage point nobody else has — your vote helps make sure the right initiatives rise to the top.",
       "",
-      "Your answers are anonymous to the other participants. {{closes}}",
+      "It takes about two minutes on your phone or computer, with no account or sign-in needed. Your progress saves as you go, and your answers stay anonymous to other participants. {{closes}}",
     ].join("\n"),
   },
   reminder: {
-    subject: "A reminder to vote: {{session}}",
-    body: ["Hello {{name}},", "", "You have not voted yet in {{session}}. {{closes}} It only takes a few minutes."].join("\n"),
+    subject: "{{firstname}}, still time to weigh in: {{session}}",
+    body: [
+      "Hi {{firstname}},",
+      "",
+      "Quick nudge — we're wrapping up votes for {{session}} soon, and we'd still love your perspective before we close.",
+      "",
+      "It takes about two minutes on your phone or computer, with no sign-in needed. Your answers stay anonymous to other participants. {{closes}}",
+    ].join("\n"),
   },
 } as const;
 
@@ -65,9 +71,14 @@ import { DEFAULT_SITE_URL, type EmailBrand } from "./email/registry/layout";
  */
 export function buildParticipantEmail(m: { kind: "invitation" | "reminder"; subject: string; body: string }, c: MailContext & { siteUrl?: string; override?: Partial<TemplateText> | null; brand?: EmailBrand | null }): { subject: string; text: string; html: string } {
   const body = m.body.replace(/\{\{\s*link\s*\}\}/gi, "").replace(/[ \t]+\n/g, "\n").trim();
-  const subject = m.subject.replace(/\{\{\s*link\s*\}\}/gi, "");
+  const first = c.name ? firstNameOf(c.name) : undefined;
+  const hasFirst = !!first && first !== "there";
+  let subject = m.subject.replace(/\{\{\s*link\s*\}\}/gi, "");
+  if (!hasFirst) {
+    subject = subject.replace(/^\s*\{\{\s*firstname\s*\}\}\s*,\s*([a-z])/i, (_, ch: string) => ch.toUpperCase());
+  }
   const r = buildEmail(m.kind === "reminder" ? "alignment.reminder" : "alignment.invitation", {
-    values: { firstname: c.name ? firstNameOf(c.name) : undefined, name: c.name, session: c.session, closes: whenText(c.closesAt), link: c.link },
+    values: { firstname: first, name: c.name, session: c.session, closes: whenText(c.closesAt), link: c.link },
     siteUrl: c.siteUrl ?? DEFAULT_SITE_URL,
     buttonUrl: c.link,
     extraLink: c.unsubscribe && m.kind === "reminder" ? { label: "Do not want reminders? Stop them here:", url: c.unsubscribe } : null,
