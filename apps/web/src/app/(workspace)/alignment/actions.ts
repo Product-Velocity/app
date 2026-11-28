@@ -64,11 +64,13 @@ export async function changeState(form: FormData): Promise<void> {
   const { supabase, active } = await requireWorkspace(PATH);
   const id = String(form.get("id"));
   const to = String(form.get("to")) as SessionState;
-  if (active.role !== "admin" || !UUID.test(id) || !Object.values(NEXT_STATE).some((n) => n?.to === to)) redirect(`${PATH}/${id}?status=not-allowed`);
+  const step = String(form.get("step") ?? "");
+  const stepSuffix = step ? `&step=${encodeURIComponent(step)}` : "";
+  if (active.role !== "admin" || !UUID.test(id) || !Object.values(NEXT_STATE).some((n) => n?.to === to)) redirect(`${PATH}/${id}?status=not-allowed${stepSuffix}`);
   const { error } = await supabase.rpc("alignment_session_set_state", { p_id: id, p_state: to });
   revalidatePath(`${PATH}/${id}`);
   revalidatePath(PATH);
-  redirect(`${PATH}/${id}?status=${error ? (error.code === "22023" ? encodeURIComponent(error.message.slice(0, 120)) : "failed") : to}`);
+  redirect(`${PATH}/${id}?status=${error ? (error.code === "22023" ? encodeURIComponent(error.message.slice(0, 120)) : "failed") : to}${stepSuffix}`);
 }
 
 /** One step forward (open, close or archive) from the list, answering in place instead of going to the session page. The database checks the order and who may. */
@@ -106,21 +108,56 @@ export async function addParticipants(_prev: PeopleState, form: FormData): Promi
 export async function removeParticipant(form: FormData): Promise<void> {
   const { supabase, active } = await requireWorkspace(PATH);
   const id = String(form.get("id")), session = String(form.get("session"));
-  if (active.role !== "admin" || !UUID.test(id) || !UUID.test(session)) redirect(`${PATH}/${session}?status=not-allowed`);
+  if (active.role !== "admin" || !UUID.test(id) || !UUID.test(session)) redirect(`${PATH}/${session}?status=not-allowed&step=launch`);
   await supabase.rpc("alignment_participant_remove", { p_id: id });
   revalidatePath(`${PATH}/${session}`);
-  redirect(`${PATH}/${session}?status=person-removed`);
+  redirect(`${PATH}/${session}?status=person-removed&step=launch`);
 }
 
 /** Starts a draft invitation or reminder with the standard text. Nothing is sent; the next page is where a person confirms. */
 export async function startMailing(form: FormData): Promise<void> {
   const { supabase, active } = await requireWorkspace(PATH);
   const session = String(form.get("session")), kind = String(form.get("kind"));
-  if (active.role !== "admin" || !UUID.test(session) || (kind !== "invitation" && kind !== "reminder")) redirect(`${PATH}/${session}?status=not-allowed`);
+  if (active.role !== "admin" || !UUID.test(session) || (kind !== "invitation" && kind !== "reminder")) redirect(`${PATH}/${session}?status=not-allowed&step=launch`);
   const t = DEFAULT_TEXT[kind];
   const { data, error } = await supabase.rpc("alignment_mailing_draft", { p_session: session, p_kind: kind, p_subject: t.subject, p_body: t.body });
-  if (error || !data) redirect(`${PATH}/${session}?status=${encodeURIComponent(error?.code === "22023" ? error.message.slice(0, 120) : "We could not prepare the mailing.")}`);
+  if (error || !data) redirect(`${PATH}/${session}?status=${encodeURIComponent(error?.code === "22023" ? error.message.slice(0, 120) : "We could not prepare the mailing.")}&step=launch`);
   redirect(`${PATH}/${session}/mail/${data as string}`);
+}
+
+/** Opens a draft session (locking settings and snapshotting initiatives) and jumps straight to the draft invitation ready to review and send. */
+export async function openAndStartMailing(form: FormData): Promise<void> {
+  const { supabase, active } = await requireWorkspace(PATH);
+  const session = String(form.get("session"));
+  if (active.role !== "admin" || !UUID.test(session)) redirect(`${PATH}/${session}?status=not-allowed&step=launch`);
+  const { data: s } = await supabase.from("alignment_sessions").select("status").eq("tenant_id", active.tenantId).eq("id", session).maybeSingle();
+  if (!s) redirect(PATH);
+  if (s.status === "draft") {
+    const { error: openErr } = await supabase.rpc("alignment_session_set_state", { p_id: session, p_state: "open" });
+    if (openErr) {
+      redirect(`${PATH}/${session}?status=${openErr.code === "22023" ? encodeURIComponent(openErr.message.slice(0, 120)) : "failed"}&step=launch`);
+    }
+  }
+  revalidatePath(`${PATH}/${session}`);
+  revalidatePath(PATH);
+  const { data: existing } = await supabase
+    .from("alignment_mailings")
+    .select("id, subject, body")
+    .eq("tenant_id", active.tenantId)
+    .eq("session_id", session)
+    .eq("kind", "invitation")
+    .eq("status", "draft")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (existing) {
+    await supabase.rpc("alignment_mailing_edit", { p_id: existing.id as string, p_subject: existing.subject as string, p_body: existing.body as string });
+    redirect(`${PATH}/${session}/mail/${existing.id as string}?notice=session-opened`);
+  }
+  const t = DEFAULT_TEXT.invitation;
+  const { data, error } = await supabase.rpc("alignment_mailing_draft", { p_session: session, p_kind: "invitation", p_subject: t.subject, p_body: t.body });
+  if (error || !data) redirect(`${PATH}/${session}?status=${encodeURIComponent(error?.code === "22023" ? error.message.slice(0, 120) : "open")}&step=launch`);
+  redirect(`${PATH}/${session}/mail/${data as string}?notice=session-opened`);
 }
 
 const MAIL = (session: string, id: string) => `${PATH}/${session}/mail/${id}`;
@@ -128,31 +165,63 @@ const MAIL = (session: string, id: string) => `${PATH}/${session}/mail/${id}`;
 export async function saveMailing(form: FormData): Promise<void> {
   const { supabase, active } = await requireWorkspace(PATH);
   const session = String(form.get("session")), id = String(form.get("id"));
-  if (active.role !== "admin" || !UUID.test(session) || !UUID.test(id)) redirect(`${PATH}/${session}?status=not-allowed`);
+  if (active.role !== "admin" || !UUID.test(session) || !UUID.test(id)) redirect(`${PATH}/${session}?status=not-allowed&step=launch`);
   const subject = String(form.get("subject") ?? "").trim(), body = String(form.get("body") ?? "").trim();
-  if (subject.length < 1 || subject.length > 150 || body.length < 1 || body.length > 4000) redirect(`${MAIL(session, id)}?notice=${encodeURIComponent("The subject needs 1 to 150 characters and the text 1 to 4000.")}`);
+  if (subject.length < 1 || subject.length > 150 || body.length < 1 || body.length > 4000) redirect(`${MAIL(session, id)}?error=${encodeURIComponent("The subject needs 1 to 150 characters and the text 1 to 4000.")}`);
   const { error } = await supabase.rpc("alignment_mailing_edit", { p_id: id, p_subject: subject, p_body: body });
   revalidatePath(MAIL(session, id));
-  redirect(`${MAIL(session, id)}?notice=${error ? encodeURIComponent(error.code === "22023" ? error.message : "We could not save.") : "saved"}`);
+  redirect(error ? `${MAIL(session, id)}?error=${encodeURIComponent(error.code === "22023" ? error.message : "We could not save.")}` : `${MAIL(session, id)}?notice=saved`);
+}
+
+export async function openSessionFromMailing(form: FormData): Promise<void> {
+  const { supabase, active } = await requireWorkspace(PATH);
+  const session = String(form.get("session")), id = String(form.get("id"));
+  if (active.role !== "admin" || !UUID.test(session) || !UUID.test(id)) redirect(`${PATH}/${session}?status=not-allowed&step=launch`);
+  const { error } = await supabase.rpc("alignment_session_set_state", { p_id: session, p_state: "open" });
+  revalidatePath(`${PATH}/${session}`);
+  revalidatePath(PATH);
+  revalidatePath(MAIL(session, id));
+  redirect(error ? `${MAIL(session, id)}?error=${encodeURIComponent(error.code === "22023" ? error.message.slice(0, 120) : "We could not open the session.")}` : `${MAIL(session, id)}?notice=session-opened`);
 }
 
 export async function cancelMailing(form: FormData): Promise<void> {
   const { supabase, active } = await requireWorkspace(PATH);
   const session = String(form.get("session")), id = String(form.get("id"));
-  if (active.role !== "admin" || !UUID.test(session) || !UUID.test(id)) redirect(`${PATH}/${session}?status=not-allowed`);
+  if (active.role !== "admin" || !UUID.test(session) || !UUID.test(id)) redirect(`${PATH}/${session}?status=not-allowed&step=launch`);
   const { error } = await supabase.rpc("alignment_mailing_cancel", { p_id: id });
   revalidatePath(PATH + "/" + session);
-  redirect(error ? `${MAIL(session, id)}?notice=${encodeURIComponent(error.message.slice(0, 120))}` : `${PATH}/${session}?status=mailing-cancelled`);
+  redirect(error ? `${MAIL(session, id)}?error=${encodeURIComponent(error.message.slice(0, 120))}` : `${PATH}/${session}?status=mailing-cancelled&step=launch`);
 }
 
-/** The confirm step: a signed-in person presses the button. Confirming checks the number they saw, then the emails go out. */
+/** The confirm step: a signed-in person presses the button. Saves any inline edits, optionally opens a draft session first, checks the recipient count, and sends. */
 export async function confirmAndSend(form: FormData): Promise<void> {
   const { supabase, active } = await requireWorkspace(PATH);
   const session = String(form.get("session")), id = String(form.get("id"));
   const expected = Number(form.get("expected"));
-  if (active.role !== "admin" || active.platform || !UUID.test(session) || !UUID.test(id) || !Number.isInteger(expected)) redirect(`${PATH}/${session}?status=not-allowed`);
+  const openFirst = form.get("open_first") === "1";
+  if (active.role !== "admin" || active.platform || !UUID.test(session) || !UUID.test(id) || !Number.isInteger(expected)) redirect(`${PATH}/${session}?status=not-allowed&step=launch`);
+  if (form.has("subject") && form.has("body")) {
+    const subject = String(form.get("subject") ?? "").trim(), body = String(form.get("body") ?? "").trim();
+    if (subject.length < 1 || subject.length > 150 || body.length < 1 || body.length > 4000) {
+      redirect(`${MAIL(session, id)}?error=${encodeURIComponent("The subject needs 1 to 150 characters and the text 1 to 4000.")}`);
+    }
+    const { data: current } = await supabase.from("alignment_mailings").select("subject, body").eq("tenant_id", active.tenantId).eq("id", id).maybeSingle();
+    if (current && (current.subject !== subject || current.body !== body)) {
+      const { error: editErr } = await supabase.rpc("alignment_mailing_edit", { p_id: id, p_subject: subject, p_body: body });
+      if (editErr) redirect(`${MAIL(session, id)}?error=${encodeURIComponent(editErr.code === "22023" ? editErr.message : "We could not save your text changes.")}`);
+    }
+  }
+  if (openFirst) {
+    const { data: s } = await supabase.from("alignment_sessions").select("status").eq("tenant_id", active.tenantId).eq("id", session).maybeSingle();
+    if (s?.status === "draft") {
+      const { error: openErr } = await supabase.rpc("alignment_session_set_state", { p_id: session, p_state: "open" });
+      if (openErr) redirect(`${MAIL(session, id)}?error=${encodeURIComponent(openErr.code === "22023" ? openErr.message.slice(0, 120) : "We could not open the session.")}`);
+      revalidatePath(`${PATH}/${session}`);
+      revalidatePath(PATH);
+    }
+  }
   const { error } = await supabase.rpc("alignment_mailing_confirm", { p_id: id, p_expected: expected });
-  if (error) redirect(`${MAIL(session, id)}?notice=${encodeURIComponent(error.code === "22023" ? error.message : error.code === "PV004" ? "Only a person can confirm sending." : "We could not confirm.")}`);
+  if (error) redirect(`${MAIL(session, id)}?error=${encodeURIComponent(error.code === "22023" ? error.message : error.code === "PV004" ? "Only a person can confirm sending." : "We could not confirm.")}`);
   await runSending(session, id);
 }
 
