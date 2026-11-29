@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ClientSideRowModelApiModule, ClientSideRowModelModule, CellApiModule, CellStyleModule, ColumnApiModule, CustomEditorModule,
@@ -41,6 +41,7 @@ import { agoLabel, latestTime } from "./last-sync";
 import { ImportDialog } from "./import-dialog";
 import { QuickAddBar } from "./quick-add-bar";
 import { OverflowBar, type OverflowItem } from "@/components/overflow-bar";
+import { useUxHref, useUxVersion } from "@/components/ux-version";
 import type { PortfolioController } from "./controller";
 import { statusTone } from "../../components/status-tone";
 import { DEFAULT_COL_DEF, GRID_THEME, GroupRowRenderer, isGroup } from "./grid-kit";
@@ -79,6 +80,7 @@ type GridProps = {
  * follow in the columns after it. The positions are read from the grid, and drawn again when a column is resized, moved, locked or hidden.
  */
 function IssueRowRenderer({ data, api }: { data: IssueRow; api: GridApi }) {
+  const ux = useUxVersion();
   const [, redraw] = useState(0);
   useEffect(() => {
     const again = () => redraw((n) => n + 1);
@@ -91,6 +93,26 @@ function IssueRowRenderer({ data, api }: { data: IssueRow; api: GridApi }) {
   const idLeft = idCol?.getLeft() ?? 120, nameLeft = nameCol?.getLeft() ?? 240, nameWidth = nameCol?.getActualWidth() ?? 320;
   const indent = data.depth * 18;
   const after = nameLeft + nameWidth + 8;
+  if (ux === "v2") {
+    const keyOffset = data.depth * 6;
+    return (
+      <div className="issue-row" data-last={data.last} data-depth={data.depth} data-issue-type={c.type.toLowerCase()} role="gridcell">
+        {data.trunkDepths.map((d) => (
+          <span key={d} className="issue-trunk" aria-hidden="true" style={{ left: nameLeft + 10 + d * 18 }} />
+        ))}
+        <span className="issue-branch" data-stop-half={data.branchStopsHalf ? "true" : undefined} aria-hidden="true" style={{ left: nameLeft + 10 + indent }} />
+        <span className="issue-cell" style={{ left: idLeft + 8 + keyOffset, maxWidth: Math.max(54, nameLeft - idLeft - 12 - keyOffset) }}>
+          {c.url && isOpenableUrl(c.url) ? <a className="issue-key" href={c.url} target="_blank" rel="noopener noreferrer">{c.key}</a> : <span className="issue-key">{c.key}</span>}
+        </span>
+        <span className="issue-cell issue-main" style={{ left: nameLeft + 26 + indent, width: Math.max(80, nameWidth - 34 - indent) }} title={`${c.type}: ${c.title}`}>
+          <span className="issue-type">{c.type}</span>
+          <span className="issue-title">{c.title}</span>
+        </span>
+        {c.status && <span className="issue-cell issue-status" data-group={c.group || undefined} style={{ left: after, width: 116 }}>{c.status}</span>}
+        {c.assignee && <span className="issue-cell issue-assignee" style={{ left: after + 124 }}>{c.assignee}</span>}
+      </div>
+    );
+  }
   return (
     <div className="issue-row" data-last={data.last} data-depth={data.depth} role="gridcell">
       <span className="issue-branch" aria-hidden="true" style={{ left: nameLeft + 8 + indent }} />
@@ -126,8 +148,20 @@ const SELECTION_COLUMN = { pinned: "left", width: 46, suppressHeaderMenuButton: 
 const PRIORITISATION: BaseView = { kind: "builtin", name: "Prioritisation" };
 
 export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATION, renderAllColumns = false, me = null, newItems, headLeft, headRight, gates }: GridProps) {
+  const ux = useUxVersion();
+  const uxHref = useUxHref();
   const router = useRouter();
   const params = useSearchParams();
+  const compactToolbar = useSyncExternalStore(
+    useCallback((cb: () => void) => {
+      if (ux !== "v2" || typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+      const mq = window.matchMedia("(max-width: 1240px)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    }, [ux]),
+    () => (ux === "v2" && typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 1240px)").matches : false),
+    () => false,
+  );
   const { views, defaults, scopes, projects, ready, isDemo } = useWorkspace();
   const scope = useScope();
   const apiRef = useRef<GridApi<GridItem> | null>(null);
@@ -656,7 +690,7 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
       out.push({ id: "export-xlsx-epics", label: "Export Roadmap with epics (Excel file)", group: "Actions", keywords: "xlsx excel download epics children tracker jira github report", run: exportXlsxEpics });
     }
     if (controller.canEdit && selected.length > 0) out.push({ id: "delete", label: `Delete ${selected.length} selected ${selected.length === 1 ? "initiative" : "initiatives"}`, group: "Actions", keywords: "remove trash", hint: "Del", run: () => setDeleteIds(selected.map((r) => r.id)) });
-    if (controller.canSeeTrash) out.push({ id: "go:trash", label: "Open Trash", group: "Go to", keywords: "deleted restore", run: () => router.push("/trash") });
+    if (controller.canSeeTrash) out.push({ id: "go:trash", label: "Open Trash", group: "Go to", keywords: "deleted restore", run: () => router.push(uxHref("/trash")) });
     if (controller.canEdit) {
       out.push({ id: "undo", label: "Undo last change", group: "Actions", hint: mac ? "⌘Z" : "Ctrl+Z", run: () => void controller.undo() });
       out.push({ id: "redo", label: "Redo", group: "Actions", run: () => void controller.redo() });
@@ -668,10 +702,10 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
       out.push({ id: "gate:decide", label: `Decide the gate requests of ${n}`, group: "Decision gates", keywords: "approve go hold stop approval", run: run("decide") });
       if (controller.canEdit) out.push({ id: "gate:move", label: `Change phase of ${n}`, group: "Decision gates", keywords: "phase move next test experiment build", run: run("move") });
     }
-    out.push({ id: "go:attention", label: "Go to Needs attention", group: "Go to", keywords: "attention suggestions stalled blocked build done hold conditions", run: () => router.push("/attention") });
-    out.push({ id: "go:decisions", label: "Go to Decisions", group: "Go to", keywords: "gate approve approval request waiting decide", run: () => router.push("/decisions") });
-    out.push({ id: "go:members", label: "Open Members", group: "Go to", run: () => router.push("/settings/members") });
-    out.push({ id: "go:security", label: "Open Security", group: "Go to", run: () => router.push("/settings/security") });
+    out.push({ id: "go:attention", label: "Go to Needs attention", group: "Go to", keywords: "attention suggestions stalled blocked build done hold conditions", run: () => router.push(uxHref("/attention")) });
+    out.push({ id: "go:decisions", label: "Go to Decisions", group: "Go to", keywords: "gate approve approval request waiting decide", run: () => router.push(uxHref("/decisions")) });
+    out.push({ id: "go:members", label: "Open Members", group: "Go to", run: () => router.push(uxHref("/settings/members")) });
+    out.push({ id: "go:security", label: "Open Security", group: "Go to", run: () => router.push(uxHref("/settings/security")) });
     return out;
     // the commands are rebuilt when what they act on changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -722,6 +756,14 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
             onChange={(g) => changeDef({ groupBy: g.groupBy, thenBy: g.thenBy, showIssues: g.showIssues, issueTypes: g.issueTypes ?? undefined, hideDoneIssues: g.hideDone })}
           />
           <FoldAllButton keys={foldKeys} levels={foldLevels} collapsed={collapsed} onChange={setCollapsed} what="groups and issues" />
+          {ux === "v2" && !compactToolbar && completedCount > 0 && !asksForPhase && (() => {
+            const toggle = () => { const next = !includeCompleted; setIncludeCompleted(next); setQueryParam("completed", next ? "1" : null); };
+            const label = includeCompleted ? "Hide completed" : `Include completed (${completedCount})`;
+            return (
+              <button type="button" className={includeCompleted ? "tool-btn tool-btn-on" : "tool-btn"} aria-pressed={includeCompleted} title="Completed initiatives are hidden by default so the grid shows what is being worked on" onClick={toggle}>{label}</button>
+            );
+          })()}
+          {ux === "v2" && <span className="pvbar-spacer" aria-hidden="true" />}
           <label className="pvbar-search">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b6272" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
             <input
@@ -737,7 +779,8 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
           {(() => {
             // what does not fit moves into "More" (issue #403): Paste table first, then Include completed, then Export, then Sync
             const items: OverflowItem[] = [];
-            if (completedCount > 0 && !asksForPhase) {
+            const putCompletedInOverflow = ux !== "v2" || compactToolbar;
+            if (putCompletedInOverflow && completedCount > 0 && !asksForPhase && ux !== "v2") {
               const toggle = () => { const next = !includeCompleted; setIncludeCompleted(next); setQueryParam("completed", next ? "1" : null); };
               const label = includeCompleted ? "Hide completed" : `Include completed (${completedCount})`;
               items.push({
@@ -751,7 +794,7 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
             if (!isDemo) items.push({
               id: "export", rank: 2,
               node: (
-                <Popover label={<><DownloadIcon />{selected.length > 0 ? `Export ${selected.length} selected` : "Export"}</>} active={selected.length > 0}>
+                <Popover tool="export" label={<><DownloadIcon />{selected.length > 0 ? `Export ${selected.length} selected` : "Export"}</>} active={selected.length > 0}>
                   {(close) => (
                     <div role="menu" aria-label="Export" className="export-menu">
                       <p className="export-head">
@@ -804,8 +847,20 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
                 entry: { label: can ? label : syncLabel([]), disabled: !can, title: syncTitle(can ? platforms : []), onSelect: () => setGithubIds(syncIds) },
               });
             }
+            if (ux === "v2" && compactToolbar && completedCount > 0 && !asksForPhase) {
+              const toggle = () => { const next = !includeCompleted; setIncludeCompleted(next); setQueryParam("completed", next ? "1" : null); };
+              const label = includeCompleted ? "Hide completed" : `Include completed (${completedCount})`;
+              items.push({
+                id: "completed", rank: 5,
+                node: (
+                  <button type="button" className={includeCompleted ? "tool-btn tool-btn-on" : "tool-btn"} aria-pressed={includeCompleted} title="Completed initiatives are hidden by default so the grid shows what is being worked on" onClick={toggle}>{label}</button>
+                ),
+                entry: { label, active: includeCompleted, onSelect: toggle },
+              });
+            }
             return <OverflowBar items={items} label="More tools" moreLabel="More tools" />;
           })()}
+          {ux === "v2" && <span className="pvbar-sep" aria-hidden="true" />}
           <StatusInline controller={controller} />
         </div>
         <StatusAlerts controller={controller} />
@@ -843,7 +898,8 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
           onCellFocused={onCellFocused}
           onCellKeyDown={onCellKeyDownStable}
           tooltipShowDelay={500}
-          headerHeight={showLater ? 46 : 28}
+          headerHeight={showLater ? 46 : ux === "v2" ? 32 : 28}
+          {...(ux === "v2" ? { getRowHeight: (p: { data?: unknown }) => (isIssueRow(p.data) ? 26 : isGroup(p.data) ? (((p.data as GroupRow).level ?? 0) > 0 ? 28 : 32) : 37) } : {})}
           onCellDoubleClicked={onCellDoubleClicked}
           onCellClicked={onCellClicked}
         />

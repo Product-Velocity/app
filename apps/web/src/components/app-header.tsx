@@ -42,12 +42,13 @@ export function AppHeader({ tenantName, accounts, activeTenantId, isPlatformAdmi
       </span>
 
       <div className="scope">
+        <span className="scope-emblem" aria-hidden="true" />
         {activeTenantId && accounts ? (
           <AccountSwitcher accounts={accounts} activeId={activeTenantId} activeName={tenantName} isPlatformAdmin={!!isPlatformAdmin} />
         ) : (
-          <span>{tenantName}</span>
+          <span className="scope-plain-name">{tenantName}</span>
         )}
-        <span aria-hidden="true">/</span>
+        <span className="scope-slash" aria-hidden="true">/</span>
         <ScopeSwitcher />
       </div>
 

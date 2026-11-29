@@ -94,10 +94,15 @@ export function voterVars(p: BrandPalette): Record<string, string> {
   return { "--brand": p.brand, "--on-brand": p.onBrand, "--brand-strong": p.brandStrong, "--brand-tint": p.brandTint, "--brand-ring": p.ring };
 }
 
-/** CSS variables for the whole app: the brand guide names and the older names the app still uses (--blue, --blue-text and the two tints). */
+/** CSS variables for the whole app: the brand guide names, supporting accent tokens, and the older names the app still uses (--blue, --blue-text and the two tints). */
 export function appVars(p: BrandPalette): Record<string, string> {
+  const onAccent = contrast(WHITE, p.accent) >= 4.5 ? WHITE : contrast(INK, p.accent) >= 4.5 ? INK : "#000000";
   return {
     ...voterVars(p),
+    "--accent": p.accent,
+    "--on-accent": onAccent,
+    "--accent-strong": p.accentText,
+    "--accent-tint": mix(p.accent, WHITE, 0.89),
     "--blue": p.brand, "--blue-text": p.brandStrong, "--blue-tint-1": p.brandTint, "--blue-tint-2": mix(p.brand, WHITE, 0.95),
   };
 }

@@ -3,9 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Role } from "@/lib/roles";
 
-import { TENANT_COOKIE, URL_TENANT_HEADER } from "@/lib/session-keys";
+import { TENANT_COOKIE, URL_TENANT_HEADER, URL_UX_HEADER } from "@/lib/session-keys";
+import { withUxPrefix, type UxVersion } from "@/lib/account-path";
 
-export { TENANT_COOKIE, URL_TENANT_HEADER };
+export { TENANT_COOKIE, URL_TENANT_HEADER, URL_UX_HEADER };
 
 export type Membership = {
   tenantId: string;
@@ -32,15 +33,22 @@ export type ActiveWorkspace = Membership & {
 const signInUrl = (next: string) => `/sign-in?next=${encodeURIComponent(next)}`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Which UX version the address asked for: default v2, or v1 when opened under `/v1`. */
+export async function requestedUx(): Promise<UxVersion> {
+  return (await headers()).get(URL_UX_HEADER) === "v1" ? "v1" : "v2";
+}
+
 /** Signed-in user (validated with Supabase) who has completed 2FA if they enrolled. */
 export async function requireUser(nextPath: string) {
+  const ux = await requestedUx();
+  const targetNext = nextPath === "/app" && ux === "v1" ? "/v1" : withUxPrefix(nextPath, ux);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) redirect(signInUrl(nextPath));
+  if (error || !data.user) redirect(signInUrl(targetNext));
 
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
-    redirect(`/mfa?next=${encodeURIComponent(nextPath)}`);
+    redirect(`/mfa?next=${encodeURIComponent(targetNext)}`);
   }
   return { supabase, user: data.user };
 }

@@ -1,10 +1,12 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useUxVersion } from "./ux-version";
 
 /**
  * The header every workspace page shares, so the area under the main tabs reads the same everywhere:
  * 1. the page name as a breadcrumb (13px bold), then its views if it has any, then its tools on the right;
- * 2. one 13px line: the active scope and filter pills first, then how many items are shown at the back
- *    ("Project: Web · Must haves · 12 initiatives"), then anything page-specific;
+ * 2. active scope and filter pills + item count (under the band in v1; inline on the right of the view band in v2 so the top 3 chrome rows stay compact and single-line);
  * 3. optional extras under that (notices).
  * Pages never build their own page-head.
  */
@@ -25,30 +27,34 @@ export function PageHeader({ title, views, tools, count, scope, chips, note, cla
   className?: string;
   children?: ReactNode;
 }) {
+  const ux = useUxVersion();
   const text: ReactNode[] = [count, note].filter((p) => p !== null && p !== undefined && p !== false && p !== "");
   const hasPills = Boolean(scope) || Boolean(chips);
+  const metaNode = (hasPills || text.length > 0) ? (
+    <div className="page-meta">
+      {hasPills && (
+        <span className="page-pills" role="group" aria-label="Active scope and filters">
+          {scope ? <span className="token-chip token-chip-scope">Project: <b>{scope}</b></span> : null}
+          {chips}
+        </span>
+      )}
+      {text.length > 0 && (
+        <span className="muted page-count" role="status">
+          {text.map((p, i) => <span key={i}>{i > 0 ? " · " : ""}{p}</span>)}
+        </span>
+      )}
+    </div>
+  ) : null;
+  const inlineMeta = ux === "v2" && Boolean(views);
   return (
     <div className={`page-head${className ? ` ${className}` : ""}`}>
       <div className={views ? "head-row" : "head-row head-row-solo"}>
         {typeof title === "string" ? <h1>{title}</h1> : title}
         {views}
+        {inlineMeta && metaNode}
         {tools && <span className="head-tools">{tools}</span>}
       </div>
-      {(hasPills || text.length > 0) && (
-        <div className="page-meta">
-          {hasPills && (
-            <span className="page-pills" role="group" aria-label="Active scope and filters">
-              {scope ? <span className="token-chip">Project: {scope}</span> : null}
-              {chips}
-            </span>
-          )}
-          {text.length > 0 && (
-            <span className="muted" role="status">
-              {text.map((p, i) => <span key={i}>{i > 0 ? " · " : ""}{p}</span>)}
-            </span>
-          )}
-        </div>
-      )}
+      {!inlineMeta && metaNode}
       {children}
     </div>
   );

@@ -2,7 +2,20 @@ import { treeOf, type ReportChild, type ReportChildren } from "./export-xlsx-chi
 import type { GridItem } from "./types";
 
 /** A tracker issue (epic, story, task) shown as a row under its initiative when "Show issues" is on. Read only: it is never selected or edited. */
-export type IssueRow = { __issue: true; id: string; parentId: string; child: ReportChild; /** 0 for the first level, 1 for what sits under it. */ depth: 0 | 1; /** The last issue of its initiative: its branch line stops at the row. */ last: boolean };
+export type IssueRow = {
+  __issue: true;
+  id: string;
+  parentId: string;
+  child: ReportChild;
+  /** 0 for the first level, 1 for what sits under it. */
+  depth: 0 | 1;
+  /** The last issue of its initiative: its branch line stops at the row (v1). */
+  last: boolean;
+  /** Ancestor depths (< depth) that still have a sibling further down under this initiative, so their vertical trunk lines continue uninterrupted. */
+  trunkDepths: readonly number[];
+  /** True when no further sibling at `depth` follows within the same parent block, so this row's own elbow stops at the midline. */
+  branchStopsHalf: boolean;
+};
 
 export const isIssueRow = (r: unknown): r is IssueRow => !!r && typeof r === "object" && (r as { __issue?: boolean }).__issue === true;
 
@@ -10,10 +23,35 @@ export const isIssueRow = (r: unknown): r is IssueRow => !!r && typeof r === "ob
 export type IssueFilter = { types?: readonly string[] | null; hideDone?: boolean };
 const keeps = (c: ReportChild, f?: IssueFilter) => (!f?.types?.length || f.types.includes(c.type)) && !(f?.hideDone && c.group === "Done");
 
+function hasLaterSiblingAtDepth(kids: readonly ReportChild[], index: number, targetDepth: number): boolean {
+  for (let j = index + 1; j < kids.length; j++) {
+    const d = kids[j]!.depth ?? 0;
+    if (d < targetDepth) return false;
+    if (d === targetDepth) return true;
+  }
+  return false;
+}
+
 /** An initiative's linked tracker issues as rows (Jira first, else GitHub: the first level and, under each, the level below it, e.g. an Initiative's epics with their stories; the Excel report keeps to the first level). None when there are none or they are not loaded yet. */
 export function issueRowsOf(row: GridItem, children: ReportChildren, filter?: IssueFilter): IssueRow[] {
   const kids = treeOf(row, children).filter((c) => keeps(c, filter));
-  return kids.map((child, i) => ({ __issue: true, id: `issue:${row.id}:${child.key}`, parentId: row.id, child, depth: child.depth ?? 0, last: i === kids.length - 1 }));
+  return kids.map((child, i) => {
+    const depth = child.depth ?? 0;
+    const trunkDepths: number[] = [];
+    for (let a = 0; a < depth; a++) {
+      if (hasLaterSiblingAtDepth(kids, i, a)) trunkDepths.push(a);
+    }
+    return {
+      __issue: true,
+      id: `issue:${row.id}:${child.key}`,
+      parentId: row.id,
+      child,
+      depth,
+      last: i === kids.length - 1,
+      trunkDepths,
+      branchStopsHalf: !hasLaterSiblingAtDepth(kids, i, depth),
+    };
+  });
 }
 
 /** The issues of an initiative in words by tracker status group: "1 To Do · 2 In Progress · 1 Done"; issues without a status group are counted as "Other". */

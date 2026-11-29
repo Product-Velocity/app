@@ -11,7 +11,9 @@ import type { PortfolioController } from "../portfolio/controller";
 import { ItemPanel } from "../portfolio/item-panel";
 import { ChoiceMenu } from "../portfolio/choice-menu";
 import { FilterPanel } from "../portfolio/filter-panel";
-import { StatusStrip, useStatus } from "../portfolio/status-strip";
+import { FoldAllButton } from "../portfolio/fold-all-button";
+import { Popover } from "../portfolio/popover";
+import { StatusAlerts, StatusInline, StatusStrip, useStatus } from "../portfolio/status-strip";
 import { baseDef, baseParam, parseBase, sameView, type BaseView } from "../portfolio/grid-view";
 import { summarize } from "../portfolio/view-controls";
 import { useViews, ViewBar } from "../portfolio/view-bar";
@@ -20,7 +22,9 @@ import type { GridItem, Lookups } from "../portfolio/types";
 import { setQueryParam, useScope } from "../workspace/scope";
 import { StatusPill } from "../../components/status-pill";
 import { downloadPng, printPicture, renderGantt, type ExportLine } from "./gantt-export";
+import { OverflowBar, type OverflowItem } from "@/components/overflow-bar";
 import { PageHeader } from "@/components/page-header";
+import { useUxVersion } from "@/components/ux-version";
 import { personName } from "../portfolio/people";
 
 const LABEL_DEFAULT = 320, LABEL_MIN = 220, LABEL_MAX = 560;
@@ -66,6 +70,7 @@ export type GanttProps = {
 
 /** Gantt: one bar per initiative from Planned Start to G2M Date (est), two-level grouping, drag or keys to change the dates. */
 export function GanttView({ controller, lookups, me, pageHref }: GanttProps) {
+  const ux = useUxVersion();
   const params = useSearchParams();
   const status = useStatus(controller);
   const scope = useScope();
@@ -162,6 +167,13 @@ export function GanttView({ controller, lookups, me, pageHref }: GanttProps) {
   const layoutOpts = useMemo(() => ({ g1: g1 || null, g2: g1 && g2 && g2 !== g1 ? g2 : null, label, teamsOf }), [g1, g2, label, teamsOf]);
   const lines = useMemo(() => layoutLines(rows, bars, { ...layoutOpts, collapsed }), [rows, bars, layoutOpts, collapsed]);
   const groupIds = useMemo(() => allGroupIds(rows, bars, layoutOpts), [rows, bars, layoutOpts]);
+  const ganttFoldLevels = useMemo(() => {
+    const gs = layoutLines(rows, bars, { ...layoutOpts, collapsed: new Set() }).filter((l) => l.kind === "group");
+    return [
+      { name: "groups", keys: gs.filter((g) => g.level === 1).map((g) => g.id) },
+      { name: "sub-groups", keys: gs.filter((g) => g.level === 2).map((g) => g.id) },
+    ];
+  }, [rows, bars, layoutOpts]);
 
   // ---- what each bar knows besides its dates: plan against actual, gates, dependencies
   const plans = useMemo(() => { const m = new Map<string, PlanStatus>(); for (const r of rows) { const b = barOf.get(r.id); if (b) m.set(r.id, planVsActual(r, b, today)); } return m; }, [rows, barOf, today]);
@@ -548,31 +560,115 @@ export function GanttView({ controller, lookups, me, pageHref }: GanttProps) {
       </PageHeader>
 
       <div className="pvbar" role="region" aria-label="Gantt tools">
-        <div className="pvbar-s1">
-          <FilterPanel filters={filters} onChange={setFilters} lookups={lookups} quarters={controller.rows.map((r) => r.g2m_quarter)} openValues={(k) => controller.openValues(k)} today={today} matching={rows.length} total={controller.rows.length} />
-          <label className="pvbar-search">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b6272" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-            <input type="search" aria-label="Search initiatives" placeholder="Search initiatives" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }} />
-          </label>
-          <div className="gantt-tools">
-            <ChoiceMenu name="Group by" value={g1} none="No grouping" choices={groupOptions.map((o) => ({ value: o.key, label: o.label }))} onChange={setG1} />
-            <ChoiceMenu name="Then by" value={g1 ? g2 : ""} none="None" disabled={!g1} choices={groupOptions.filter((o) => o.key !== g1).map((o) => ({ value: o.key, label: o.label }))} onChange={setG2} />
-            <div role="group" aria-label="Zoom" className="gantt-zoom">
-              {ZOOMS.map((z) => <button key={z} type="button" className={zoom === z ? "view-chip view-chip-on" : "view-chip"} aria-pressed={zoom === z} onClick={() => setZoom(z)}>{ZOOM_LABEL[z]}</button>)}
-              <button type="button" className="view-chip" onClick={fit} title="Choose the zoom that shows the whole timeline">Fit</button>
+        {ux === "v2" ? (
+          <>
+            <div className="pvbar-s1">
+              <FilterPanel filters={filters} onChange={setFilters} lookups={lookups} quarters={controller.rows.map((r) => r.g2m_quarter)} openValues={(k) => controller.openValues(k)} today={today} matching={rows.length} total={controller.rows.length} />
+              {(() => {
+                const jumpToday = () => { touched.current = true; scrollRef.current?.scrollTo({ left: Math.max(0, labelW + todayX - 400), behavior: "smooth" }); };
+                const allFolded = groupIds.length > 0 && collapsed.size >= groupIds.length;
+                const items: OverflowItem[] = [
+                  {
+                    id: "group", rank: 1,
+                    node: <GanttGroupMenu g1={g1} g2={g1 ? g2 : ""} options={groupOptions} onChangeG1={setG1} onChangeG2={setG2} />,
+                    entry: { label: "Group by: No grouping", active: !g1, onSelect: () => { setG1(""); if (g2) setG2(""); } },
+                    more: groupOptions.map((o) => ({ label: `Group by: ${o.label}`, active: g1 === o.key, onSelect: () => setG1(o.key) })),
+                  },
+                  {
+                    id: "fold", rank: 2,
+                    node: <FoldAllButton keys={groupIds} levels={ganttFoldLevels} collapsed={collapsed} onChange={setCollapsed} what="groups" />,
+                    entry: { label: allFolded ? "Expand all groups" : "Collapse all groups", disabled: groupIds.length === 0, onSelect: () => setCollapsed(allFolded ? new Set() : new Set(groupIds)) },
+                  },
+                  {
+                    id: "zoom", rank: 3,
+                    node: (
+                      <div role="group" aria-label="Zoom" className="gantt-zoom">
+                        {ZOOMS.map((z) => <button key={z} type="button" className={zoom === z ? "view-chip view-chip-on" : "view-chip"} aria-pressed={zoom === z} onClick={() => setZoom(z)}>{ZOOM_LABEL[z]}</button>)}
+                        <button type="button" className="view-chip" onClick={fit} title="Choose the zoom that shows the whole timeline">Fit</button>
+                      </div>
+                    ),
+                    entry: { label: `Zoom: ${ZOOM_LABEL[ZOOMS[0]!]}`, active: zoom === ZOOMS[0], onSelect: () => setZoom(ZOOMS[0]!) },
+                    more: [
+                      ...ZOOMS.slice(1).map((z) => ({ label: `Zoom: ${ZOOM_LABEL[z]}`, active: zoom === z, onSelect: () => setZoom(z) })),
+                      { label: "Zoom: Fit timeline", onSelect: fit },
+                    ],
+                  },
+                  {
+                    id: "today", rank: 4,
+                    node: <button type="button" className="tool-btn" onClick={jumpToday}>Today</button>,
+                    entry: { label: "Jump to Today", onSelect: jumpToday },
+                  },
+                  {
+                    id: "density", rank: 5,
+                    node: (
+                      <div role="group" aria-label="Row height" className="gantt-zoom">
+                        {(["compact", "comfortable"] as const).map((d) => <button key={d} type="button" className={density === d ? "view-chip view-chip-on" : "view-chip"} aria-pressed={density === d} onClick={() => setDensity(d)}>{d === "compact" ? "Compact" : "Comfortable"}</button>)}
+                      </div>
+                    ),
+                    entry: { label: "Row height: Compact", active: density === "compact", onSelect: () => setDensity("compact") },
+                    more: [{ label: "Row height: Comfortable", active: density === "comfortable", onSelect: () => setDensity("comfortable") }],
+                  },
+                ];
+                return <OverflowBar items={items} label="Gantt view tools" moreLabel="More tools" className="ov-left" />;
+              })()}
+              <span className="pvbar-spacer" aria-hidden="true" />
+              <label className="pvbar-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b6272" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                <input type="search" aria-label="Search initiatives" placeholder="Search initiatives" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }} />
+              </label>
+              <Popover tool="export" align="right" label={<><GanttDownloadIcon />Export</>}>
+                {(close) => (
+                  <div role="menu" aria-label="Export Gantt" className="export-menu">
+                    <p className="export-head">
+                      Exporting {bars.length} scheduled {bars.length === 1 ? "initiative" : "initiatives"}
+                      <span>Full timeline picture at your current zoom and grouping</span>
+                    </p>
+                    <button type="button" role="menuitem" className="export-item" onClick={() => { close(); exportPng(); }}>
+                      <strong>PNG image (.png)</strong>
+                      <span>High-resolution picture for slides and docs</span>
+                    </button>
+                    <button type="button" role="menuitem" className="export-item" onClick={() => { close(); exportPdf(); }}>
+                      <strong>PDF print sheet (.pdf)</strong>
+                      <span>Opens the print dialog to save as PDF</span>
+                    </button>
+                  </div>
+                )}
+              </Popover>
+              <span className="pvbar-sep" aria-hidden="true" />
+              <StatusInline controller={controller} />
             </div>
-            <button type="button" className="tool-btn" onClick={() => { touched.current = true; scrollRef.current?.scrollTo({ left: Math.max(0, labelW + todayX - 400), behavior: "smooth" }); }}>Today</button>
-          </div>
-        </div>
-        <div className="pvbar-s1 gantt-tools2">
-          <div role="group" aria-label="Row height" className="gantt-zoom">
-            {(["compact", "comfortable"] as const).map((d) => <button key={d} type="button" className={density === d ? "view-chip view-chip-on" : "view-chip"} aria-pressed={density === d} onClick={() => setDensity(d)}>{d === "compact" ? "Compact" : "Comfortable"}</button>)}
-          </div>
-          <button type="button" className="tool-btn" disabled={groupIds.length === 0} onClick={() => setCollapsed(collapsed.size >= groupIds.length && groupIds.length > 0 ? new Set() : new Set(groupIds))}>{collapsed.size >= groupIds.length && groupIds.length > 0 ? "Expand all" : "Collapse all"}</button>
-          <button type="button" className="tool-btn" onClick={exportPng}>Export PNG</button>
-          <button type="button" className="tool-btn" onClick={exportPdf}>Export PDF</button>
-          {exportNote && <span role="status" className="muted gantt-export-note">{exportNote}</span>}
-        </div>
+            <StatusAlerts controller={controller} />
+            {exportNote && <div className="pvbar-alerts"><p role="status" className="strip-notice">{exportNote}</p></div>}
+          </>
+        ) : (
+          <>
+            <div className="pvbar-s1">
+              <FilterPanel filters={filters} onChange={setFilters} lookups={lookups} quarters={controller.rows.map((r) => r.g2m_quarter)} openValues={(k) => controller.openValues(k)} today={today} matching={rows.length} total={controller.rows.length} />
+              <label className="pvbar-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b6272" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                <input type="search" aria-label="Search initiatives" placeholder="Search initiatives" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }} />
+              </label>
+              <div className="gantt-tools">
+                <ChoiceMenu name="Group by" value={g1} none="No grouping" choices={groupOptions.map((o) => ({ value: o.key, label: o.label }))} onChange={setG1} />
+                <ChoiceMenu name="Then by" value={g1 ? g2 : ""} none="None" disabled={!g1} choices={groupOptions.filter((o) => o.key !== g1).map((o) => ({ value: o.key, label: o.label }))} onChange={setG2} />
+                <div role="group" aria-label="Zoom" className="gantt-zoom">
+                  {ZOOMS.map((z) => <button key={z} type="button" className={zoom === z ? "view-chip view-chip-on" : "view-chip"} aria-pressed={zoom === z} onClick={() => setZoom(z)}>{ZOOM_LABEL[z]}</button>)}
+                  <button type="button" className="view-chip" onClick={fit} title="Choose the zoom that shows the whole timeline">Fit</button>
+                </div>
+                <button type="button" className="tool-btn" onClick={() => { touched.current = true; scrollRef.current?.scrollTo({ left: Math.max(0, labelW + todayX - 400), behavior: "smooth" }); }}>Today</button>
+              </div>
+            </div>
+            <div className="pvbar-s1 gantt-tools2">
+              <div role="group" aria-label="Row height" className="gantt-zoom">
+                {(["compact", "comfortable"] as const).map((d) => <button key={d} type="button" className={density === d ? "view-chip view-chip-on" : "view-chip"} aria-pressed={density === d} onClick={() => setDensity(d)}>{d === "compact" ? "Compact" : "Comfortable"}</button>)}
+              </div>
+              <button type="button" className="tool-btn" disabled={groupIds.length === 0} onClick={() => setCollapsed(collapsed.size >= groupIds.length && groupIds.length > 0 ? new Set() : new Set(groupIds))}>{collapsed.size >= groupIds.length && groupIds.length > 0 ? "Expand all" : "Collapse all"}</button>
+              <button type="button" className="tool-btn" onClick={exportPng}>Export PNG</button>
+              <button type="button" className="tool-btn" onClick={exportPdf}>Export PDF</button>
+              {exportNote && <span role="status" className="muted gantt-export-note">{exportNote}</span>}
+            </div>
+          </>
+        )}
       </div>
 
       {sel.size > 0 && (
@@ -592,7 +688,7 @@ export function GanttView({ controller, lookups, me, pageHref }: GanttProps) {
 
       <div className={peekId ? "gantt-split gantt-split-open" : "gantt-split"}>
         <div className="gantt-chart">
-          <StatusStrip controller={controller} />
+          {ux !== "v2" && <StatusStrip controller={controller} />}
           <div ref={scrollRef} className="gantt-scroll" data-testid="gantt-scroll" tabIndex={-1} style={{ ["--label-w" as string]: `${labelW}px` }}>
             <div className="gantt-inner" style={{ width: labelW + width, height: HEAD_H + lines.length * LINE_H + 8 }}
               onDragOver={(e) => { if (canEdit && !lockReason) e.preventDefault(); }}
@@ -705,5 +801,52 @@ export function GanttView({ controller, lookups, me, pageHref }: GanttProps) {
         );
       })()}
     </div>
+  );
+}
+
+function GanttGroupMenu({ g1, g2, options, onChangeG1, onChangeG2 }: {
+  g1: string; g2: string; options: { key: string; label: string }[];
+  onChangeG1: (v: string) => void; onChangeG2: (v: string) => void;
+}) {
+  const l1 = options.find((o) => o.key === g1)?.label ?? null;
+  const l2 = g1 && g2 ? options.find((o) => o.key === g2)?.label ?? null : null;
+  const summary = l1 ? (l2 ? `${l1} › ${l2}` : l1) : "None";
+  return (
+    <Popover label={<>Group by: <strong className="count-badge">{summary}</strong></>} active={Boolean(g1)}>
+      {(close) => (
+        <div role="menu" aria-label="Group by" className="choice-list gantt-group-pop">
+          <p className="scope-head">Group by</p>
+          <button type="button" role="menuitemradio" aria-checked={!g1} className="scope-item" onClick={() => { onChangeG1(""); if (g2) onChangeG2(""); close(); }}>
+            <span>No grouping</span><span className="scope-meta">{!g1 ? "✓" : ""}</span>
+          </button>
+          {options.map((o) => (
+            <button key={o.key} type="button" role="menuitemradio" aria-checked={g1 === o.key} className="scope-item" onClick={() => { onChangeG1(o.key); if (g2 === o.key) onChangeG2(""); }}>
+              <span>{o.label}</span><span className="scope-meta">{g1 === o.key ? "✓" : ""}</span>
+            </button>
+          ))}
+          {g1 && (
+            <>
+              <p className="scope-head">Then by</p>
+              <button type="button" role="menuitemradio" aria-checked={!g2} className="scope-item" onClick={() => { onChangeG2(""); close(); }}>
+                <span>None</span><span className="scope-meta">{!g2 ? "✓" : ""}</span>
+              </button>
+              {options.filter((o) => o.key !== g1).map((o) => (
+                <button key={o.key} type="button" role="menuitemradio" aria-checked={g2 === o.key} className="scope-item" onClick={() => { onChangeG2(o.key); close(); }}>
+                  <span>{o.label}</span><span className="scope-meta">{g2 === o.key ? "✓" : ""}</span>
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+function GanttDownloadIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 1.5v7M4 6l3 3 3-3M2 10v1.5A1 1 0 0 0 3 12.5h8a1 1 0 0 0 1-1V10" />
+    </svg>
   );
 }

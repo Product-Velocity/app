@@ -17,7 +17,7 @@ export function Chevron({ open = false }: { open?: boolean }) {
  * A toolbar button that expands a panel under it, with a small pointer to the button. Escape closes it and returns to the button; clicking
  * outside or leaving it closes it too (not for a `staged` panel). `wide` panels (filters, columns) span the bar they sit in instead of hanging under the button.
  */
-export function Popover({ label, active = false, align = "left", wide = false, staged = false, icon, children }: { label: ReactNode; active?: boolean; align?: "left" | "right"; wide?: boolean; /** A panel with choices staged until Apply: a change of focus never closes it (only Apply, Cancel, Escape or a click outside do), so a click that moves the focus cannot throw the choices away. */ staged?: boolean; /** Top-bar icon button: the label is an icon, `name` is its accessible name and tooltip, and there is no chevron. */ icon?: { name: string }; children: (close: () => void) => ReactNode }) {
+export function Popover({ label, active = false, align = "left", wide = false, staged = false, icon, tool, children }: { label: ReactNode; active?: boolean; align?: "left" | "right"; wide?: boolean; /** A panel with choices staged until Apply: a change of focus never closes it (only Apply, Cancel, Escape or a click outside do), so a click that moves the focus cannot throw the choices away. */ staged?: boolean; /** Top-bar icon button: the label is an icon, `name` is its accessible name and tooltip, and there is no chevron. */ icon?: { name: string }; /** Optional semantic identifier for styling specific toolbar triggers in v2. */ tool?: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const [caret, setCaret] = useState<number | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
@@ -45,7 +45,7 @@ export function Popover({ label, active = false, align = "left", wide = false, s
         if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); ref.current?.querySelector<HTMLElement>("button")?.focus(); }
       }}
     >
-      <button type="button" className={icon ? (open ? "bar-icon-btn bar-icon-btn-on" : "bar-icon-btn") : active || open ? "tool-btn tool-btn-on" : "tool-btn"} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} {...(icon ? { "aria-label": icon.name, title: icon.name } : {})}>
+      <button type="button" data-tool={tool} className={icon ? (open ? "bar-icon-btn bar-icon-btn-on" : "bar-icon-btn") : active || open ? "tool-btn tool-btn-on" : "tool-btn"} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} {...(icon ? { "aria-label": icon.name, title: icon.name } : {})}>
         {label}{icon ? null : <Chevron open={open} />}
       </button>
       {open && (
