@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { useDismiss } from "@/features/portfolio/use-dismiss";
+import { useUxHref } from "./ux-version";
 import { AccountVersionFooter, checkVersionNow } from "./version-status";
 
 const initials = (email: string) => {
@@ -37,6 +38,7 @@ type MenuProps = {
  */
 export function AccountMenu({ email, roleLabel, isApprover, showTrash, isAdmin, isPlatformAdmin, showAudit, isDemo }: MenuProps) {
   const ref = useRef<HTMLDetailsElement>(null);
+  const uxHref = useUxHref();
   const close = () => { if (ref.current) ref.current.open = false; };
   // always listening: the "toggle" event that sets `open` arrives a moment after the click, and a fast second click must still close it
   useDismiss(ref, true, () => { if (ref.current?.open) close(); });
@@ -60,36 +62,36 @@ export function AccountMenu({ email, roleLabel, isApprover, showTrash, isAdmin, 
         </p>
         <div role="group" aria-labelledby="menu-workspace">
           <p className="menu-heading" id="menu-workspace">This workspace</p>
-          {!isDemo && <Link href="/incoming" className="menu-link">Incoming issues</Link>}
-          {showTrash && <Link href="/trash" className="menu-link">Trash</Link>}
-          <Link href="/settings/members" className="menu-link">Members</Link>
-          <Link href="/settings/groups" className="menu-link">Initiative Groups</Link>
-          <Link href="/documents" className="menu-link">Documents</Link>
-          <Link href="/settings/company-profile" className="menu-link">Company profile</Link>
+          {!isDemo && <Link href={uxHref("/incoming")} className="menu-link">Incoming issues</Link>}
+          {showTrash && <Link href={uxHref("/trash")} className="menu-link">Trash</Link>}
+          <Link href={uxHref("/settings/members")} className="menu-link">Members</Link>
+          <Link href={uxHref("/settings/groups")} className="menu-link">Initiative Groups</Link>
+          <Link href={uxHref("/documents")} className="menu-link">Documents</Link>
+          <Link href={uxHref("/settings/company-profile")} className="menu-link">Company profile</Link>
         </div>
         {!isDemo && (
         <div role="group" aria-labelledby="menu-you">
           <p className="menu-heading" id="menu-you">You</p>
-          <Link href="/account" className="menu-link">Account</Link>
-          <Link href="/settings/security" className="menu-link">Security</Link>
-          <Link href="/settings/claude" className="menu-link">Connect an AI assistant</Link>
+          <Link href={uxHref("/account")} className="menu-link">Account</Link>
+          <Link href={uxHref("/settings/security")} className="menu-link">Security</Link>
+          <Link href={uxHref("/settings/claude")} className="menu-link">Connect an AI assistant</Link>
         </div>
         )}
         {isAdmin && (
           <div role="group" aria-labelledby="menu-admin">
             <p className="menu-heading" id="menu-admin">Workspace admin</p>
-            <Link href="/settings/workspace" className="menu-link">Workspace settings</Link>
-            <Link href="/settings/audit" className="menu-link">Audit log</Link>
-            <Link href="/settings/integrations/github" className="menu-link">GitHub</Link>
-            <Link href="/settings/integrations/jira" className="menu-link">Jira</Link>
-            <Link href="/settings/integrations/confluence" className="menu-link">Confluence</Link>
+            <Link href={uxHref("/settings/workspace")} className="menu-link">Workspace settings</Link>
+            <Link href={uxHref("/settings/audit")} className="menu-link">Audit log</Link>
+            <Link href={uxHref("/settings/integrations/github")} className="menu-link">GitHub</Link>
+            <Link href={uxHref("/settings/integrations/jira")} className="menu-link">Jira</Link>
+            <Link href={uxHref("/settings/integrations/confluence")} className="menu-link">Confluence</Link>
           </div>
         )}
         {(isPlatformAdmin || platformAuditOnly) && (
           <div role="group" aria-labelledby="menu-platform">
             <p className="menu-heading" id="menu-platform">Platform owner</p>
             {isPlatformAdmin && <Link href="/platform" className="menu-link">All accounts console</Link>}
-            {showAudit && !isAdmin && <Link href="/settings/audit" className="menu-link">This account&rsquo;s audit log</Link>}
+            {showAudit && !isAdmin && <Link href={uxHref("/settings/audit")} className="menu-link">This account&rsquo;s audit log</Link>}
             {isPlatformAdmin && <Link href="/platform/audit" className="menu-link">Platform audit log</Link>}
             {isPlatformAdmin && <Link href="/platform/settings" className="menu-link">Access settings</Link>}
           </div>

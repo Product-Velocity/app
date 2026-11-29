@@ -4,36 +4,56 @@
  * made by requireWorkspace(), never here.
  */
 const PREFIX = /^\/w\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\/.*)?$/i;
+const UX_V1_PREFIX = /^\/v1(\/.*)?$/;
 
+export type UxVersion = "v1" | "v2";
 export const DEFAULT_PAGE = "/portfolio";
 
+/** Strips `/v1` when the person opened the preserved v1 UX (`/v1`, `/v1/portfolio`, `/v1/w/{account}/gantt`). */
+export function parseUxPath(pathname: string): { ux: UxVersion; rest: string } {
+  const m = UX_V1_PREFIX.exec(pathname);
+  if (!m) return { ux: "v2", rest: pathname };
+  const rest = m[1] && m[1] !== "/" ? m[1] : "/app";
+  return { ux: "v1", rest };
+}
+
+/** Keeps a workspace link inside `/v1` when the person is using the v1 UX. */
+export function withUxPrefix(href: string, ux: UxVersion): string {
+  if (ux !== "v1" || !href.startsWith("/") || href === "/v1" || href.startsWith("/v1/")) return href;
+  return href === "/" ? "/v1" : `/v1${href}`;
+}
+
 export function parseAccountPath(pathname: string): { tenantId: string; rest: string } | null {
-  const m = PREFIX.exec(pathname);
+  const { rest: inner } = parseUxPath(pathname);
+  const m = PREFIX.exec(inner);
   if (!m) return null;
   const rest = m[2] && m[2] !== "/" ? m[2] : DEFAULT_PAGE;
   return { tenantId: m[1]!.toLowerCase(), rest };
 }
 
-/** The page without any account prefix, for links that must keep the tab. */
+/** The page without any `/v1` or account prefix, for links that must keep the tab. */
 export function stripAccountPath(pathname: string): string {
-  return parseAccountPath(pathname)?.rest ?? pathname;
+  const { rest } = parseUxPath(pathname);
+  return parseAccountPath(rest)?.rest ?? rest;
 }
 
-/** The same page in another account. Keeps the tab and the query string (a saved scope belongs to the account, so callers may drop it). */
+/** The same page in another account. Keeps the UX prefix (`/v1`), the tab and the query string. */
 export function accountHref(tenantId: string, pathname: string, search = ""): string {
+  const { ux } = parseUxPath(pathname);
   const page = stripAccountPath(pathname);
-  const target = page === "/" || page === "" ? DEFAULT_PAGE : page;
-  return `/w/${tenantId}${target}${search}`;
+  const target = page === "/" || page === "" || page === "/app" ? DEFAULT_PAGE : page;
+  return withUxPrefix(`/w/${tenantId}${target}${search}`, ux);
 }
 
 /** Tabs that exist in every account. Anything else (an item, a setting) falls back to the grid when the account changes, as ids are per account. */
 const TAB_ROOTS = ["/portfolio", "/gantt", "/cards", "/leadership", "/alignment", "/settings", "/account", "/trash", "/home", "/incoming", "/decisions", "/attention", "/more", "/for-you", "/new", "/share"];
 export function tabHref(tenantId: string, pathname: string): string {
+  const { ux } = parseUxPath(pathname);
   const page = stripAccountPath(pathname);
   const root = TAB_ROOTS.find((r) => page === r || page.startsWith(`${r}/`));
-  if (!root) return `/w/${tenantId}${DEFAULT_PAGE}`;
+  if (!root) return withUxPrefix(`/w/${tenantId}${DEFAULT_PAGE}`, ux);
   const perAccountId = root === "/portfolio" || root === "/alignment"; // /portfolio/{item}, /alignment/{session}
-  return `/w/${tenantId}${perAccountId ? root : page}`;
+  return withUxPrefix(`/w/${tenantId}${perAccountId ? root : page}`, ux);
 }
 
 const SCREEN: [string, string][] = [

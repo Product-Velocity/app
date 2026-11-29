@@ -10,9 +10,10 @@ import { useSearchParams } from "next/navigation";
 import { ChoiceMenu } from "../portfolio/choice-menu";
 import type { PortfolioController } from "../portfolio/controller";
 import { FilterPanel } from "../portfolio/filter-panel";
+import { FoldAllButton } from "../portfolio/fold-all-button";
 import { baseDef, baseParam, parseBase, sameView, type BaseView } from "../portfolio/grid-view";
 import { ItemPanel } from "../portfolio/item-panel";
-import { StatusStrip, useStatus } from "../portfolio/status-strip";
+import { StatusAlerts, StatusInline, StatusStrip, useStatus } from "../portfolio/status-strip";
 import type { GridItem, Lookups } from "../portfolio/types";
 import { baseToRef, useViews, ViewBar } from "../portfolio/view-bar";
 import { summarize } from "../portfolio/view-controls";
@@ -21,7 +22,9 @@ import { setQueryParam, useScope } from "../workspace/scope";
 import { statusTone } from "../../components/status-tone";
 import { CardFace, healthStripe, type TrackerRef } from "./card-face";
 import { CardFieldsPanel } from "./card-fields-panel";
+import { OverflowBar, type OverflowItem } from "@/components/overflow-bar";
 import { PageHeader } from "@/components/page-header";
+import { useUxVersion } from "@/components/ux-version";
 import { personName } from "../portfolio/people";
 
 const DEFAULT_LANE = "theme";
@@ -47,6 +50,7 @@ export type CardsProps = {
 
 /** Cards: columns by one field, swimlanes by another; drag a card (or use the keys or the Move menu) to change those fields. */
 export function CardsView({ controller, lookups, me, pageHref, gates }: CardsProps) {
+  const ux = useUxVersion();
   const params = useSearchParams();
   const status = useStatus(controller);
   const { views, defaults, ready } = useWorkspace("cards");
@@ -160,6 +164,18 @@ export function CardsView({ controller, lookups, me, pageHref, gates }: CardsPro
   const moves = useMemo(() => boardMoves(board), [board]);
 
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  const laneKeys = useMemo(() => (laneField ? board.lanes.map((l) => l.value) : []), [laneField, board.lanes]);
+  const collapsedLanes = useMemo(
+    () => new Set(board.lanes.filter((l) => (l.count === 0) !== toggled.has(l.value)).map((l) => l.value)),
+    [board.lanes, toggled],
+  );
+  const setCollapsedLanes = useCallback((nextCollapsed: Set<string>) => {
+    const nextToggled = new Set<string>();
+    for (const l of board.lanes) {
+      if (nextCollapsed.has(l.value) !== (l.count === 0)) nextToggled.add(l.value);
+    }
+    setToggled(nextToggled);
+  }, [board.lanes]);
   const [announce, setAnnounce] = useState("");
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -333,30 +349,83 @@ export function CardsView({ controller, lookups, me, pageHref, gates }: CardsPro
       </PageHeader>
 
       <div className="pvbar" role="region" aria-label="Card tools">
-        <div className="pvbar-s1">
-          <FilterPanel filters={def.filters} onChange={setFilters} lookups={lookups} quarters={controller.rows.map((r) => r.g2m_quarter)} openValues={(k) => controller.openValues(k)} today={today} matching={rows.length} total={controller.rows.length} />
-          <CardFieldsPanel chosen={cardFields} defaultChosen={defaultCardFields} axes={axes} customerSafe={def.customerSafe === true} sample={rows[0]} sampleOwner={rows[0] ? memberName(rows[0].product_manager) : ""} today={today} onApply={applyCardFields} />
-          <label className="pvbar-search">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b6272" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-            <input
-              type="search"
-              aria-label="Search initiatives"
-              placeholder="Search initiatives"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }}
-            />
-          </label>
-          <div className="gantt-tools">
-            <ChoiceMenu name="Columns" value={colField} choices={options.map((o) => ({ value: o.key, label: o.label, disabled: !o.available }))} onChange={setCol} />
-            <ChoiceMenu name="Swimlanes" value={laneField} none="No swimlanes" choices={available.filter((o) => o.key !== colField).map((o) => ({ value: o.key, label: o.label }))} onChange={setLane} />
+        {ux === "v2" ? (
+          <>
+            <div className="pvbar-s1">
+              <FilterPanel filters={def.filters} onChange={setFilters} lookups={lookups} quarters={controller.rows.map((r) => r.g2m_quarter)} openValues={(k) => controller.openValues(k)} today={today} matching={rows.length} total={controller.rows.length} />
+              {(() => {
+                const colChoices = options.map((o) => ({ value: o.key, label: o.label, disabled: !o.available }));
+                const swimChoices = available.filter((o) => o.key !== colField).map((o) => ({ value: o.key, label: o.label }));
+                const allFolded = laneKeys.length > 0 && collapsedLanes.size >= laneKeys.length;
+                const items: OverflowItem[] = [
+                  {
+                    id: "card-fields", rank: 1, pinned: true,
+                    node: <CardFieldsPanel chosen={cardFields} defaultChosen={defaultCardFields} axes={axes} customerSafe={def.customerSafe === true} sample={rows[0]} sampleOwner={rows[0] ? memberName(rows[0].product_manager) : ""} today={today} onApply={applyCardFields} />,
+                    entry: { label: `Card fields (${cardFields.length} of 5)` },
+                  },
+                  {
+                    id: "columns", rank: 2,
+                    node: <ChoiceMenu name="Columns" value={colField} choices={colChoices} onChange={setCol} />,
+                    entry: { label: `Columns: ${colChoices[0]?.label ?? ""}`, active: colField === colChoices[0]?.value, disabled: colChoices[0]?.disabled, onSelect: () => { if (colChoices[0]) setCol(colChoices[0].value); } },
+                    more: colChoices.slice(1).map((c) => ({ label: `Columns: ${c.label}`, active: colField === c.value, disabled: c.disabled, onSelect: () => setCol(c.value) })),
+                  },
+                  {
+                    id: "swimlanes", rank: 3,
+                    node: <ChoiceMenu name="Swimlanes" value={laneField} none="No swimlanes" choices={swimChoices} onChange={setLane} />,
+                    entry: { label: "Swimlanes: No swimlanes", active: laneField === "", onSelect: () => setLane("") },
+                    more: swimChoices.map((c) => ({ label: `Swimlanes: ${c.label}`, active: laneField === c.value, onSelect: () => setLane(c.value) })),
+                  },
+                  {
+                    id: "fold", rank: 4,
+                    node: <FoldAllButton keys={laneKeys} levels={[{ name: "swimlanes", keys: laneKeys }]} collapsed={collapsedLanes} onChange={setCollapsedLanes} what="swimlanes" />,
+                    entry: { label: allFolded ? "Expand all swimlanes" : "Collapse all swimlanes", disabled: laneKeys.length === 0, onSelect: () => setCollapsedLanes(allFolded ? new Set() : new Set(laneKeys)) },
+                  },
+                ];
+                return <OverflowBar items={items} label="Card view tools" moreLabel="More tools" className="ov-left" />;
+              })()}
+              <span className="pvbar-spacer" aria-hidden="true" />
+              <label className="pvbar-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b6272" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                <input
+                  type="search"
+                  aria-label="Search initiatives"
+                  placeholder="Search initiatives"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }}
+                />
+              </label>
+              <span className="pvbar-sep" aria-hidden="true" />
+              <StatusInline controller={controller} />
+            </div>
+            <StatusAlerts controller={controller} />
+          </>
+        ) : (
+          <div className="pvbar-s1">
+            <FilterPanel filters={def.filters} onChange={setFilters} lookups={lookups} quarters={controller.rows.map((r) => r.g2m_quarter)} openValues={(k) => controller.openValues(k)} today={today} matching={rows.length} total={controller.rows.length} />
+            <CardFieldsPanel chosen={cardFields} defaultChosen={defaultCardFields} axes={axes} customerSafe={def.customerSafe === true} sample={rows[0]} sampleOwner={rows[0] ? memberName(rows[0].product_manager) : ""} today={today} onApply={applyCardFields} />
+            <label className="pvbar-search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b6272" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+              <input
+                type="search"
+                aria-label="Search initiatives"
+                placeholder="Search initiatives"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }}
+              />
+            </label>
+            <div className="gantt-tools">
+              <ChoiceMenu name="Columns" value={colField} choices={options.map((o) => ({ value: o.key, label: o.label, disabled: !o.available }))} onChange={setCol} />
+              <ChoiceMenu name="Swimlanes" value={laneField} none="No swimlanes" choices={available.filter((o) => o.key !== colField).map((o) => ({ value: o.key, label: o.label }))} onChange={setLane} />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className={peekId ? "gantt-split gantt-split-open" : "gantt-split"}>
         <div className="gantt-chart cards-chart">
-          <StatusStrip controller={controller} />
+          {ux !== "v2" && <StatusStrip controller={controller} />}
           {(!colOpt.editable || (laneOpt && !laneOpt.editable)) && (
             <p className="cards-note" role="note">
               {[!colOpt.editable && `Columns: ${colOpt.reason}`, laneOpt && !laneOpt.editable && `Swimlanes: ${laneOpt.reason}`].filter(Boolean).join(" ")} Cards can be moved across the other axis.

@@ -83,6 +83,14 @@ describe("two levels under an initiative (issue #431)", () => {
     const rows = issueRowsOf(item("a"), kids);
     expect(rows.map((r) => `${r.depth}:${r.child.key}`)).toEqual(["0:P-2", "1:P-4", "0:P-3", "1:P-5", "1:P-9"]);
     expect(rows.at(-1)!.last).toBe(true);
+    // P-2 has sibling P-3 later at depth 0, so P-2 continues and P-4 carries depth 0 trunk while stopping its own depth 1 elbow
+    expect(rows.map((r) => ({ key: r.child.key, trunks: r.trunkDepths, stop: r.branchStopsHalf }))).toEqual([
+      { key: "P-2", trunks: [], stop: false },
+      { key: "P-4", trunks: [0], stop: true },
+      { key: "P-3", trunks: [], stop: true },
+      { key: "P-5", trunks: [], stop: false },
+      { key: "P-9", trunks: [], stop: true },
+    ]);
   });
   it("lists every type among the chips, and the type filter keeps stories only", () => {
     expect(issueTypeCounts([item("a")], kids)).toEqual([{ type: "Epic", count: 2 }, { type: "Story", count: 2 }, { type: "Task", count: 1 }]);

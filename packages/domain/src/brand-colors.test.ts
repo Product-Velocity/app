@@ -47,13 +47,16 @@ describe("brand colours", () => {
     expect(derivePalette("#0b6e4f", "nope")).toEqual({ ok: false, error: "The accent colour must be a hex colour such as #F59E0B." });
   });
 
-  it("maps to the variables the screens read; the app also gets the older names", () => {
-    const r = derivePalette("#0b6e4f");
+  it("maps to the variables the screens read; the app also gets the supporting accent and older names", () => {
+    const r = derivePalette("#0b6e4f", "#f59e0b");
     if (!r.ok) throw new Error("expected ok");
     expect(Object.keys(voterVars(r.palette)).sort()).toEqual(["--brand", "--brand-ring", "--brand-strong", "--brand-tint", "--on-brand"]);
     const app = appVars(r.palette);
     expect(app["--blue"]).toBe(r.palette.brand);
     expect(app["--blue-text"]).toBe(r.palette.brandStrong);
-    expect(Object.keys(app)).toEqual(expect.arrayContaining(["--blue-tint-1", "--blue-tint-2", "--brand"]));
+    expect(app["--accent"]).toBe("#f59e0b");
+    expect(contrast(app["--on-accent"]!, app["--accent"]!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(app["--accent-strong"]!, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(Object.keys(app)).toEqual(expect.arrayContaining(["--blue-tint-1", "--blue-tint-2", "--brand", "--accent", "--on-accent", "--accent-strong", "--accent-tint"]));
   });
 });

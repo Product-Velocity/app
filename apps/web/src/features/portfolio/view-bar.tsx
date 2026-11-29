@@ -541,13 +541,19 @@ export function ViewBar({ api }: { api: ViewsApi }) {
   const [fits, setFits] = useState(6);
   const [dragging, setDragging] = useState<string | null>(null);
   useEffect(() => {
-    // measured on the header, not on the row: the row is only as wide as its tabs. 360px is left for the title, the menu button and tools.
+    // measured on the header, not on the row: the row is only as wide as its tabs. 360px is left for the title, the menu button and tools (plus inline page-meta in v2).
     const el = rowRef.current?.parentElement;
     if (!el) return;
-    const measure = () => setFits(Math.max(1, Math.min(6, Math.floor((el.clientWidth - 360) / TAB_WIDTH))));
+    const measure = () => {
+      const meta = el.querySelector<HTMLElement>(".page-meta");
+      const reserve = 360 + (meta ? meta.offsetWidth + 16 : 0);
+      setFits(Math.max(1, Math.min(6, Math.floor((el.clientWidth - reserve) / TAB_WIDTH))));
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    const metaEl = el.querySelector<HTMLElement>(".page-meta");
+    if (metaEl) ro.observe(metaEl);
     return () => ro.disconnect();
   }, []);
   const open = baseToRef(api.base);

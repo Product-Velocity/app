@@ -29,7 +29,7 @@ function HealthCell({ value }: { value: string | null }) {
 
 function ReadOnlyCell({ text, reason, pill, field, children }: { text: string; reason: string | null; /** Kept so callers say whether the column is tracker-driven; the lock is drawn once in the column header, not in every row. */ github?: boolean; pill?: boolean; field?: string; children?: React.ReactNode }) {
   return (
-    <span className="lock-cell" title={reason ?? undefined}>
+    <span className="lock-cell" data-field={field} title={reason ?? undefined}>
       {children ?? (pill && text ? <StatusPill value={text} tone={toneFor(field ?? "", text)} /> : text)}
     </span>
   );
@@ -207,7 +207,7 @@ export function buildColumns({ controller, lookups, today, visible, order, sorte
         // an initiative with only epics read from Jira (read-only project) has no issue status: its pill is coloured by what the epics add up to
         const epicCategory = (p.data as unknown as Record<string, unknown> | undefined)?.tracker_status_category;
         const tone = epicCategory === "new" || epicCategory === "indeterminate" || epicCategory === "done" ? jiraCategoryTone(epicCategory) : jira?.category ? jiraCategoryTone(jira.category) : changeTone("issue-status", v, "GitHub");
-        return <ReadOnlyCell text="" reason={reason} github={false}>{v ? <StatusPill value={v} tone={tone} /> : <span className="muted">{jira ? "Not read yet" : "Not linked"}</span>}</ReadOnlyCell>;
+        return <ReadOnlyCell text="" reason={reason} field="tracker_status" github={false}>{v ? <StatusPill value={v} tone={tone} /> : <span className="muted">{jira ? "Not read yet" : "Not linked"}</span>}</ReadOnlyCell>;
       } };
     }
     if (f.key === "flags") return { ...base, suppressNavigable: true, width: widths?.flags ?? 360, valueFormatter: (p) => String(p.value ?? ""), cellRenderer: (p: CustomCellRendererProps<GridItem>) => <FlagsCell {...p} today={today} canAct={controller.canEdit} />, cellClass: "cell-locked" };
@@ -316,7 +316,7 @@ export function buildColumns({ controller, lookups, today, visible, order, sorte
     const f = FIELD_BY_KEY[key];
     if (!f) return c;
     const reason = key === "stack_rank" ? null : readOnlyReason(key);
-    const lock = (node: React.ReactNode, text: string) => <ReadOnlyCell text={text} reason={reason} github={f.mode === "locked" || f.storage.startsWith("GitHub-synced")}>{node}</ReadOnlyCell>;
+    const lock = (node: React.ReactNode, text: string) => <ReadOnlyCell text={text} reason={reason} field={key} github={f.mode === "locked" || f.storage.startsWith("GitHub-synced")}>{node}</ReadOnlyCell>;
     const wrap = (node: React.ReactNode, text: string) => (reason ? lock(node, text) : node);
     if (key === "moscow") return { ...c, cellRenderer: (p: { value: unknown }) => { const t = String(p.value ?? ""); return t ? wrap(<MoscowPill value={t} name={f.name} />, t) : null; } };
     if (key === "g2m_effort") return { ...c, cellRenderer: (p: { value: unknown }) => { const t = String(p.value ?? ""); return t ? wrap(<EffortPill value={t} name={f.name} />, t) : null; } };

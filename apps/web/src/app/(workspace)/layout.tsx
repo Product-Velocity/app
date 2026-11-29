@@ -1,14 +1,17 @@
 import Link from "next/link";
-import { requireWorkspace } from "@/lib/session";
+import { withUxPrefix } from "@/lib/account-path";
+import { appBrandVarsFor, type AppBrandRow } from "@/lib/brand/app-brand";
+import { hasFeature } from "@/lib/entitlements";
+import { isPlatformAdmin, loginIsStale, requestedUx, requireWorkspace } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/roles";
 import { DatePrefs } from "@/components/date-prefs";
 import { profileFromMetadata } from "@/lib/account";
 import { AppHeader } from "@/components/app-header";
+import { UxVersionProvider } from "@/components/ux-version";
 import { SupabaseWorkspaceProvider } from "@/features/workspace/provider";
 import { canEditItems } from "@pv/domain";
 import { PlatformBanner } from "@/components/platform-banner";
 import { DemoBanner } from "@/components/demo-banner";
-import { isPlatformAdmin, loginIsStale } from "@/lib/session";
 import { LoadErrorNotice } from "@/components/load-error";
 import { LastLocationTracker, UserPrefsProvider } from "@/components/user-prefs";
 import { followedFromMetadata, lastLocationFromMetadata, panelWidthFromMetadata, textSizeFromMetadata } from "@/lib/user-prefs";
@@ -16,27 +19,39 @@ import { FollowProvider } from "@/features/phone/follow";
 import { saveFollowed } from "./prefs-actions";
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, user, memberships, active } = await requireWorkspace("/portfolio");
+  const [{ supabase, user, memberships, active }, uxVersion] = await Promise.all([
+    requireWorkspace("/portfolio"),
+    requestedUx(),
+  ]);
   const staleLogin = !active.platform && loginIsStale(active.lastLoginAt);
-  const [{ data: projects }, platformAdmin] = await Promise.all([
+  const [{ data: projects }, platformAdmin, { data: brandData }, brandAllowed] = await Promise.all([
     supabase.from("projects").select("id, name").eq("tenant_id", active.tenantId).order("name"),
     isPlatformAdmin(supabase),
+    supabase.from("workspace_brand").select("status, use_in_app, primary_color, accent_color").eq("tenant_id", active.tenantId).maybeSingle(),
+    hasFeature(supabase, active.tenantId, "branding"),
     // last login is per account (R-111): opening an account records it, at most once a minute
     staleLogin ? supabase.rpc("touch_membership_login", { p_tenant: active.tenantId }) : Promise.resolve(null),
   ]);
+  const brandVars = appBrandVarsFor((brandData as AppBrandRow | null) ?? null, brandAllowed);
   // admins are alerted in the app when people have asked to join (FR-2.2); the email goes out when the request is made
   const requested = active.role === "admin" && !active.platform
     ? (await supabase.from("tenant_members").select("id", { count: "exact", head: true }).eq("tenant_id", active.tenantId).eq("status", "requested")).count ?? 0
     : 0;
   // gate requests waiting for a decision: the number on the Decisions tab (fast count on the open-request index)
   const decisionsWaiting = (await supabase.from("gate_reviews").select("id", { count: "exact", head: true }).eq("tenant_id", active.tenantId).eq("kind", "decision").is("decided_at", null).is("withdrawn_at", null)).count ?? 0;
+  const shellStyle: React.CSSProperties = {
+    zoom: textSizeFromMetadata(user.user_metadata) / 100,
+    ["--text-zoom" as string]: textSizeFromMetadata(user.user_metadata) / 100,
+    ...brandVars,
+  };
   return (
+    <UxVersionProvider version={uxVersion}>
     <SupabaseWorkspaceProvider key={active.tenantId} tenantId={active.tenantId} userId={user.id} projects={(projects ?? []) as { id: string; name: string }[]} canEdit={canEditItems(active.role)} canAdmin={active.role === "admin"} isDemo={active.isDemoAccount}>
     <UserPrefsProvider panelWidth={panelWidthFromMetadata(user.user_metadata)}>
     <FollowProvider initial={followedFromMetadata(user.user_metadata, active.tenantId)} save={saveFollowed}>
     <LastLocationTracker initial={lastLocationFromMetadata(user.user_metadata, active.tenantId)} />
     <DatePrefs format={profileFromMetadata(user.user_metadata).dateFormat} />
-    <div className="shell" style={{ zoom: textSizeFromMetadata(user.user_metadata) / 100, ["--text-zoom" as string]: textSizeFromMetadata(user.user_metadata) / 100 }}>
+    <div className="shell" data-ux={uxVersion} style={shellStyle}>
       <AppHeader
         tenantName={active.tenantName}
         accounts={memberships.map((m) => ({ tenantId: m.tenantId, tenantName: m.tenantName, lastLoginAt: m.lastLoginAt }))}
@@ -57,7 +72,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       {active.isDemoAccount && <DemoBanner />}
       {requested > 0 && (
         <div className="notice-box" role="status">
-          <Link href="/settings/members?status=requested">
+          <Link href={withUxPrefix("/settings/members?status=requested", uxVersion)}>
             {requested === 1 ? "1 person has asked to join" : `${requested} people have asked to join`} {active.tenantName}. Review {requested === 1 ? "the request" : "the requests"}.
           </Link>
         </div>
@@ -67,5 +82,6 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     </FollowProvider>
     </UserPrefsProvider>
     </SupabaseWorkspaceProvider>
+    </UxVersionProvider>
   );
 }
