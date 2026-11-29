@@ -1,4 +1,4 @@
-import { CONSENT_LINES, METHODS } from "@/lib/alignment";
+import { METHODS, voterStartCopy, type Method as AlignmentMethod } from "@/lib/alignment";
 import { resolveLink, sameBrowser } from "@/lib/alignment-link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { finalResults } from "@/lib/alignment-results";
@@ -7,13 +7,14 @@ import { cardRows } from "@/lib/voter-card";
 import { Ballot } from "./ballot";
 import { LinkButton } from "./join-form";
 import { VoterShell, type VoterBrand } from "./voter-shell";
+import { VoterStartPanel } from "./voter-start";
 import { loadVoterBrand, loadVoterBrandForParticipant } from "@/lib/brand/voter-brand-server";
 import type { VoterBrandView } from "@/lib/brand/voter-brand";
 
 export const dynamic = "force-dynamic";
 
-function Shell({ title, children, brand }: { title: string; children: React.ReactNode; brand?: VoterBrand | null }) {
-  return <VoterShell title={title} brand={brand}>{children}</VoterShell>;
+function Shell({ title, eyebrow, children, brand }: { title: string; eyebrow?: string; children: React.ReactNode; brand?: VoterBrand | null }) {
+  return <VoterShell title={title} eyebrow={eyebrow} brand={brand}>{children}</VoterShell>;
 }
 
 /** The brand as the shell wants it (issue #750): name, logo address and the checked colours, or null for the Product Velocity look. */
@@ -97,59 +98,49 @@ export default async function ParticipantPage({ params }: { params: Promise<{ to
     );
   }
 
+  const admin = createAdminClient({ via: "system" });
   if (!mine) {
-    const method = METHODS.find((m) => m.value === s.method)!;
-    // with no consent step (issue #750) the person only starts: the click stays so that a mail scanner opening the link does not bind it to its own browser
-    if (!s.consent_required) {
-      return (
-        <Shell title={s.name} brand={brand}>
-          <p><strong>{method.label}.</strong> {method.help}</p>
-          <LinkButton token={token} action="join" label="Start voting" refresh />
-        </Shell>
-      );
-    }
+    const { count } = await admin.from("alignment_items").select("id", { count: "exact", head: true }).eq("session_id", s.id);
+    const methodVal = (METHODS.find((m) => m.value === s.method)?.value ?? "moscow") as AlignmentMethod;
+    const startCopy = voterStartCopy(methodVal, { itemCount: count ?? 2, coinsTotal: s.coins_total, coinsMax: s.coins_max_per_item });
     return (
-      <Shell title={s.name} brand={brand}>
-        <p><strong>{method.label}.</strong> {method.help}</p>
-        <div className="notice">
-          <p><strong>Before you start</strong></p>
-          <ul>
-            {CONSENT_LINES.map((l) => <li key={l}>{l}</li>)}
-            <li>Your personal data is kept for {s.retention_months} months after the session closes.</li>
-          </ul>
-        </div>
-        <p className="muted">By continuing you agree to this. To have your data removed, ask the person who invited you.</p>
-        <LinkButton token={token} action="join" label="I agree, continue" refresh />
+      <Shell title={s.name} eyebrow={startCopy.eyebrow} brand={brand}>
+        <VoterStartPanel
+          method={methodVal}
+          itemCount={count ?? 2}
+          coinsTotal={s.coins_total}
+          coinsMax={s.coins_max_per_item}
+          consentRequired={s.consent_required}
+          retentionMonths={s.retention_months}
+          cta={<LinkButton token={token} action="join" label={s.consent_required ? "I agree, start voting" : "Start voting"} refresh wide />}
+        />
       </Shell>
     );
   }
 
-  const admin = createAdminClient({ via: "system" });
-  const { data: rows } = await admin.from("alignment_items").select("id, shown_name, shown_summary, shown_value_proposition, shown_business_line, shown_business_value, shown_effort").eq("session_id", s.id).order("position");
+  const { data: rows } = await admin.from("alignment_items").select("id, shown_name, shown_summary, shown_value_proposition, shown_business_line, shown_value_type, shown_business_value, shown_effort").eq("session_id", s.id).order("position");
   const { data: tenant } = await admin.from("tenants").select("currency").eq("id", p.tenant_id).maybeSingle();
   const currency = (tenant as { currency: string | null } | null)?.currency ?? null;
-  type Shown = { id: string; shown_name: string | null; shown_summary: string | null; shown_value_proposition: string | null; shown_business_line: string | null; shown_business_value: number | string | null; shown_effort: string | null };
+  type Shown = { id: string; shown_name: string | null; shown_summary: string | null; shown_value_proposition: string | null; shown_business_line: string | null; shown_value_type: string | null; shown_business_value: number | string | null; shown_effort: string | null };
   const items: BallotItem[] = ((rows ?? []) as Shown[]).map((r) => ({
     id: r.id, name: r.shown_name ?? "Initiative", summary: r.shown_summary, value: r.shown_value_proposition,
-    more: cardRows({ businessLine: r.shown_business_line, businessValue: r.shown_business_value, effort: r.shown_effort }, currency),
+    more: cardRows({ businessLine: r.shown_business_line, valueType: r.shown_value_type, businessValue: r.shown_business_value, effort: r.shown_effort }, currency),
   }));
   const { data: ballot } = await admin.rpc("alignment_ballot_get", { p_participant: p.id });
   const b = (ballot as { state: string; progress: unknown; revision: number }[] | null)?.[0];
-  const method = METHODS.find((m) => m.value === s.method)!;
   return (
     <VoterShell title={s.name} brand={brand}>
-        <p className="muted"><strong>{method.label}.</strong> {method.help}{s.method === "coins" ? ` You have ${s.coins_total} coins, at most ${s.coins_max_per_item} on one initiative.` : ""}</p>
-        <Ballot
-          token={token}
-          method={s.method as Method}
-          items={items}
-          coinsTotal={s.coins_total}
-          coinsMax={s.coins_max_per_item}
-          initial={cleanProgress(b?.progress, items)}
-          initialRevision={b?.revision ?? 0}
-          submitted={b?.state === "submitted"}
-          closesAt={s.closes_at}
-        />
+      <Ballot
+        token={token}
+        method={s.method as Method}
+        items={items}
+        coinsTotal={s.coins_total}
+        coinsMax={s.coins_max_per_item}
+        initial={cleanProgress(b?.progress, items)}
+        initialRevision={b?.revision ?? 0}
+        submitted={b?.state === "submitted"}
+        closesAt={s.closes_at}
+      />
     </VoterShell>
   );
 }

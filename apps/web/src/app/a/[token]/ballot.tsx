@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  answersFor, coinsLeft, duelKey, duelPairs, duelsDone, ICE_DEFAULT, MOSCOW_CHOICES, pickCount, rankingFromDuels, setCoins,
+  answersFor, coinsLeft, duelKey, duelPairs, duelsDone, ICE_DEFAULT, MOSCOW_CHOICES, pickButtonLabel, pickCount, rankingFromDuels, setCoins, submitButtonLabel,
   type BallotItem, type Method, type Progress,
 } from "@/lib/alignment-ballot";
+import { stripBusinessLineFromSummary } from "@/lib/voter-card";
 import { MarkdownPreview } from "@/features/portfolio/markdown-preview";
 import { saveBallotProgress, submitBallot } from "./actions";
 
@@ -20,28 +21,31 @@ type Props = {
 };
 
 function ItemCard({ item, children, selected }: { item: BallotItem; children?: React.ReactNode; selected?: boolean }) {
+  const line = item.more?.find((r) => r.label === "Business Line")?.value;
+  const summary = stripBusinessLineFromSummary(item.summary, line);
   return (
     <div className={selected ? "ballot-card selected" : "ballot-card"}>
-      <strong>{item.name}</strong>
-      {item.summary && <MarkdownPreview text={item.summary} />}
+      <div className="ballot-card-head">
+        <strong>{item.name}</strong>
+        {item.more && item.more.length > 0 && (
+          <div className="voter-pills">
+            {item.more.map((r) => (
+              <span key={r.label} className="voter-pill">{r.pill ?? r.value}</span>
+            ))}
+          </div>
+        )}
+      </div>
+      {summary && <MarkdownPreview text={summary} />}
       {item.value && <p className="muted">{item.value}</p>}
-      {item.more && item.more.length > 0 && (
-        <details className="ballot-more">
-          <summary>More about this initiative</summary>
-          <dl>
-            {item.more.map((r) => <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}
-          </dl>
-        </details>
-      )}
       {children}
     </div>
   );
 }
 
 /**
- * The participant's ballot for all four methods, built for a 390 px phone: one decision per screen, large tap targets, progress saved after
- * every change (a newer save always wins, so a reload or a slow network never loses or doubles an answer), and a vote that can be changed
- * until the session closes.
+ * The participant's ballot for all four methods, built for a 390 px phone: full initiative text, four context pills below each title,
+ * large tap targets, a slim sticky footer whose button displays live progress until complete, scroll position locked on every click,
+ * and progress saved after every change.
  */
 export function Ballot({ api = { save: saveBallotProgress, submit: submitBallot }, token, method, items, coinsTotal, coinsMax, initial, initialRevision, submitted, closesAt }: Props) {
   const [p, setP] = useState<Progress>(initial);
@@ -93,20 +97,26 @@ export function Ballot({ api = { save: saveBallotProgress, submit: submitBallot 
   }
 
   const status = <p className="muted ballot-save" role="status" aria-live="polite">{saveNote ?? ""}</p>;
+  const btnText = pending ? "Saving…" : submitButtonLabel(method, items, p, { coinsTotal });
   const submitRow = (
-    <div className="stack ballot-submit">
-      {!result.ok && <p className="muted">{result.reason}</p>}
-      {error && <p role="alert" className="error">{error}</p>}
-      <div><button type="button" className="btn btn-primary ballot-big" disabled={!result.ok || pending} onClick={send}>{pending ? "Saving…" : "Submit my vote"}</button></div>
+    <>
       {status}
-    </div>
+      <div className="stack ballot-submit">
+        {error && <p role="alert" className="error">{error}</p>}
+        <div>
+          <button type="button" className="btn btn-primary ballot-big" disabled={!result.ok || pending} onClick={send}>
+            {btnText}
+          </button>
+        </div>
+      </div>
+    </>
   );
 
   if (method === "coins") {
     const left = coinsLeft(p.coins, coinsTotal);
     return (
       <div className="stack ballot">
-        <div className="ballot-sticky" role="status" aria-live="polite"><strong>{left}</strong> of {coinsTotal} coins left · at most {coinsMax} on one</div>
+        <p className="muted">Spend {coinsTotal} coins across initiatives (at most {coinsMax} on one).</p>
         {items.map((i) => {
           const n = p.coins?.[i.id] ?? 0;
           const set = (v: number) => change({ ...p, coins: setCoins(p.coins, i.id, v, coinsTotal, coinsMax) });
@@ -128,11 +138,9 @@ export function Ballot({ api = { save: saveBallotProgress, submit: submitBallot 
   }
 
   if (method === "moscow") {
-    const chosen = items.filter((i) => p.moscow?.[i.id]).length;
     return (
       <div className="stack ballot">
-        <div className="ballot-sticky" role="status" aria-live="polite"><strong>{chosen}</strong> of {items.length} chosen</div>
-        <p className="muted">Choose Must, Should, Could or Won&apos;t for every initiative. Every initiative needs a choice.</p>
+        <p className="muted">Choose Must, Should, Could or Won&apos;t for every initiative.</p>
         {items.map((i) => (
           <ItemCard key={i.id} item={i} selected={!!p.moscow?.[i.id]}>
             <div className="ballot-choices" role="group" aria-label={`MoSCoW for ${i.name}`}>
@@ -153,7 +161,7 @@ export function Ballot({ api = { save: saveBallotProgress, submit: submitBallot 
   if (method === "ice") {
     return (
       <div className="stack ballot">
-        <p className="muted">Score each initiative from 1 (low) to 10 (high). {items.filter((i) => p.ice?.[i.id]).length} of {items.length} scored.</p>
+        <p className="muted">Score each initiative from 1 (low) to 10 (high).</p>
         {items.map((i) => {
           const v = p.ice?.[i.id] ?? ICE_DEFAULT;
           const set = (k: "impact" | "confidence" | "ease", n: number) => change({ ...p, ice: { ...(p.ice ?? {}), [i.id]: { ...v, [k]: n } } });
@@ -182,7 +190,6 @@ export function Ballot({ api = { save: saveBallotProgress, submit: submitBallot 
     const toggle = (id: string) => change({ ...p, picks: picks.includes(id) ? picks.filter((x) => x !== id) : picks.length < k ? [...picks, id] : picks });
     return (
       <div className="stack ballot">
-        <div className="ballot-sticky" role="status" aria-live="polite"><strong>{picks.length}</strong> of {k} picked</div>
         <p className="muted">Pick the {k} initiatives that matter most.</p>
         {items.map((i) => (
           <ItemCard key={i.id} item={i} selected={picks.includes(i.id)}>
@@ -191,8 +198,14 @@ export function Ballot({ api = { save: saveBallotProgress, submit: submitBallot 
             </button>
           </ItemCard>
         ))}
-        <div><button type="button" className="btn btn-primary ballot-big" disabled={picks.length !== k} onClick={() => change({ ...p, step: "duels" })}>Next: duels</button></div>
         {status}
+        <div className="stack ballot-submit">
+          <div>
+            <button type="button" className="btn btn-primary ballot-big" disabled={picks.length !== k} onClick={() => change({ ...p, step: "duels" })}>
+              {pickButtonLabel(items.length, picks.length)}
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -204,8 +217,7 @@ export function Ballot({ api = { save: saveBallotProgress, submit: submitBallot 
     const choose = (w: string) => change({ ...p, duels: { ...duels, [duelKey(a, b)]: w } });
     return (
       <div className="stack ballot">
-        <div className="ballot-sticky" role="status" aria-live="polite">Duel <strong>{next + 1}</strong> of {pairs.length}</div>
-        <p className="muted">Which matters more?</p>
+        <p className="muted" role="status" aria-live="polite"><strong>Duel {next + 1} of {pairs.length}.</strong> Which matters more?</p>
         {[a, b].map((id) => (
           <ItemCard key={id} item={byId.get(id)!}>
             <button type="button" className="btn btn-primary ballot-big" onClick={() => choose(id)}>This one<span className="sr-only"> matters more: {byId.get(id)!.name}</span></button>
@@ -224,8 +236,8 @@ export function Ballot({ api = { save: saveBallotProgress, submit: submitBallot 
     <div className="stack ballot">
       <p className="muted">This is your order, from the duels. Submit it, or go back and change a duel.</p>
       <ol className="plain-list">{order.map((id) => <li key={id}><strong>{byId.get(id)?.name}</strong></li>)}</ol>
-      {duelsDone(picks, duels) && submitRow}
       <div><button type="button" className="btn" onClick={() => { const d = { ...duels }; const [la, lb] = pairs[pairs.length - 1]!; delete d[duelKey(la, lb)]; change({ ...p, duels: d, step: "duels" }); }}>Back to the duels</button></div>
+      {duelsDone(picks, duels) && submitRow}
     </div>
   );
 }

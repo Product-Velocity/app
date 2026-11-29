@@ -68,9 +68,9 @@ export default function AlignmentPage() {
         <HelpCards
           columns={4}
           items={[
-            { number: "01", title: "Set up", text: "Choose the initiatives, the method, the groups (such as role, region or customer type), how groups are weighted, when it closes and how long personal data is kept." },
-            { number: "02", title: "Invite", text: "Add participants. An AI co-worker can draft the invitation. Nothing is sent until you confirm." },
-            { number: "03", title: "Vote", text: "Each person opens their link on a phone or computer, gives consent and votes. They can change their vote until the session closes." },
+            { number: "01", title: "Set up", text: "Choose the initiatives, the method, the groups (such as role, region or customer type), which pills show on each card, when it closes and how long personal data is kept, then check the voter preview." },
+            { number: "02", title: "Open and invite", text: "Add participants, then open the session and write your invitation in one step. An AI co-worker can also draft the invitation; nothing is sent until you confirm." },
+            { number: "03", title: "Vote", text: "Each person opens their personal link on a phone or computer and votes (accepting consent first only when you switched that step on). They can change their vote until the session closes." },
             { number: "04", title: "Close and read", text: "Closing stores a snapshot of the results. Who voted is visible to admins; what each person voted is shown only through Show names, which admins and product managers (the Creator role) can use once the session has closed. It asks for a reason and is logged. Participants are told this before they vote." },
           ]}
         />
@@ -82,7 +82,7 @@ export default function AlignmentPage() {
             "Each initiative shows its crowd result on the Alignment tab of the side panel: score, place, whether it is contested, and the session and date. The grid has the Crowd Rank, Crowd Score, Consensus and Votes columns.",
             "The session gives a suggested order. An admin can adjust it, record why the final order differs from the crowd's, and apply it to Stack Rank. Every application is audited and can be undone.",
             "The vote informs and leadership decides. Applying a result is a plain admin action; it does not replace a decision gate.",
-            "Each initiative shows its name, summary and value proposition, and a closed \"More about this initiative\" control that opens its Business Line, Business Value and Effort. You choose which of the three voters can open, per session, before it opens; the choice is copied when the session opens and cannot change afterwards. Business Value is a commercial number, so untick it if voters should not see it.",
+            "Each initiative shows its name, full summary and value proposition, plus up to four pills below the title: Business Line, Business Value Type, Business Value (12m run-rate) and Effort. You choose which of the four voters see, per session, before it opens; the choice is copied when the session opens and cannot change afterwards. Business Value is a commercial number, so untick it if voters should not see it.",
             "The coins of a 100-coins vote start from the project: Settings, Workspace, Projects lets an admin set the coins per voter and the most on one initiative. A new session takes them when all its initiatives belong to one project; you can still change them on the draft.",
             "Voters see your company, not Product Velocity: when your brand is confirmed in Company profile, Brand, and switched on for voting, the voting screens and the invitation, reminder and new-link emails carry your logo, name and colours (checked for readability). Each session has \"Use our company brand on this vote\" if you want to opt a session out.",
             "A vote does not ask voters to accept anything by default: a vote inside your company runs under your own policies and voters just press Start voting. Turn on \"Ask voters to accept before they vote\" if you invite people from outside the company. With it off, tick the acknowledgement at setup if Creators should be able to open who voted what after the close; without it only admins can (with a reason, always logged).",

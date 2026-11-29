@@ -1,6 +1,6 @@
 /** Pure rules of the participant ballot (issue #125): what is asked, what counts as complete, and how duels become an order. */
 
-export type BallotItem = { id: string; name: string; summary: string | null; value: string | null; /** The rows of the card a voter can open (Business Line, Business Value, Effort); only what the admin left ticked. */ more?: { label: string; value: string }[] };
+export type BallotItem = { id: string; name: string; summary: string | null; value: string | null; /** The pills shown below the initiative name (Business Line, Business Value Type, Business Value 12m, Effort); only what the admin left ticked. */ more?: { label: string; value: string; pill?: string }[] };
 export type Method = "top5_duels" | "coins" | "ice" | "moscow";
 export type MoscowChoice = "must" | "should" | "could" | "wont";
 export const MOSCOW_CHOICES: { value: MoscowChoice; label: string; help: string }[] = [
@@ -80,6 +80,31 @@ export function answersFor(method: Method, items: BallotItem[], p: Progress, s: 
   const missing = items.filter((i) => !p.ice?.[i.id]).length;
   if (missing > 0) return { ok: false, reason: `Score ${missing} more ${missing === 1 ? "initiative" : "initiatives"}.` };
   return { ok: true, answers: { ice: Object.fromEntries(items.map((i) => [i.id, p.ice![i.id]])) } };
+}
+
+/** Single-button progress label (#756): shows progress while disabled, then flips to "Submit my vote" when complete. */
+export function submitButtonLabel(method: Method, items: BallotItem[], p: Progress, s: { coinsTotal: number }): string {
+  if (method === "moscow") {
+    const chosen = items.filter((i) => p.moscow?.[i.id]).length;
+    return chosen < items.length ? `${chosen} of ${items.length} chosen` : "Submit my vote";
+  }
+  if (method === "coins") {
+    const left = coinsLeft(p.coins, s.coinsTotal);
+    if (left > 0) return `${left} of ${s.coinsTotal} coins left`;
+    if (left < 0) return "Too many coins spent";
+    return "Submit my vote";
+  }
+  if (method === "ice") {
+    const scored = items.filter((i) => p.ice?.[i.id]).length;
+    return scored < items.length ? `${scored} of ${items.length} scored` : "Submit my vote";
+  }
+  return "Submit my vote";
+}
+
+/** Single-button progress label for the pick step of Top 5 + duels (#756). */
+export function pickButtonLabel(totalItems: number, pickedCount: number): string {
+  const k = pickCount(totalItems);
+  return pickedCount < k ? `${pickedCount} of ${k} picked` : "Next: duels";
 }
 
 /** Keeps a saved progress usable when the session's items changed or the data is damaged. */
