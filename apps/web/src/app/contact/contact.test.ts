@@ -8,6 +8,7 @@ import { buildContactEmail } from "@/lib/email/access";
 import { GET as llms } from "../llms.txt/route";
 import ConnectorPage from "../connector/page";
 import PrivacyPage from "../privacy/page";
+import TermsPage from "../terms/page";
 import { ContactForm } from "./contact-form";
 import { CONTACT_SUBJECTS, checkContact, readContact, subjectFromSlug } from "./contact";
 
@@ -45,8 +46,8 @@ describe("contact form rules", () => {
 
 describe("the owner's name and address stay off the public pages", () => {
   const html = (el: React.ReactElement) => renderToStaticMarkup(el);
-  it("is not printed on /connector, /privacy, the help footer or llms.txt, and the pages link to /contact", async () => {
-    const pages = [html(createElement(ConnectorPage)), html(createElement(PrivacyPage)), await llms().text()];
+  it("is not printed on /connector, /privacy, /terms, the help footer or llms.txt, and the pages link to /contact", async () => {
+    const pages = [html(createElement(ConnectorPage)), html(createElement(PrivacyPage)), html(createElement(TermsPage)), await llms().text()];
     for (const p of pages) {
       expect(p).not.toContain(SUPPORT_CONTACT.email);
       expect(p).not.toContain(SUPPORT_CONTACT.name);
@@ -55,7 +56,7 @@ describe("the owner's name and address stay off the public pages", () => {
   });
   it("is not in any public page source", () => {
     const root = join(__dirname, "..");
-    for (const file of ["connector/page.tsx", "privacy/page.tsx", "(marketing)/home.tsx", "llms.txt/route.ts", "../components/public-page.tsx", "../components/help/help-ui.tsx"]) {
+    for (const file of ["connector/page.tsx", "privacy/page.tsx", "terms/page.tsx", "(marketing)/home.tsx", "llms.txt/route.ts", "../components/public-page.tsx", "../components/help/help-ui.tsx"]) {
       const src = readFileSync(join(root, file), "utf8");
       expect(src, file).not.toMatch(/SUPPORT_CONTACT|mailto:/);
     }

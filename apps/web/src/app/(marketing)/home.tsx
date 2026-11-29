@@ -100,7 +100,7 @@ export function Home({ viewer = null }: { viewer?: "member" | "demo" | null }) {
           <Link className="logo" href="/" aria-label="Product Velocity"><BrandLogo size={28} /></Link>
           <span>From product people, for product people.</span>
           <span>
-            {viewer ? <Link href="/app">{appLabel}</Link> : null}{viewer ? " · " : null}{viewer !== "member" && <Link href="/sign-in">Sign in</Link>} · <Link href="/connector">Connect Claude</Link> · <a href={CLAUDE_DIRECTORY_URL} target="_blank" rel="noopener noreferrer">Claude directory</a> · <Link href="/privacy">Privacy</Link> · <Link href="/contact">Contact</Link>
+            {viewer ? <Link href="/app">{appLabel}</Link> : null}{viewer ? " · " : null}{viewer !== "member" && <Link href="/sign-in">Sign in</Link>} · <Link href="/connector">Connect Claude</Link> · <a href={CLAUDE_DIRECTORY_URL} target="_blank" rel="noopener noreferrer">Claude directory</a> · <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> · <Link href="/contact">Contact</Link>
           </span>
           <span>Product pictures are mock-ups with example data (tenant Meridian Media).</span>
         </footer>

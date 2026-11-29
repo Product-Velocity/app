@@ -74,9 +74,9 @@ export function setupGuides(url: string): SetupGuide[] {
     },
     {
       assistant: "gemini",
-      title: "Gemini (Antigravity, Gemini Code Assist, Gemini CLI)",
+      title: "Gemini (Gemini app, Antigravity, Gemini Code Assist, Gemini CLI)",
       steps: [
-        "Direct connection (Recommended): In your Gemini interface (Antigravity, Gemini Code Assist, or any remote MCP client), open Settings → Connectors / MCP Servers and add the connector URL below.",
+        "Direct connection (Recommended): In the Gemini app (Connected Apps, or gemini.google.com/devmode while in preview) or in Antigravity / Gemini Code Assist under Settings → Connectors / MCP Servers, add the connector URL below.",
         "Sign in and approve: In the browser window that opens, sign in to Product Velocity, choose one or several workspaces, and approve the connection.",
         "Developer / CLI alternative: In Gemini CLI, run the command below, then run /mcp auth product-velocity.",
         "Skills and prompts: Use skills like /pv-prd and /pv-discovery or prompts (pv-prd, pv-discovery, pv-company and the other pv- skills) by typing / or asking in natural language.",

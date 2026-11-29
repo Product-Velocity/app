@@ -29,11 +29,16 @@ describe("brand logo (brand guide, 2026-11-10)", () => {
   });
 
   it("ships the brand files: SVGs, favicon, app icons and the email logo", () => {
-    for (const p of ["../../public/brand/pv-mark.svg", "../../public/brand/pv-glyph.svg", "../app/icon.svg", "../app/icon.png", "../app/apple-icon.png", "../app/favicon.ico", "../../public/brand/icon-192.png", "../../public/email/logo.png"]) {
+    for (const p of ["../../public/brand/pv-mark.svg", "../../public/brand/pv-glyph.svg", "../../public/brand/pv-connected-app-icon.svg", "../app/icon.svg", "../app/icon.png", "../app/apple-icon.png", "../app/favicon.ico", "../../public/brand/icon-192.png", "../../public/email/logo.png"]) {
       expect(existsSync(file(p)), p).toBe(true);
     }
     expect(readFileSync(file("../app/icon.svg"), "utf8").match(/<rect/g)).toHaveLength(16);
     expect(readFileSync(file("../../public/brand/pv-mark.svg"), "utf8")).toContain("#2270ED");
+    const connectedIcon = readFileSync(file("../../public/brand/pv-connected-app-icon.svg"), "utf8");
+    expect(connectedIcon).toContain('viewBox="0 0 512 512" width="512" height="512"');
+    expect(connectedIcon).toContain('<circle cx="256" cy="256" r="256" fill="#2270ED"/>');
+    expect(connectedIcon.match(/<rect /g)).toHaveLength(15);
+    expect(connectedIcon).not.toMatch(/<script|onload|<image|href=/i);
   });
 
   it("the Rank loader follows the brand guide: fifteen pills in logo blue, no tile, about 1.5 s, 90 ms apart in reading order, still under reduced motion, no script", () => {

@@ -26,8 +26,9 @@ Product Velocity is an agentic product management platform for product managers 
 ## Pages
 - [Home](${SITE_URL}/): what Product Velocity is and how to join us
 - [Home as plain text](${SITE_URL}/llms-full.txt): the homepage sections as plain text, for AI assistants
-- [Connect Claude](${SITE_URL}/connector): how the Claude connector works, what Claude can and cannot do, permissions and data handling
+- [Connect Claude and Gemini](${SITE_URL}/connector): how the AI connector works, what assistants can and cannot do, permissions and data handling
 - [Privacy policy](${SITE_URL}/privacy): how data is handled
+- [Terms of service](${SITE_URL}/terms): terms governing use of the platform and connector
 - [Contact](${SITE_URL}/contact): a form for questions, privacy requests and joining us
 
 ## Connect
