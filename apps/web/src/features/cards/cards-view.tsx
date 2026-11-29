@@ -164,18 +164,18 @@ export function CardsView({ controller, lookups, me, pageHref, gates }: CardsPro
   const moves = useMemo(() => boardMoves(board), [board]);
 
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
-  const laneKeys = useMemo(() => (laneField ? board.lanes.map((l) => l.value) : []), [laneField, board.lanes]);
+  const laneKeys = useMemo(() => (laneField ? board.lanes.map((l) => l.value) : []), [laneField, board]);
   const collapsedLanes = useMemo(
     () => new Set(board.lanes.filter((l) => (l.count === 0) !== toggled.has(l.value)).map((l) => l.value)),
-    [board.lanes, toggled],
+    [board, toggled],
   );
-  const setCollapsedLanes = useCallback((nextCollapsed: Set<string>) => {
+  const setCollapsedLanes = (nextCollapsed: Set<string>) => {
     const nextToggled = new Set<string>();
     for (const l of board.lanes) {
       if (nextCollapsed.has(l.value) !== (l.count === 0)) nextToggled.add(l.value);
     }
     setToggled(nextToggled);
-  }, [board.lanes]);
+  };
   const [announce, setAnnounce] = useState("");
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
