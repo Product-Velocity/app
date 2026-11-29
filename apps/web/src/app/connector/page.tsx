@@ -6,32 +6,33 @@ import { toolsFor } from "@/lib/mcp/rpc";
 import { CONNECTOR_URL } from "@/lib/public-contact";
 
 export const metadata = {
-  title: "Connect Claude to Product Velocity",
-  description: "How to connect Claude to Product Velocity: setup, what Claude can and cannot do, permissions, data handling and support.",
+  title: "Connect Claude and Gemini to Product Velocity",
+  description: "How to connect Claude and Gemini to Product Velocity: setup, what AI assistants can and cannot do, permissions, data handling and support.",
 };
 
 /** What a tool does to the workspace, in the words a person would use. Read from the tool's own annotations, so the page cannot disagree with what Claude is told. */
 function kind(t: { mode: string; annotations: object }): string {
   if (t.mode === "read") return "Reads only";
-  return (t.annotations as { destructiveHint?: boolean }).destructiveHint ? "Changes or removes something that exists. Claude asks you to confirm." : "Adds something new";
+  return (t.annotations as { destructiveHint?: boolean }).destructiveHint ? "Changes or removes something that exists. The assistant asks you to confirm." : "Adds something new";
 }
 
 /**
- * The public documentation of the Claude connector (what the Connectors Directory asks for: setup, usage, permissions, data handling, support).
- * The tool table and the prompt list are generated from the server's own registry. Example data is fictional (Meridian Media).
+ * The public documentation of the MCP connector (what the Claude Connectors Directory and Google Connected Console ask for:
+ * setup, usage, permissions, data handling, support). The tool table and the prompt list are generated from the server's own registry.
+ * Example data is fictional (Meridian Media).
  */
 export default function ConnectorPage() {
   const tools = toolsFor("claude");
   return (
     <PublicPage
-      title="Connect Claude to Product Velocity"
-      intro="One roadmap for humans and AI. Set up initiatives, connect them to OKRs, run them across the product life cycle and track delivery progress through Jira and GitHub. This connector lets Claude work inside that roadmap as you, with your role: track and report on initiatives, and co-write your discovery and product requirement documents."
+      title="Connect Claude and Gemini to Product Velocity"
+      intro="One roadmap for humans and AI. Set up initiatives, connect them to OKRs, run them across the product life cycle and track delivery progress through Jira and GitHub. This connector lets Claude and Gemini work inside that roadmap as you, with your role: track and report on initiatives, and co-write your discovery and product requirement documents."
     >
       <h2 id="before-you-start">Before you start</h2>
       <ul>
         <li>A Product Velocity account in a workspace. Without one, ask the person who runs your workspace to invite you, or create your own workspace at <a href="https://productvelocity.app">productvelocity.app</a>.</li>
         <li>AI assistants must be switched on for that workspace. A workspace admin does it under <strong>Connect an AI assistant</strong> in the account menu.</li>
-        <li>A Claude plan that allows connectors.</li>
+        <li>A Claude or Gemini account that supports Model Context Protocol connectors.</li>
       </ul>
 
       <h2 id="connect">Connect Claude</h2>
@@ -47,6 +48,17 @@ export default function ConnectorPage() {
       <h3>In Claude Code</h3>
       <p>Run this once, then run <code>/mcp</code> in Claude Code, choose <code>product-velocity</code> and sign in:</p>
       <code className="doc-url">claude mcp add --transport http product-velocity {CONNECTOR_URL}</code>
+
+      <h2 id="connect-gemini">Connect Gemini</h2>
+      <h3>In the Gemini app, Antigravity and Gemini Code Assist</h3>
+      <ol>
+        <li>In the Gemini app (Connected Apps, or Developer Mode at <code>gemini.google.com/devmode</code> while in preview) or in Antigravity / Gemini Code Assist under <strong>Settings</strong>, then <strong>Connectors / MCP Servers</strong>, choose Product Velocity or add the connector address <code>{CONNECTOR_URL}</code>.</li>
+        <li>Sign in to Product Velocity when asked, choose one or several workspaces on the consent screen, and select <strong>Approve</strong>.</li>
+        <li>Ask Gemini about your roadmap or start a guided flow such as <code>pv-prd</code>, <code>pv-discovery</code> or <code>pv-company</code>.</li>
+      </ol>
+      <h3>In Gemini CLI</h3>
+      <p>Run this once, then run <code>/mcp auth product-velocity</code> in Gemini CLI to sign in and approve:</p>
+      <code className="doc-url">gemini mcp add --transport http product-velocity {CONNECTOR_URL}</code>
 
       <h2 id="what-claude-can-do">What Claude can do</h2>
       <p>Claude acts as the person who connected it, with that person&rsquo;s role. It never has more access than you do.</p>
@@ -102,10 +114,10 @@ export default function ConnectorPage() {
         <li>Claude never sets Stack Rank, Decision or Value, and never approves.</li>
         <li>Daily limits apply to calls and to what Claude writes. Claude tells you when one is reached; the count starts again at midnight UTC.</li>
       </ul>
-      <p>The privacy policy explains what we store, who processes it and your rights: <a href="/privacy">Privacy policy</a>.</p>
+      <p>The <Link href="/privacy">Privacy policy</Link> explains what we store, who processes it and your rights. Use of the platform and the connector is governed by the <Link href="/terms">Terms of service</Link>.</p>
 
       <h2 id="disconnect">Disconnect</h2>
-      <p>Open <strong>Connect an AI assistant</strong> in the Product Velocity account menu and choose <strong>Revoke</strong> next to the connection. It stops working on its next call. Workspace admins can see and revoke every connection in their workspace. You can also remove the connector in Claude&rsquo;s connector settings.</p>
+      <p>Open <strong>Connect an AI assistant</strong> in the Product Velocity account menu and choose <strong>Revoke</strong> next to the connection. It stops working on its next call. Workspace admins can see and revoke every connection in their workspace. You can also remove the connector in Claude or Gemini&rsquo;s connected-app settings.</p>
 
       <h2 id="troubleshooting">Troubleshooting</h2>
       <div className="doc-table-wrap">

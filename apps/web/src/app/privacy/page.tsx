@@ -4,7 +4,7 @@ import { CONNECTOR_URL, PRIVACY_UPDATED } from "@/lib/public-contact";
 
 export const metadata = {
   title: "Privacy policy · Product Velocity",
-  description: "What Product Velocity stores, why, who processes it, how long it is kept, how AI assistants such as Claude reach it, and your rights.",
+  description: "What Product Velocity stores, why, who processes it, how long it is kept, how AI assistants such as Claude and Gemini reach it, and your rights.",
 };
 
 /**
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
   return (
     <PublicPage
       title="Privacy policy"
-      intro={`Last updated ${PRIVACY_UPDATED}. This policy covers Product Velocity at productvelocity.app and the connector that lets AI assistants such as Claude work with it (${CONNECTOR_URL}).`}
+      intro={`Last updated ${PRIVACY_UPDATED}. This policy covers Product Velocity at productvelocity.app and the connector that lets AI assistants such as Claude and Gemini work with it (${CONNECTOR_URL}).`}
     >
       <h2 id="who">Who we are</h2>
       <p>Product Velocity is a product management platform. We decide why and how personal data in the platform is processed, except for the content your organisation puts into its own workspace: for that, your organisation decides and we process it for you.</p>
@@ -55,9 +55,9 @@ export default function PrivacyPage() {
       <ul>
         <li>An AI assistant gets data only after you sign in, choose the workspaces and approve on the consent screen. Workspace admins can switch AI assistants off for a workspace.</li>
         <li>The assistant acts as you, with your role, and can read only what you can read. People with a read-only role cannot make changes through it.</li>
-        <li>What the assistant reads is sent to the assistant&rsquo;s provider as part of your conversation. That provider (for Claude, Anthropic) processes it under your own agreement with them and its own privacy policy, not ours. Choose what you ask an assistant to read with that in mind.</li>
+        <li>What the assistant reads is sent to the assistant&rsquo;s provider as part of your conversation. That provider (for example Anthropic for Claude, Google for Gemini, or OpenAI for ChatGPT) processes it under your own agreement with them and its own privacy policy, not ours. Choose what you ask an assistant to read with that in mind.</li>
         <li>You can revoke a connection at any time under Connect an AI assistant in the account menu. It stops working on its next call. Workspace admins can see and revoke every connection in their workspace.</li>
-        <li>Claude cannot approve a decision gate, set Stack Rank, Decision or Value, delete initiatives or change roles, members or settings. Details are in the <a href="/connector">connector documentation</a>.</li>
+        <li>No AI assistant can approve a decision gate, set Stack Rank, Decision or Value, delete initiatives or change roles, members or settings. Details are in the <Link href="/connector">connector documentation</Link> and the <Link href="/terms">terms of service</Link>.</li>
       </ul>
 
       <h2 id="sharing">Who processes data for us</h2>
