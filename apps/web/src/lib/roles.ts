@@ -22,3 +22,8 @@ export function parseRole(value: unknown): Role | null {
     ? (value as Role)
     : null;
 }
+
+/** Who may open the workspace settings page (issue #764): Account Admins, and platform staff inside the account. Everyone else gets a notice and no data. */
+export function canOpenWorkspaceSettings(active: { role: Role; platform: unknown }): boolean {
+  return active.role === "admin" || Boolean(active.platform);
+}

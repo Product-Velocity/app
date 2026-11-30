@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { requireWorkspace } from "@/lib/session";
+import { canOpenWorkspaceSettings } from "@/lib/roles";
 import { countryOptions, currencyOptions, timeZoneOptions } from "@/lib/workspace-profile";
 import { WorkspaceForm } from "./form";
 import { ProjectsCard, type ProjectRow } from "./projects-card";
@@ -8,6 +10,15 @@ export const metadata = { title: "Workspace settings · Product Velocity" };
 
 export default async function WorkspaceSettingsPage() {
   const { supabase, active } = await requireWorkspace("/settings/workspace");
+  // Issue #764: the menu link is admin-only, so the page is too. Nothing is loaded for anyone else.
+  if (!canOpenWorkspaceSettings(active)) {
+    return (
+      <div className="page-narrow">
+        <h1>Workspace settings</h1>
+        <p className="muted">Only workspace admins can open these settings. Ask an admin of {active.tenantName} if something needs to change. <Link href="/settings/members">Who is in this workspace</Link></p>
+      </div>
+    );
+  }
   const { data } = await supabase.from("tenants").select("name, country, currency, time_zone, allowed_email_domains, restrict_invites_to_domains, auto_join_authorized_domains, company_url").eq("id", active.tenantId).single();
   const t = data as { name: string; country: string | null; currency: string | null; time_zone: string | null; allowed_email_domains: string[]; restrict_invites_to_domains: boolean; auto_join_authorized_domains: boolean; company_url: string | null } | null;
   // Projects (issue #526): admins rename and delete; the counts name what a delete would remove (the Trash is read through its own function)
@@ -26,7 +37,7 @@ export default async function WorkspaceSettingsPage() {
   return (
     <div className="page-narrow">
       <h1>Workspace settings</h1>
-      <p className="muted">The organization profile and who can ask to join it.{active.role !== "admin" && " Only admins can change these."}</p>
+      <p className="muted">The organization profile and who can ask to join it.{active.role !== "admin" && " Platform staff can read these; only the account's admins change them."}</p>
       <div className="card">
         <WorkspaceForm
           canEdit={active.role === "admin"}
