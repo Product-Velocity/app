@@ -10,6 +10,7 @@ import { simplifySchema } from "./assistant-schema";
 import { CONNECTOR_TOOLS } from "./connector-tools";
 import { DOCUMENT_READ_TOOLS, DOCUMENT_WRITE_TOOLS } from "./document-tools";
 import { REPORT_TOOLS } from "./report-tools";
+import { BRAND_READ_TOOLS, BRAND_WRITE_TOOLS } from "./brand-tools";
 import { FILE_TOOLS } from "./file-tools";
 import { EPIC_TOOLS } from "./epic-tools";
 import { OUTCOME_READ_TOOLS, OUTCOME_WRITE_TOOLS } from "./outcome-tools";
@@ -128,6 +129,7 @@ export const TOOLS: ToolDef[] = [
   ...DOCUMENT_READ_TOOLS,
   ...REPORT_TOOLS,
   ...PROFILE_READ_TOOLS,
+  ...BRAND_READ_TOOLS,
   ...OUTCOME_READ_TOOLS,
   ...PLAYBOOK_TOOLS,
   ...CONNECTOR_TOOLS,
@@ -137,6 +139,7 @@ export const TOOLS: ToolDef[] = [
   ...OUTCOME_WRITE_TOOLS,
   ...DOCUMENT_WRITE_TOOLS,
   ...PROFILE_WRITE_TOOLS,
+  ...BRAND_WRITE_TOOLS,
 ];
 
 /** The tools one assistant is shown. Everyone gets the same tools and the same role checks; ChatGPT's search and fetch are listed only for ChatGPT. */

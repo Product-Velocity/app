@@ -109,8 +109,8 @@ export const REPORT_OUTPUT_RULE =
 
 const FORMAT_GUIDE: Record<ReportFormat, string> = {
   email: "an email: a subject line (a suggestion), a two-line opening that holds the bottom line and the asks, then short sections with bullets. Plain text that survives a paste.",
-  slides: "a short deck of five slides or fewer, one message per slide, a title that states the message, three bullets at most per slide, numbers from the data only. Build it with a connected presentation tool if there is one; otherwise write slide by slide.",
-  document: "a short document with headings and bullets for reading, with the same order as the sections. Build it with a connected document tool if there is one; otherwise Markdown.",
+  slides: "a short deck of five slides or fewer, one message per slide, a title that states the message, three bullets at most per slide, numbers from the data only. Build it with a connected presentation tool if there is one; otherwise write slide by slide. Before you build the file, call get_brand: if it says the company brand is confirmed, start from its PowerPoint theme (or its colours, fonts and logo) as it describes and say in one line which brand you used; if it says none or draft, use the plain look and do not invent a brand.",
+  document: "a short document with headings and bullets for reading, with the same order as the sections. Build it with a connected document tool if there is one; otherwise Markdown. Before you build the file, call get_brand: if it says the company brand is confirmed, start from its Word theme (or its colours and fonts) as it describes and say in one line which brand you used; if it says none or draft, use the plain look and do not invent a brand.",
   slack: "a Slack message: a bold first line with the bottom line, then at most eight bullets, links where the data has them. No headings.",
   chat: "just here in the chat, as Markdown.",
 };

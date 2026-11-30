@@ -79,6 +79,12 @@ export type McpProfile = {
   update: (expectedVersion: number, sections: ProfileSections, researched: boolean) => Promise<{ ok: true; profile: NonNullable<CompanyProfileData["profile"]> } | { ok: false; reason: "conflict"; current: NonNullable<CompanyProfileData["profile"]> | null }>;
 };
 
+/** The company brand, as the signed-in person (issue #750). Only proposing is offered: confirming is a workspace admin's, in the app, and the database refuses it for the assistant (PV004). */
+export type McpBrand = {
+  /** Saves the given values as an AI proposal (creates the brand as a draft when none exists). Throws ToolInputError when the role refuses. */
+  propose: (values: { display_name?: string; primary_color?: string; accent_color?: string; heading_font?: string; body_font?: string; source_note?: string }) => Promise<void>;
+};
+
 /** Writing the workspace as the signed-in person. Every method runs with the person's own token (no service role). */
 export type McpWriter = {
   /** What validation needs to know about the workspace. */
@@ -97,6 +103,7 @@ export type McpWriter = {
   publishRequests: McpPublishRequests;
   readRequests: McpReadRequests;
   profile: McpProfile;
+  brand: McpBrand;
   epics: McpEpics;
   outcomes: McpOutcomes;
 };
