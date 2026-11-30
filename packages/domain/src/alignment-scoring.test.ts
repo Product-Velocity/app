@@ -171,3 +171,25 @@ describe("MoSCoW (issue #746)", () => {
     expect(none.every((m) => !m.tied && !m.contested)).toBe(true);
   });
 });
+
+describe("each group's own result (issue #746, slice 4)", () => {
+  const ballots = [...many("a", 5, [30, 20, 10]), ...many("b", 5, [10, 30, 30]), ...many("c", 2, [0, 0, 30])];
+  const base = { method: "coins" as const, itemIds: items, ballots, groups, weighting: "equal" as const, excluded: [] as string[] };
+
+  it("is off unless the session asks for it, and then nothing else in the result changes", () => {
+    const off = scoreSession(base);
+    expect(off.ownGroups).toBeUndefined();
+    const on = scoreSession({ ...base, ownGroups: true });
+    const { ownGroups, ...rest } = on;
+    expect(rest).toEqual(off);
+    expect(ownGroups).toBeDefined();
+  });
+
+  it("lists a group of two with its own scores, while the shown groups still leave it out", () => {
+    const on = scoreSession({ ...base, ownGroups: true });
+    const support = on.ownGroups!.find((g) => g.id === "c")!;
+    expect(support.voters).toBe(2);
+    expect(support.scores.find((s) => s.itemId === "z")!.score).toBe(100);
+    expect(on.groups).toBeNull();
+  });
+});

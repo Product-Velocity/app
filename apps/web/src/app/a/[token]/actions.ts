@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { generateInviteToken, hashInviteToken } from "@/lib/auth/invite-token";
-import { CONSENT_VERSION } from "@/lib/alignment";
+import { consentVersionFor } from "@/lib/alignment";
 import { buildNewLinkEmail } from "@/lib/alignment-mail";
 import { emailBrandFrom } from "@/lib/brand/voter-brand";
 import { loadVoterBrandForParticipant } from "@/lib/brand/voter-brand-server";
@@ -30,7 +30,7 @@ export async function joinSession(token: string): Promise<LinkResult> {
   const admin = createAdminClient({ via: "system" });
   const closes = s.session.closes_at ? new Date(s.session.closes_at) : null;
   const { error } = await admin.from("alignment_participants")
-    .update({ browser_hash: hashSecret(secret), bound_at: new Date().toISOString(), consent_at: p.consent_at ?? new Date().toISOString(), consent_version: s.session.consent_required ? CONSENT_VERSION : "none" })
+    .update({ browser_hash: hashSecret(secret), bound_at: new Date().toISOString(), consent_at: p.consent_at ?? new Date().toISOString(), consent_version: s.session.consent_required ? consentVersionFor(s.session.show_group_result) : "none" })
     .eq("id", p.id).is("browser_hash", null);
   if (error) return { error: "We could not save that. Please try again." };
   (await cookies()).set(browserCookie(p.id), secret, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/a", expires: closes && closes.getTime() > Date.now() ? new Date(closes.getTime() + 7 * 86400_000) : new Date(Date.now() + 90 * 86400_000) });

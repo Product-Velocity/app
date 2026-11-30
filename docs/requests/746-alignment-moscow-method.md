@@ -1,7 +1,9 @@
 ---
 issue: 746
-status: open
+status: done
 logged: 2026-11-28
+done: 2026-11-30
+link: PR #747, #751, #752 and slice 4
 title: Alignment: MoSCoW as a voting method, owner sets the final MoSCoW
 ---
 Ashu is running the Q1-27 planning round in Product Velocity (workspace document "Q1-27 Planning Process"). Asked on 2026-11-28: "Yes, lets add Moscow to PV as an alignment method. The workspace/project admins own the final setting."

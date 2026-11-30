@@ -183,6 +183,7 @@ export default async function AlignmentSessionPage({
           closesAt: s.closes_at,
           voterFields,
           useBrand,
+          showGroupResult: s.show_group_result === true,
           consentRequired: s.consent_required === true,
           namesAck: !!s.names_ack_at,
         }}

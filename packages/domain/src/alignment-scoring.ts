@@ -33,6 +33,8 @@ export type ScoringInput = {
   weighting: "equal" | "headcount";
   excluded: string[];
   threshold?: number;
+  /** The session shows each group its own result, however small (docs/19 section 5). Fills `ownGroups`; every other output is unchanged. */
+  ownGroups?: boolean;
 };
 export type Placed = { itemId: string; score: number; place: number; tied: boolean };
 export type GroupResult = { id: string; name: string; voters: number; scores: Placed[] };
@@ -56,6 +58,11 @@ export type Results = {
   groups: GroupResult[] | null;
   groupsNote: string | null;
   contested: Contested[];
+  /**
+   * Every group's own result, including groups under the threshold. Present only when the session shows each group its own result. It is for ONE reader: a
+   * participant sees the entry of their own group and nothing else. Never render this list, export it or send it to a tracker.
+   */
+  ownGroups?: GroupResult[];
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -166,5 +173,8 @@ export function scoreSession(input: ScoringInput): Results {
     contested.sort((a, b) => b.spread - a.spread);
   }
   const moscow = input.method === "moscow" ? moscowResults(input) : undefined;
-  return { voters: input.ballots.length, joint: placedJoint, groups, groupsNote, contested, ...(moscow ? { moscow } : {}) };
+  const ownGroups = input.ownGroups
+    ? [...byGroup.entries()].map(([id, bs]) => ({ id, name: known.get(id) ?? id, voters: bs.length, scores: place(input.itemIds, groupScores(input, bs, picks)) }))
+    : undefined;
+  return { voters: input.ballots.length, joint: placedJoint, groups, groupsNote, contested, ...(moscow ? { moscow } : {}), ...(ownGroups ? { ownGroups } : {}) };
 }

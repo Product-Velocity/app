@@ -74,6 +74,10 @@ export const NEXT_STATE: Record<SessionState, { to: SessionState; label: string;
 /** The text participants see about who can see their answers (docs/19 section 4 and 7). */
 /** Bump when the wording changes: the version a person agreed to is stored with their consent. */
 export const CONSENT_VERSION = "2026-11-v2";
+/** The wording for a session that shows each group its own result, even a small one (issue #746, slice 4). Earlier consents do not cover it. */
+export const CONSENT_VERSION_GROUP_RESULT = "2026-11-v3";
+export const CONSENT_GROUP_RESULT_LINE = "After the session closes, everyone in your group can see your group's own result, even if the group is small, so people in a small group may be able to work out how the group voted. Other groups never see it.";
+export const consentVersionFor = (showGroupResult: boolean) => (showGroupResult ? CONSENT_VERSION_GROUP_RESULT : CONSENT_VERSION);
 export const CONSENT_LINES = [
   "We collect your email address, your group and your answers.",
   "Your answers are combined into anonymous results. Other participants never see your answers.",

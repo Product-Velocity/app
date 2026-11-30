@@ -71,6 +71,8 @@ export default async function ParticipantPage({ params }: { params: Promise<{ to
     const { data: mineRows } = bid ? await admin.from("alignment_votes").select("alignment_item_id, rank, coins, impact, confidence, ease, moscow").eq("ballot_id", bid) : { data: [] };
     const mine = new Map(((mineRows ?? []) as { alignment_item_id: string; rank: number | null; coins: number | null; impact: number | null; confidence: number | null; ease: number | null; moscow: string | null }[]).map((v) => [v.alignment_item_id, v]));
     const names = new Map(snap.items.map((i) => [i.id, i.name]));
+    // only when the session was set up to show each group its own result: this participant's group, never another one
+    const own = s.show_group_result ? snap.results.ownGroups?.find((g) => g.id === p.group_id) ?? null : null;
     const yours = (id: string) => { const v = mine.get(id); if (!v) return ""; if (v.moscow) return `Your choice: ${v.moscow === "wont" ? "Won't" : v.moscow[0]!.toUpperCase() + v.moscow.slice(1)}`; if (v.rank) return `Your place: ${v.rank}`; if (v.coins) return `Your coins: ${v.coins}`; return v.impact ? `Your scores: ${v.impact} / ${v.confidence} / ${v.ease}` : ""; };
     return (
       <VoterShell title={`${s.name}: results`} brand={brand}>
@@ -84,6 +86,17 @@ export default async function ParticipantPage({ params }: { params: Promise<{ to
             ))}
           </ol>
           <p className="muted">Equal scores share a place.</p>
+          {own && (
+            <>
+              <h2>Your group: {own.name}</h2>
+              <p className="muted">{own.voters} {own.voters === 1 ? "person" : "people"} in your group voted. Only your group sees this; no other group does.</p>
+              <ol className="plain-list">
+                {own.scores.map((r) => (
+                  <li key={r.itemId}><strong>{r.tied ? "= " : ""}{r.place}. {names.get(r.itemId)}</strong> · {r.score.toFixed(0)} / 100</li>
+                ))}
+              </ol>
+            </>
+          )}
       </VoterShell>
     );
   }
@@ -111,6 +124,7 @@ export default async function ParticipantPage({ params }: { params: Promise<{ to
           coinsTotal={s.coins_total}
           coinsMax={s.coins_max_per_item}
           consentRequired={s.consent_required}
+          showGroupResult={s.show_group_result}
           retentionMonths={s.retention_months}
           cta={<LinkButton token={token} action="join" label={s.consent_required ? "I agree, start voting" : "Start voting"} refresh wide />}
         />
