@@ -14,7 +14,7 @@ import { personName, personOptions } from "./people";
 export function valueControl(f: Filter, lookups: Lookups, today: Date, patch: (p: Partial<Filter>) => void, quarters: Iterable<unknown> = [], openValues?: (key: string) => string[]) {
   const onValue = (v: string) => patch({ value: v });
   const def = FIELD_BY_KEY[f.field];
-  if (!def || f.op === "empty" || f.op === "not_empty") return null;
+  if (!def || f.op === "empty" || f.op === "not_empty" || f.op === "this_quarter" || f.op === "next_quarter") return null;
   const label = `Value for ${def.name}`;
   let options: { value: string; label: string }[] | null = null;
   if (def.key === "home_project") options = lookups.projects.map((p) => ({ value: p.id, label: p.name }));

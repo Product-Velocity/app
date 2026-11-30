@@ -64,7 +64,7 @@ export function HarnessPhone({ n, screen }: { n: number; screen: string }) {
   const store = useMemo(() => Object.assign(new MemoryWorkspaceStore({ scopes: [], views: [] }), { projects: harnessLookups.projects }), []);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit canAdmin={false}>
-      <FollowProvider initial={controller.rows.slice(14, 16).map((r) => r.id)} save={followSave}><div className="shell"><main className="content">{screen === "add" ? <PhoneQuickAdd controller={controller} lookups={harnessLookups} tenantId="t1" />
+      <FollowProvider initial={controller.rows.slice(14, 16).map((r) => r.id)} save={followSave}><div className="shell" data-ux="v2"><main className="content">{screen === "add" ? <PhoneQuickAdd controller={controller} lookups={harnessLookups} tenantId="t1" />
           : screen === "for-you" ? <ForYou controller={controller} me="u1" tenantId="t1" lookups={harnessLookups} source={new MemoryGateSource()} />
           : screen === "item" ? <ItemPage controller={controller} lookups={harnessLookups} userId="u1" code="R-12" tenantId="t1" changeSource={changeSource} quickSource={quickSource} pageHref={(c) => `/dev/phone?screen=item&code=${c}`} backHref="/dev/phone" />
           : screen === "insights" ? <Insights controller={controller} lookups={harnessLookups} tenantId="t1" />

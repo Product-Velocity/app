@@ -3,6 +3,7 @@ import { CUSTOMER_SAFE_KEYS, buildGroupedRows, effectiveSort, sortDirectionLabel
 import { QUICK_FILTERS, customFilters, quickFilterOn, toggleQuickFilter } from "./quick-filters";
 import { FIELDS, FIELD_BY_KEY, HIDDEN_FIELDS, VISIBLE_FIELDS } from "./registry";
 import { setDateFormat } from "./dates";
+import { quarterFromToday } from "./quarters";
 
 const row = (o: Record<string, unknown> = {}) => ({ id: "i1", item_code: "R-01", initiative_name: "Faster search results", stack_rank: 1, home_project: "p1", ...o });
 const ctx = { me: "u1", today: new Date(Date.UTC(2027, 3, 14)) };
@@ -269,6 +270,24 @@ describe("filters of the new filter panel", () => {
     const sunday = new Date(Date.UTC(2026, 10, 1));
     expect(matchesFilters({ created_at: "2026-10-26T12:00:00Z" }, [{ field: "created_at", op: "this_week" }], { today: sunday })).toBe(true);
     expect(matchesFilters({ created_at: "2026-10-25T12:00:00Z" }, [{ field: "created_at", op: "this_week" }], { today: sunday })).toBe(false);
+  });
+  it("this quarter and next quarter follow the day it is today, and roll over the year", () => {
+    const q = (v: unknown, op: "this_quarter" | "next_quarter", t: Date) => matchesFilters({ g2m_quarter: v }, [{ field: "g2m_quarter", op }], { today: t });
+    const oct = new Date(Date.UTC(2026, 9, 26)); // Q4 2026
+    expect(q("Q4 2026", "this_quarter", oct)).toBe(true);
+    expect(q("Q1 2027", "this_quarter", oct)).toBe(false);
+    expect(q("Q1 2027", "next_quarter", oct)).toBe(true); // next quarter crosses into the next year
+    expect(q("Q4 2026", "next_quarter", oct)).toBe(false);
+    expect(q("", "this_quarter", oct)).toBe(false);
+    expect(q(undefined, "next_quarter", oct)).toBe(false);
+    // the first and last day of a quarter
+    expect(q("Q1 2027", "this_quarter", new Date(Date.UTC(2027, 0, 1)))).toBe(true);
+    expect(q("Q1 2027", "this_quarter", new Date(Date.UTC(2027, 2, 31)))).toBe(true);
+    expect(q("Q2 2027", "this_quarter", new Date(Date.UTC(2027, 3, 1)))).toBe(true);
+    expect(quarterFromToday(new Date(Date.UTC(2026, 11, 31)), 1)).toBe("Q1 2027");
+    expect(opsFor(FIELD_BY_KEY.g2m_quarter!).map((o) => o.op)).toEqual(["is", "any_of", "is_not", "this_quarter", "next_quarter", "empty", "not_empty"]);
+    expect(opsFor(FIELD_BY_KEY.health!).map((o) => o.op)).not.toContain("this_quarter");
+    expect(filterSummary({ field: "g2m_quarter", op: "next_quarter" }, { person: (i) => i, project: (i) => i })).toBe("Planned Quarter is next quarter");
   });
   it("date operators also work on the app's own dates (created, last changed)", () => {
     expect(opsFor(FIELD_BY_KEY.created_at!).map((o) => o.op)).toContain("this_week");

@@ -10,6 +10,8 @@ export const QUICK_FILTERS: readonly QuickFilter[] = [
   { id: "created-today", label: "Created today", hint: "Created At is today", filters: [{ field: "created_at", op: "today" }] },
   { id: "created-week", label: "Created this week", hint: "Created At is this week (Monday to Sunday)", filters: [{ field: "created_at", op: "this_week" }] },
   { id: "created-month", label: "Created this month", hint: "Created At is this month", filters: [{ field: "created_at", op: "this_month" }] },
+  { id: "this-quarter", label: "This quarter", hint: "Planned Quarter is the quarter we are in today", filters: [{ field: "g2m_quarter", op: "this_quarter" }] },
+  { id: "next-quarter", label: "Next quarter", hint: "Planned Quarter is the quarter after the one we are in today", filters: [{ field: "g2m_quarter", op: "next_quarter" }] },
   { id: "mine", label: "My initiatives", hint: "I am the Product Manager", filters: [{ field: "product_manager", op: "is", value: "me" }] },
   { id: "created-by-me", label: "Created by me", hint: "I am the Creator", filters: [{ field: "created_by", op: "is", value: "me" }] },
   { id: "high-impact", label: "High impact", hint: "MoSCoW is Must", filters: [{ field: "moscow", op: "is", value: "Must" }] },

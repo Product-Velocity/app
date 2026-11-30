@@ -104,11 +104,15 @@ test.describe("the chart", () => {
 
   test("grouping can be changed: by project then none, by team; and zoom changes the scale", async ({ page }) => {
     await open(page, "n=14");
-    await choose(page, "Group by", "Project");
+    // v2: one "Group by" menu holds both levels. Choosing the first leaves it open (the "Then by" list appears); the second closes it.
+    await page.getByRole("button", { name: /^Group by:/ }).click();
+    await page.getByRole("menuitemradio", { name: "Project", exact: true }).first().click();
+    await page.getByRole("menuitemradio", { name: /^None/ }).click(); // the chosen item also reads "✓"
     await expect(page.locator(".gl-g1 .gl-name").first()).toHaveText("Data");
-    await choose(page, "Then by", "None");
     await expect(page.locator(".gl-g2")).toHaveCount(0);
-    await choose(page, "Group by", "Team");
+    await page.getByRole("button", { name: /^Group by:/ }).click();
+    await page.getByRole("menuitemradio", { name: "Team", exact: true }).first().click();
+    await page.keyboard.press("Escape");
     await expect(page.locator(".gl-g1 .gl-name")).toContainText(["Core", "Mobile", "No value"]);
     await choose(page, "Group by", "No grouping");
     await expect(page.locator(".gl-group")).toHaveCount(0);
@@ -146,7 +150,7 @@ test.describe("changing dates", () => {
     expect(day(e1!) - day(e0!)).toBe(10);
     await settle(page);
     expect(await sourceDates(page, "item-1")).toEqual([s1, e1]);
-    await expect(page.locator(".strip")).toContainText("R-01 Planned Start");
+    await expect(page.locator(".pvbar-status[title]")).toHaveAttribute("title", /R-01 Planned Start/);
     expect(await page.evaluate(() => (window as unknown as { __pv: { controller: { status: { undoCount: number } } } }).__pv.controller.status.undoCount)).toBe(1); // one undo step for two dates
     await page.keyboard.press("Control+Z");
     await expect.poll(() => dates(page, "item-1")).toEqual([s0, e0]);
@@ -253,7 +257,7 @@ test.describe("changing dates", () => {
     await bar(page, "item-7").focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".strip")).toContainText("no permission");
+    await expect(page.locator(".pvbar-alerts")).toContainText("no permission");
     expect(await dates(page, "item-7")).toEqual(before);
   });
 });
@@ -431,18 +435,20 @@ test.describe("zoom, density, export and selection", () => {
     expect(Number(await sep.getAttribute("aria-valuenow"))).toBe(w0 + 16);
   });
 
-  test("Collapse all closes every group, Expand all opens them again", async ({ page }) => {
+  test("the fold button closes every group step by step (deepest level first) and opens them again", async ({ page }) => {
     await open(page, "n=14");
-    const before = await page.locator("[data-bar]").count();
-    await page.getByRole("button", { name: "Collapse all" }).click();
-    await expect(page.locator("[data-bar]")).toHaveCount(0);
-    await page.getByRole("button", { name: "Expand all" }).click();
-    expect(await page.locator("[data-bar]").count()).toBe(before);
+    const bars = page.locator("[data-bar]");
+    const before = await bars.count();
+    const fold = page.getByRole("button", { name: /^(Collapse|Expand) (all|level)/ });
+    for (let i = 0; i < 4 && (await bars.count()) > 0; i++) await fold.click();
+    await expect(bars).toHaveCount(0);
+    for (let i = 0; i < 4 && (await bars.count()) < before; i++) await fold.click();
+    expect(await bars.count()).toBe(before);
   });
 
   test("Export PNG downloads a picture of the whole chart", async ({ page }) => {
     await openFlat(page);
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export PNG" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), (async () => { await page.getByRole("button", { name: "Export", exact: true }).click(); await page.getByRole("menuitem", { name: /^PNG image/ }).click(); })()]);
     expect(download.suggestedFilename()).toBe("gantt-2027-04-14.png");
     const path = await download.path();
     const { statSync } = await import("node:fs");
@@ -487,7 +493,7 @@ test.describe("zoom, density, export and selection", () => {
 test.describe("views (issue #622)", () => {
   test("shows the 3 default views, and each applies its filters, grouping, zoom and row height", async ({ page }) => {
     await open(page, "n=40");
-    const tabs = page.getByRole("group", { name: "View" }).locator(".view-chip");
+    const tabs = page.getByRole("group", { name: "View", exact: true }).locator(".view-chip");
     await expect(tabs).toHaveText(["Prioritisation", "Planning", "Delivery"]);
     await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute("aria-pressed", "true");
     await viewTab(page, "Delivery").click();
@@ -556,10 +562,10 @@ test.describe("the views panel (issue #625)", () => {
     await open(page, "n=14");
     await more(page).click();
     await rowOf(page, "Delivery").dragTo(rowOf(page, "Prioritisation"));
-    await expect.poll(async () => (await page.getByRole("group", { name: "View" }).locator(".view-chip").allTextContents()).join(",")).toBe("Delivery,Prioritisation,Planning");
+    await expect.poll(async () => (await page.getByRole("group", { name: "View", exact: true }).locator(".view-chip").allTextContents()).join(",")).toBe("Delivery,Prioritisation,Planning");
     await rowOf(page, "Delivery").getByRole("button", { name: /^Move Delivery in the bar/ }).focus();
     await page.keyboard.press("ArrowDown");
-    await expect.poll(async () => (await page.getByRole("group", { name: "View" }).locator(".view-chip").allTextContents()).join(",")).toBe("Prioritisation,Delivery,Planning");
+    await expect.poll(async () => (await page.getByRole("group", { name: "View", exact: true }).locator(".view-chip").allTextContents()).join(",")).toBe("Prioritisation,Delivery,Planning");
     const l = await layouts(page);
     expect(l["gantt|u1"]?.length).toBeGreaterThan(0);
     expect(Object.keys(l).filter((k) => !k.startsWith("gantt|"))).toEqual([]); // the Grid's and Cards' bars are untouched

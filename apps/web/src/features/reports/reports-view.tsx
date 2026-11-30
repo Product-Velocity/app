@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BAR_DIMS, DIM_LABEL, REPORT_DIMS, REPORT_GRID_COLUMNS, FIELD_BY_KEY, parseReport, serializeReport, type ReportState } from "@pv/domain";
+import { DIM_LABEL, REPORT_FILTER_DIMS, REPORT_DIMS, REPORT_GRID_COLUMNS, FIELD_BY_KEY, parseReport, serializeReport, type ReportState } from "@pv/domain";
 import type { PortfolioController } from "../portfolio/controller";
 import { downloadCsv, selectionToCsv } from "../portfolio/export-selection";
 import { ItemPanel } from "../portfolio/item-panel";
@@ -19,9 +19,11 @@ import { OkrReport } from "./okr-report";
 import { OverviewReport } from "./overview-report";
 import { VelocityReport, VELOCITY_PARAMS } from "./velocity-report";
 import { DEFAULT_REPORT, REPORTS, parseReportId, useReportEnv, type ReportId } from "./report-env";
-import { ReportFilters } from "./report-filters";
+import { ReportFilterChips, ReportFilters } from "./report-filters";
 import { printReportPage, reportPdfTitle } from "./print-report";
 import { PageHeader } from "@/components/page-header";
+import { OverflowBar, type OverflowItem } from "@/components/overflow-bar";
+import { useUxVersion } from "@/components/ux-version";
 
 /** Writes the report and the filters into the address (other parameters such as ?scope= stay), without reloading. The default report has no parameter. */
 function writeAddress(state: ReportState, report: ReportId) {
@@ -40,6 +42,7 @@ export function ReportsView({ controller, lookups, me, loadGateRequests, loadCha
   const status = useStatus(controller);
   const params = useSearchParams();
   const scope = useScope();
+  const v2 = useUxVersion() === "v2";
   const { isDemo } = useWorkspace();
   const [state, setState] = useState<ReportState>(() => parseReport(params));
   const [report, setReport] = useState<ReportId>(() => parseReportId(params.get("report")));
@@ -56,16 +59,25 @@ export function ReportsView({ controller, lookups, me, loadGateRequests, loadCha
   const exportPdf = () => { if (root.current) void printReportPage(root.current, reportPdfTitle(reportName, day)); };
   // the filters in words, for the top of the printed page (the filter bar itself is hidden there)
   const filterText = [
-    ...BAR_DIMS.flatMap((dim) => { const picked = state.filters[dim] ?? []; return picked.length > 0 ? [`${DIM_LABEL[dim]}: ${picked.map((v) => env.label(dim, v)).join(", ")}`] : []; }),
+    ...REPORT_FILTER_DIMS.flatMap((dim) => { const picked = state.filters[dim] ?? []; return picked.length > 0 ? [`${DIM_LABEL[dim]}: ${picked.map((v) => env.label(dim, v)).join(", ")}`] : []; }),
     ...state.drill.map((d) => `${DIM_LABEL[d.dim]}: ${env.label(d.dim, d.value)}`),
     ...(state.archived ? ["Including archived"] : []), ...(state.aiDrafts ? ["Including AI drafts"] : []),
   ];
-  const tools = (
-    <>
-      {report === "overview" && !isDemo && <button type="button" className="tool-btn" disabled={env.rows.length === 0} onClick={exportCsv}>Export CSV ({env.rows.length.toLocaleString("en-GB")})</button>}
-      <button type="button" className="tool-btn" title="Opens the print window for this whole page: choose “Save as PDF”" onClick={exportPdf}>Export PDF</button>
-    </>
-  );
+  // the tools sit in the bar like on the other screens: what does not fit moves into the "More tools" menu (no wrapping)
+  const csvOn = report === "overview" && !isDemo;
+  const toolItems: OverflowItem[] = [
+    ...(csvOn ? [{
+      id: "csv", rank: 1,
+      node: <button type="button" className="tool-btn" disabled={env.rows.length === 0} onClick={exportCsv}>Export CSV ({env.rows.length.toLocaleString("en-GB")})</button>,
+      entry: { label: `Export CSV (${env.rows.length.toLocaleString("en-GB")})`, disabled: env.rows.length === 0, onSelect: exportCsv },
+    }] : []),
+    {
+      id: "pdf", rank: 2,
+      node: <button type="button" className="tool-btn" title="Opens the print window for this whole page: choose “Save as PDF”" onClick={exportPdf}>Export PDF</button>,
+      entry: { label: "Export PDF", onSelect: exportPdf },
+    },
+  ];
+  const tools = <OverflowBar items={toolItems} label="Report tools" moreLabel="More tools" />;
 
   return (
     <div className="reports" ref={root}>
@@ -76,9 +88,10 @@ export function ReportsView({ controller, lookups, me, loadGateRequests, loadCha
             <button key={r.id} type="button" className={report === r.id ? "view-chip view-chip-on" : "view-chip"} aria-pressed={report === r.id} onClick={() => setReport(r.id)}>{r.label}</button>
           ))}
         </div>}
+        chips={<ReportFilterChips env={env} />}
         count={`${env.rows.length.toLocaleString("en-GB")} of ${env.inScope.length.toLocaleString("en-GB")} initiatives`}
       />
-      <StatusStrip controller={controller} />
+      {!v2 && <StatusStrip controller={controller} />}
       <div className="rp-print-head" aria-hidden="true">
         <strong>Reports · {reportName}</strong> · {day} · {env.rows.length.toLocaleString("en-GB")} of {env.inScope.length.toLocaleString("en-GB")} initiatives{filterText.length > 0 ? ` · ${filterText.join(" · ")}` : ""}
       </div>
@@ -86,7 +99,7 @@ export function ReportsView({ controller, lookups, me, loadGateRequests, loadCha
       {/* the details panel opens beside the report, like in the Gantt; it used to be added under the page, out of sight */}
       <div className={peekId ? "reports-split reports-split-open" : "reports-split"}>
         <div className="reports-main">
-          <ReportFilters env={env} setState={setState} extra={tools} />
+          <ReportFilters env={env} setState={setState} me={me} extra={tools} controller={controller} inlineStatus={v2} {...(report === "changes" ? { name: "Initiative filter" } : {})} />
 
           {report === "overview" ? <OverviewReport env={env} setState={setState} onOpen={setPeekId} /> : report === "health" ? <HealthReport env={env} onOpen={setPeekId} /> : report === "changes" ? <ChangesReport env={env} load={loadChanges} loadIssues={loadTrackerIssues} loadJiraUsers={loadJiraUsers} loadJiraChildren={loadJiraChildren} {...(gateSource ? { gates: gateSource } : {})} me={me} onOpen={setPeekId} /> : report === "velocity" ? <VelocityReport env={env} load={loadGateRequests} onOpen={setPeekId} /> : report === "okrs" ? <OkrReport env={env} /> : <GateHistoryReport env={env} load={loadGateRequests} onOpen={setPeekId} />}
         </div>

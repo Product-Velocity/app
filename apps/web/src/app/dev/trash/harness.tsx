@@ -24,7 +24,7 @@ export function HarnessTrash({ role }: { role: string }) {
   const store = useMemo(() => Object.assign(new MemoryWorkspaceStore({ scopes: [] }), { projects: harnessLookups.projects }), []);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit={role === "creator" || role === "admin"} canAdmin={role === "admin"}>
-    <div className="shell">
+    <div className="shell" data-ux="v2">
       <AppHeader tenantName="Meridian Media" email="ashu.mathura@example.test" roleLabel="Admin" isApprover current="grid" showTrash />
       <main className="content"><TrashView source={source} lookups={harnessLookups} role={role} now={NOW} /></main>
     </div>

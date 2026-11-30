@@ -39,7 +39,7 @@ export function HarnessClient({ n, latency, role, view, allColumns, bigLists = f
   return (
     <WorkspaceProvider store={store} projects={lookups.projects} canEdit={role === "creator" || role === "admin"} canAdmin={role === "admin"} userId="u1">
     <DatePrefs format={datefmt} />
-    <div className="shell">
+    <div className="shell" data-ux="v2">
       <AppHeader tenantName="Meridian Media" email="ashu.mathura@example.test" roleLabel="Admin" isApprover current="grid" showTrash />
       <main className="content">
         <PortfolioGrid controller={controller} lookups={lookups} initialBase={parseBase(view ?? null, { kind: "builtin", name: "Prioritisation" })} me="u1" renderAllColumns={allColumns} headLeft={<h1>Roadmap (test page)</h1>} {...(gateSource ? { gates: gateSource } : {})} />

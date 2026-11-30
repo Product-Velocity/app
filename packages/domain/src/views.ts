@@ -1,4 +1,4 @@
-import { compareQuarters, isQuarter } from "./quarters";
+import { compareQuarters, isQuarter, quarterFromToday } from "./quarters";
 import { sanitizeGanttSettings, type GanttSettings } from "./gantt-settings";
 import { formatDate, localToday } from "./dates";
 import { FIELDS, HIDDEN_FIELDS, FIELD_BY_KEY, isOpenList, type FieldDef } from "./registry";
@@ -7,16 +7,16 @@ import { FIELDS, HIDDEN_FIELDS, FIELD_BY_KEY, isOpenList, type FieldDef } from "
 export const CORE_COLUMN_KEYS = ["stack_rank", "item_code", "initiative_name"] as const;
 
 // ------------------------------------------------------------------ filters
-export type FilterOp = "is" | "is_not" | "any_of" | "contains" | "gt" | "lt" | "before" | "after" | "between" | "in_last" | "in_next" | "today" | "this_week" | "this_month" | "empty" | "not_empty";
+export type FilterOp = "is" | "is_not" | "any_of" | "contains" | "gt" | "lt" | "before" | "after" | "between" | "in_last" | "in_next" | "today" | "this_week" | "this_month" | "this_quarter" | "next_quarter" | "empty" | "not_empty";
 /**
  * `value2` is the second date of "between". For "in the last / next" the value is a number of days. "is any of" holds its choices in `values`.
- * "today", "this week" and "this month" are read against the day it is today, so a saved view never goes stale.
+ * "today", "this week", "this month", "this quarter" and "next quarter" are read against the day it is today, so a saved view never goes stale.
  */
 export type Filter = { field: string; op: FilterOp; value?: string; value2?: string; values?: string[] };
 
 const OP_LABEL: Record<FilterOp, string> = {
   is: "is", is_not: "is not", any_of: "is any of", contains: "contains", gt: "is greater than", lt: "is less than",
-  before: "is before", after: "is after", between: "is between", in_last: "is in the last (days)", in_next: "is in the next (days)", today: "is today", this_week: "is this week", this_month: "is this month", empty: "is empty", not_empty: "is not empty",
+  before: "is before", after: "is after", between: "is between", in_last: "is in the last (days)", in_next: "is in the next (days)", today: "is today", this_week: "is this week", this_month: "is this month", this_quarter: "is this quarter", next_quarter: "is next quarter", empty: "is empty", not_empty: "is not empty",
 };
 const OPS = Object.keys(OP_LABEL) as FilterOp[];
 const NUMERIC = new Set(["Number", "Currency", "Computed"]);
@@ -32,6 +32,7 @@ export function opsFor(f: FieldDef): { op: FilterOp; label: string }[] {
   if (isDateField(f)) return (["before", "after", "between", "is", "today", "this_week", "this_month", "in_last", "in_next", "empty", "not_empty"] as const).map(op);
   if (NUMERIC.has(f.type)) return (["gt", "lt", "is", "empty", "not_empty"] as const).map(op);
   if (TEXTUAL.has(f.type)) return (["contains", "is", "empty", "not_empty"] as const).map(op);
+  if (f.key === "g2m_quarter") return (["is", "any_of", "is_not", "this_quarter", "next_quarter", "empty", "not_empty"] as const).map(op); // Planned Quarter: also relative to today
   if (f.type === "Select" || f.type === "Person" || f.key === "home_project") return (["is", "any_of", "is_not", "empty", "not_empty"] as const).map(op);
   return (["contains", "empty", "not_empty"] as const).map(op); // tags, links and other values shown as text
 }
@@ -82,6 +83,7 @@ export function matchesFilters(row: Row, filters: Filter[], ctx: FilterCtx = {})
         const back = (t.getUTCDay() + 6) % 7; // Monday is the first day of the week
         return s >= day(-back) && s <= day(6 - back);
       }
+      case "this_quarter": case "next_quarter": return String(v ?? "").trim() === quarterFromToday(ctx.today ?? localToday(), fl.op === "this_quarter" ? 0 : 1);
       case "contains": return value === "" ? true : String(v ?? "").toLowerCase().includes(value.toLowerCase());
       case "gt": case "lt": {
         const n = Number(value);

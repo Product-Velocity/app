@@ -219,7 +219,7 @@ export function ChangesBar(p: {
           <input type="search" aria-label="Search changes" placeholder="Search changes" value={p.filters.search} onChange={(e) => p.onFilters({ ...p.filters, search: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") p.onFilters({ ...p.filters, search: "" }); }} />
         </label>
         {/* like the Roadmap bar: the text on the left, the icon button on the right */}
-        <span className="pvbar-last" role="status">{p.refreshing ? "Refreshing…" : p.updatedAt ? `Updated ${p.updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}</span>
+        <span className="pvbar-last pvbar-updated" role="status">{p.refreshing ? "Refreshing…" : p.updatedAt ? `Updated ${p.updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}</span>
         <button type="button" className="btn pvbar-undo" aria-label="Refresh" disabled={p.refreshing} onClick={p.onRefresh}
           title={p.updatedAt ? `Refresh: read the changes and the roadmap again. Last read ${p.updatedAt.toLocaleTimeString("en-GB")}.` : "Refresh: read the changes and the roadmap again"}>
           <svg className={p.refreshing ? "spin" : undefined} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>

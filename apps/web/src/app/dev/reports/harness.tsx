@@ -72,7 +72,7 @@ export function HarnessReports({ n, role, demo = false, velocity = false, buildO
   useEffect(() => { (window as unknown as { __pv: unknown }).__pv = { controller, source, store, gates, feedLoads: 0 }; }, [controller, source, store, gates]);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit={role === "creator" || role === "admin"} canAdmin={role === "admin"}>
-      <div className="shell">
+      <div className="shell" data-ux="v2">
         <AppHeader tenantName="Meridian Media" email="ashu.mathura@example.test" roleLabel="Admin" isApprover current="reports" />
         <main className="content"><ReportsView controller={controller} lookups={lookups} me="u1" loadGateRequests={async () => requests} gateSource={gates} loadChanges={(from) => { const w = window as unknown as { __pv?: { feedLoads: number } }; if (w.__pv) w.__pv.feedLoads++; return changesOfToday(from); }} loadTrackerIssues={() => trackerIssues()} loadJiraUsers={(_k, from) => jiraUsersOfToday(from)} /></main>
       </div>

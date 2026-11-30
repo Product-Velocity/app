@@ -46,7 +46,7 @@ export function HarnessAlignment({ role, empty }: { role: "admin" | "member"; em
   };
   const rows = empty ? [] : role === "admin" ? ALL : MEMBER;
   return (
-    <div className="shell">
+    <div className="shell" data-ux="v2">
       <main className="content">
         <AlignmentList rows={rows} isAdmin={role === "admin"} people={role === "admin" ? people : {}} initiatives={role === "admin" ? initiatives : []} create={create} setState={setState} now={NOW}
           onCreated={(id) => { (window as unknown as { __created: unknown[] }).__created.push({ opened: id }); }} />

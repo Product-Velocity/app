@@ -31,6 +31,7 @@ export * from "./crowd";
 export * from "./brand-colors";
 export * from "./brand-prompt";
 export * from "./quick-filters";
+export * from "./report-quick-filters";
 export * from "./view-bar";
 export * from "./claude";
 export * from "./mcp-read";

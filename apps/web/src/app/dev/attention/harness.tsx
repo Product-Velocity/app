@@ -34,7 +34,7 @@ export function HarnessAttention({ role }: { role: string }) {
   const store = useMemo(() => Object.assign(new MemoryWorkspaceStore({ scopes: [] }), { projects: harnessLookups.projects }), []);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit={role === "creator" || role === "admin"} canAdmin={role === "admin"}>
-      <div className="shell">
+      <div className="shell" data-ux="v2">
         <AppHeader tenantName="Meridian Media" email="ana@example.test" roleLabel="Admin" isApprover current="attention" />
         <main className="content"><AttentionView controller={controller} lookups={harnessLookups} me="u1" source={gates} pageHref={(c) => `/dev/item/${encodeURIComponent(c)}`} decisionsHref="/dev/decisions" /></main>
       </div>

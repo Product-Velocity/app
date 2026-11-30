@@ -40,7 +40,7 @@ export function HarnessCards({ n, role }: { n: number; role: string }) {
   useEffect(() => { (window as unknown as { __pv: unknown }).__pv = { controller, source, store, gates }; }, [controller, source, store, gates]);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit={role === "creator" || role === "admin"} canAdmin={role === "admin"} userId="u1">
-      <div className="shell">
+      <div className="shell" data-ux="v2">
         <AppHeader tenantName="Meridian Media" email="ashu.mathura@example.test" roleLabel="Admin" isApprover current="cards" />
         <main className="content"><CardsView controller={controller} lookups={harnessLookups} me="u1" gates={gates} pageHref={(c) => `/dev/item/${encodeURIComponent(c)}`} /></main>
       </div>

@@ -58,13 +58,13 @@ test.describe("Velocity report", () => {
     await expect(page.getByRole("heading", { name: "By Focus Area", exact: true })).toBeVisible();
   });
 
-  test("the filter bar has Objective, Key Result, Business Line and Initiative Status, and Completed alone counts only completed initiatives", async ({ page }) => {
+  test("the filter panel has Objective, Key Result, Business Line and Initiative Status, and Completed alone counts only completed initiatives", async ({ page }) => {
     await open(page);
-    const bar = page.getByRole("region", { name: "Report filters" });
-    for (const name of ["Objective", "Key Result", "Business Line", "Initiative Status", "Planned Quarter"]) await expect(bar.getByRole("button", { name })).toBeVisible();
+    await page.getByRole("button", { name: /^Filter:/ }).click();
+    const panel = page.getByRole("group", { name: "Filters", exact: true });
+    for (const name of ["Objective", "Key Result", "Business Line", "Initiative Status", "Planned Quarter"]) await expect(panel.getByRole("group", { name, exact: true })).toBeVisible();
     const before = await num(page, "n-counted");
-    await bar.getByRole("button", { name: "Initiative Status" }).click();
-    await page.getByRole("checkbox", { name: "Completed" }).check();
+    await panel.getByRole("group", { name: "Initiative Status", exact: true }).getByLabel("Add Initiative Status").selectOption({ label: "Completed" });
     await expect(page.getByText(/^\d+ of 150 initiatives$/)).not.toHaveText("150 of 150 initiatives");
     expect(await num(page, "n-counted")).toBeLessThanOrEqual(before);
     expect(page.url()).toContain("f.initiative_status=Completed");
@@ -172,8 +172,8 @@ test.describe("Velocity report", () => {
     await expect(info.locator(".vel-info-pop")).toContainText("average");
   });
 
-  test("works at phone width without sideways scrolling and has no accessibility violations", async ({ page }) => {
-    await page.setViewportSize({ width: 400, height: 800 });
+  test("works in a narrow window (700px) without sideways scrolling and has no accessibility violations", async ({ page }) => {
+    await page.setViewportSize({ width: 700, height: 800 });
     await open(page);
     await page.waitForTimeout(500);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

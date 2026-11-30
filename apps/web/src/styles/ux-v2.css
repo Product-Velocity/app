@@ -412,6 +412,8 @@
   margin: 0 2px;
 }
 .shell[data-ux="v2"] .pvbar-last { display: none; }
+/* the Changes report says when it was read: that is the report's own freshness, not the autosave note v2 moves into a tooltip */
+.shell[data-ux="v2"] .pvbar-last.pvbar-updated { display: block; }
 .shell[data-ux="v2"] .pvbar-status {
   font-size: 12px;
   color: #64748b;
@@ -456,7 +458,7 @@
   border-radius: 4.5px;
   font-size: 12px;
   font-weight: 500;
-  color: #64748b;
+  color: #55637a; /* 5.6:1 on the #eef2f6 track (AA needs 4.5:1; #64748b was 4.3:1) */
   background: transparent;
   display: inline-flex;
   align-items: center;

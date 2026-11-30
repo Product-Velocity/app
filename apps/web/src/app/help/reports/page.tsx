@@ -55,7 +55,7 @@ export default function ReportsHelp() {
       </HelpSection>
 
       <HelpSection id="reports" title="The Reports tab">
-        <p>The Reports tab has a list of reports next to its title. The filters and the click-to-filter pills are shared, so they stay when you switch reports, and the address keeps the report and the filters so you can share a link.</p>
+        <p>The Reports tab has a list of reports next to its title. The Filter button is the same one as on the Grid, Gantt and Cards: it opens quick filters (This quarter, Next quarter, My initiatives, Needs attention and more, read against today&apos;s date), a picker for each field and the Include archived and Include AI drafts switches. The filters and the click-to-filter pills are shared, so they stay when you switch reports, and the address keeps the report and the filters so you can share a link.</p>
         <HelpList
           items={[
             "Overview: the shape of the roadmap, and how long work takes to reach the market.",

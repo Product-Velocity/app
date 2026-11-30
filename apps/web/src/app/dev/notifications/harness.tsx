@@ -26,7 +26,7 @@ export function HarnessNotifications({ empty, changes }: { empty: boolean; chang
   const [opened, setOpened] = useState<string>("nothing");
   useEffect(() => { (window as unknown as { __pv: unknown }).__pv = { source, changeSource }; }, [source, changeSource]);
   return (
-    <div className="shell">
+    <div className="shell" data-ux="v2">
       <header className="topbar" style={{ justifyContent: "space-between" }}><span>Test page</span><NotificationsBell source={source} {...(changeSource ? { changeSource } : {})} onOpenChanges={(href) => setOpened(`changes ${href}`)} onOpen={(t) => setOpened(t ? (t.kind === "item" ? `item ${t.code}` : t.kind) : "nowhere")} /></header>
       <main className="content"><h1>Notifications (test page)</h1><p data-testid="opened">Opened: {opened}</p></main>
     </div>

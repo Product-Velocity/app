@@ -13,7 +13,7 @@ export function HarnessItem({ code, role }: { code: string; role: string }) {
   useEffect(() => { (window as unknown as { __pv: unknown }).__pv = { controller, source, store }; }, [controller, source, store]);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit={role === "creator" || role === "admin"} canAdmin={role === "admin"}>
-      <div className="shell">
+      <div className="shell" data-ux="v2">
         <AppHeader tenantName="Meridian Media" email="ashu.mathura@example.test" roleLabel="Admin" isApprover current="grid" />
         <main className="content">
           <ItemPage controller={controller} lookups={harnessLookups} userId="u1" code={code} pageHref={(c) => `/dev/item/${encodeURIComponent(c)}?role=${role}`} backHref="/dev/grid" />

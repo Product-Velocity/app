@@ -15,7 +15,7 @@ export default async function MenuHarness({ searchParams }: { searchParams: Prom
   const label = { viewer: "Viewer", creator: "Creator", admin: "Admin", platform: "Admin", inside: "Platform admin" }[who] ?? "Admin";
   return (
     <HarnessShell>
-      <div className="shell">
+      <div className="shell" data-ux="v2">
         <AppHeader
           tenantName="Meridian Media" accounts={[{ tenantId: A, tenantName: "Meridian Media", lastLoginAt: null }]} activeTenantId={A}
           isPlatformAdmin={who === "platform" || who === "inside"} email="lena@meridian.test" roleLabel={label} isApprover={admin} current="grid"

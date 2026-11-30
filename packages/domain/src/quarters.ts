@@ -29,6 +29,12 @@ export function quarterOfDate(iso: unknown): string | null {
   return month >= 1 && month <= 12 ? quarterLabel(Number(m[1]), Math.ceil(month / 3)) : null;
 }
 
+/** The quarter `offset` quarters from the one `today` is in (0 = this quarter, 1 = next quarter), read on the calendar day of `today` (UTC parts, like the other relative filters). */
+export function quarterFromToday(today: Date, offset = 0): string {
+  const index = today.getUTCFullYear() * 4 + Math.floor(today.getUTCMonth() / 3) + offset;
+  return quarterLabel(Math.floor(index / 4), (index % 4) + 1);
+}
+
 /** Sort key: year, then quarter. */
 const rank = (v: string) => { const m = QUARTER.exec(v)!; return Number(m[2]) * 4 + Number(m[1]); };
 export const compareQuarters = (a: string, b: string) => rank(a) - rank(b);
