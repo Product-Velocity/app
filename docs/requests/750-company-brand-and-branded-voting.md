@@ -1,6 +1,6 @@
 ---
 issue: 750
-status: open
+status: done
 logged: 2026-11-28
 title: Company brand in the company profile, and workspace-branded voting screens
 ---

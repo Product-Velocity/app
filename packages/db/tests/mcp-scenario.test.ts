@@ -5,7 +5,7 @@ import { handleMulti, type WorkspaceHandle } from "../../../apps/web/src/lib/mcp
 import { buildContext, type DocInfo } from "../../../apps/web/src/lib/mcp/read-model";
 import { handleRpc, TOOLS, type McpBackend } from "../../../apps/web/src/lib/mcp/rpc";
 import { ToolInputError } from "../../../apps/web/src/lib/mcp/tool-error";
-import type { ApplyResult, CurrentItem, McpDocuments, McpEpics, McpFiles, McpOutcomes, McpProfile, McpPublishRequests, McpReadRequests, McpWriter, PendingChange, PendingRow, UndoResult } from "../../../apps/web/src/lib/mcp/write-model";
+import type { ApplyResult, CurrentItem, McpBrand, McpDocuments, McpEpics, McpFiles, McpOutcomes, McpProfile, McpPublishRequests, McpReadRequests, McpWriter, PendingChange, PendingRow, UndoResult } from "../../../apps/web/src/lib/mcp/write-model";
 import { addMember, createTestDb, createUser, twoTenantFixture, type TestDb } from "./helpers";
 
 // The 2026-10-27 scenario of docs/20 section 2 and issue #182, replayed through the real tool code (handleRpc and the write tools)
@@ -159,6 +159,21 @@ function sqlWriter(user: string, tenant: string, client = CLIENT): McpWriter {
       } catch (e) { throw new ToolInputError(e instanceof Error ? e.message : "The metrics could not be recorded."); }
     },
   };
+  const brand: McpBrand = {
+    async propose(values) {
+      const v = values as Record<string, string | undefined>;
+      try {
+        await as(async (q) => {
+          await q(
+            `insert into public.workspace_brand (tenant_id, display_name, primary_color, accent_color, heading_font, body_font, source_note, source, detected_at) values ($1, $2, $3, $4, $5, $6, $7, 'claude', now())
+             on conflict (tenant_id) do update set display_name = coalesce($2, workspace_brand.display_name), primary_color = coalesce($3, workspace_brand.primary_color), accent_color = coalesce($4, workspace_brand.accent_color),
+               heading_font = coalesce($5, workspace_brand.heading_font), body_font = coalesce($6, workspace_brand.body_font), source_note = coalesce($7, workspace_brand.source_note), source = 'claude', detected_at = now()`,
+            [tenant, v.display_name ?? null, v.primary_color ?? null, v.accent_color ?? null, v.heading_font ?? null, v.body_font ?? null, v.source_note ?? null],
+          );
+        });
+      } catch (e) { throw new ToolInputError(e instanceof Error ? e.message : "The brand could not be saved."); }
+    },
+  };
   return {
     files,
     epics,
@@ -167,6 +182,7 @@ function sqlWriter(user: string, tenant: string, client = CLIENT): McpWriter {
     publishRequests,
     readRequests,
     profile,
+    brand,
     async context(role): Promise<WriteCtx> {
       return as(async (q) => {
         const members = (await q("select user_id, email from public.tenant_directory($1)", [tenant])).rows.map((r) => ({ id: r.user_id as string, name: r.email as string }));
