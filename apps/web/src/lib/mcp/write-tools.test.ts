@@ -48,6 +48,7 @@ function writer(over: Partial<McpWriter> = {}): { w: McpWriter; spy: Spy } {
     publishRequests: {} as never,
     readRequests: {} as never,
     profile: {} as never,
+    brand: {} as never,
     ...over,
   };
   return { w, spy };

@@ -126,6 +126,13 @@ export type CompanyProfileData = {
   url: string | null;
   profile: { status: string; version: number; ai_draft: boolean; researched_at: string | null; confirmed_at: string | null; updated_at: string; sections: ProfileSections } | null;
 };
+/** The company brand and its document themes (issue #750), as stored. `brand` is null until one exists. */
+export type BrandData = {
+  tenantName: string;
+  siteUrl: string;
+  brand: { status: string; ai_draft: boolean; version: number; display_name: string | null; primary_color: string | null; accent_color: string | null; heading_font: string | null; body_font: string | null; logo_path: string | null; public_token: string; source: string | null; source_note: string | null; confirmed_at: string | null } | null;
+  files: { kind: "pptx" | "docx"; file_name: string; sha256: string; theme: { name?: string | null; colors?: Record<string, string>; fonts?: { major?: string | null; minor?: string | null } } }[];
+};
 /** Reading the workspace as the signed-in person. Every method runs with the person's own token, so row-level security applies. */
 export type McpReader = {
   /** All initiatives in global rank order, the names behind their ids, and who "me" is. */
@@ -149,6 +156,8 @@ export type McpReader = {
   outcomeReviews: (ref: string) => Promise<OutcomeReviewsInfo | null>;
   /** The company website and profile of this workspace. */
   companyProfile: () => Promise<CompanyProfileData>;
+  /** The company brand (logo, colours, fonts) and the PowerPoint and Word theme files of this workspace. */
+  brand: () => Promise<BrandData>;
   /** The evidence for a gate on one initiative (documents, request and past decisions, open conditions); null when the initiative does not exist. Read only. */
   gatePack: (ref: string) => Promise<GatePackData | null>;
   /** The same report definitions the app shows (issue #565): the week's leadership digest and the roadmap health. Read only, team level. */

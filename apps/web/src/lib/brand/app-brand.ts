@@ -19,3 +19,13 @@ export function appBrandVarsFor(row: AppBrandRow | null | undefined, brandingAll
   if (!p.ok) return {};
   return appVars(p.palette);
 }
+
+export type AppBrandHeaderRow = AppBrandRow & { display_name: string | null; logo_path: string | null; public_token: string };
+
+/** The company name and logo that replace the Product Velocity logo in the top bar (issue #750), under the same conditions as the colours. */
+export function appBrandHeaderFor(row: AppBrandHeaderRow | null | undefined, brandingAllowed: boolean, tenantName: string): { name: string; logoPath: string | null } | null {
+  if (!brandingAllowed || !row || row.status !== "confirmed" || !row.use_in_app || !row.primary_color) return null;
+  if (!derivePalette(row.primary_color, row.accent_color ?? undefined).ok) return null;
+  const name = (row.display_name ?? "").trim() || tenantName.trim() || "Your company";
+  return { name, logoPath: row.logo_path && /^[0-9a-f]{32}$/.test(row.public_token) ? `/b/${row.public_token}/logo.png` : null };
+}
