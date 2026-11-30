@@ -108,7 +108,7 @@ const getRowId = (p: { data: AccountGridRow }) => (isHeader(p.data) ? p.data.id 
 const isFullWidthRow = (p: { rowNode: { data?: unknown } }) => isHeader(p.rowNode.data);
 
 /** `fixtureMembers` is for the e2e harness only (/dev/accounts): the drawer shows these people instead of asking the server. */
-export function AccountsGrid({ rows, emailEnabled, fixtureMembers }: { rows: AccountRow[]; emailEnabled: boolean; fixtureMembers?: MemberRow[] }) {
+export function AccountsGrid({ rows, plans = [], emailEnabled, fixtureMembers }: { rows: AccountRow[]; plans?: string[]; emailEnabled: boolean; fixtureMembers?: MemberRow[] }) {
   const apiRef = useRef<GridApi<AccountGridRow> | null>(null);
   const [filters, setFilters] = useState<AccountFilters>(NO_FILTERS);
   const [saved, setSaved] = useState<Saved>(DEFAULT_SAVED);
@@ -176,7 +176,7 @@ export function AccountsGrid({ rows, emailEnabled, fixtureMembers }: { rows: Acc
           <p className="grid-foot">{num(filtered.length)}{filtered.length === rows.length ? "" : ` of ${num(rows.length)}`} accounts · {saved.by ? "Grouped" : "Not grouped"} · Double-click a row or choose Manage for people and actions · Entering an account is logged in that account&rsquo;s audit log</p>
         </div>
       )}
-      {open && <AccountDrawer key={open.tenant_id} account={open} emailEnabled={emailEnabled} fixtureMembers={fixtureMembers} onClose={() => setOpenId(null)} />}
+      {open && <AccountDrawer key={open.tenant_id} account={open} plans={plans} emailEnabled={emailEnabled} fixtureMembers={fixtureMembers} onClose={() => setOpenId(null)} />}
     </section>
   );
 }

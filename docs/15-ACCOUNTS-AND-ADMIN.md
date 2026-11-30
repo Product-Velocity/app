@@ -112,6 +112,7 @@ Open content access is a processor-access question. Before real customers: say s
 - Account deletion when the person is the only admin of a workspace with other members: block with a clear message (proposal above).
 - Export format for "download my data" and "export workspace" (proposal: JSON plus CSV).
 - Enforcing plan and seat limits: tracked from day one, enforced after the pilot.
+- **Plans as data (issue #768, `docs/decisions/2026-11-30-entitlements-engine.md`):** plans, per-plan and per-account feature settings (modes track, soft, hard; all seeded as track) and one resolved row per workspace; a workspace's plan is chosen from the list in the account drawer. The matrix editor at `/platform/plans` is the next step.
 
 ## 8. Issues (order: foundation first)
 Foundation (phase 1 follow-ups): account page; invitation emails; platform staff foundation (tables, levels, capabilities, access log, MFA, tests). Before the pilot: workspace settings; admin console; staff content access and impersonation with the staff access log. Later (before the first no-content staff member): access grants and `grant_required` mode. Numbers are in `docs/REQUESTS.md`.

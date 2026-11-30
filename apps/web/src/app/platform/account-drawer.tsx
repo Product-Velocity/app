@@ -16,7 +16,7 @@ const num = (n: number) => n.toLocaleString("en-GB");
  * One account for the platform owner: facts, the actions (enter, pause, plan, read-only, delete) and its people (invite, renew, cancel, pause/resume/revoke).
  * Platform admins only. Pause, plan, read-only and delete are plain forms that reload the page with a notice; people actions answer in place.
  */
-export function AccountDrawer({ account: a, emailEnabled, fixtureMembers, onClose }: { account: AccountRow; emailEnabled: boolean; fixtureMembers?: MemberRow[]; onClose: () => void }) {
+export function AccountDrawer({ account: a, plans = [], emailEnabled, fixtureMembers, onClose }: { account: AccountRow; plans?: string[]; emailEnabled: boolean; fixtureMembers?: MemberRow[]; onClose: () => void }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.focus(); }, []);
@@ -69,7 +69,7 @@ export function AccountDrawer({ account: a, emailEnabled, fixtureMembers, onClos
           </form>
           <form action={setPlan} className="stack">
             <input type="hidden" name="tenant" value={a.tenant_id} />
-            <div className="field"><label htmlFor={`${id}-plan`}>Plan</label><input id={`${id}-plan`} name="plan" defaultValue={a.plan} maxLength={40} /></div>
+            <div className="field"><label htmlFor={`${id}-plan`}>Plan</label><select id={`${id}-plan`} name="plan" defaultValue={a.plan}>{[...new Set([a.plan, ...plans])].map((p) => <option key={p} value={p}>{p}</option>)}</select></div>
             <div><button className="btn" type="submit">Save plan</button></div>
           </form>
           <form action={setAccountLevel} className="stack">
