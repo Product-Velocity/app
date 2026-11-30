@@ -8,7 +8,6 @@ import { supabaseFileStore } from "@/lib/files/store";
 import { fetchPublic } from "@/lib/link-title";
 import { MAX_LOGO_INPUT, makeLogoPng } from "@/lib/brand/logo";
 import { detectBrandFromWebsite } from "@/lib/brand/detect-website";
-import { ACCENT_SLOTS, readTheme, MAX_THEME_FILE } from "@/lib/brand/theme-parse";
 
 /** What a detection found. A proposal only: nothing is saved until a person uses it and an admin confirms the brand. */
 export type Proposal = { source: "website" | "presentation"; sourceNote: string; name: string | null; colors: string[]; fonts: string[]; logoCandidates: string[]; logoDataUrl: string | null; notes: string[] };
@@ -128,18 +127,15 @@ export async function detectFromWebsite(_prev: BrandState, form: FormData): Prom
   return { ok: "Here is what the website says. Use what is right; nothing is saved until you do.", proposal: { source: "website", sourceNote: url.slice(0, 300), name: found.name, colors: found.colors, fonts: found.fonts, logoCandidates: found.logoCandidates, logoDataUrl: null, notes: found.notes } };
 }
 
-/** Reads the theme of a shared PowerPoint or Word file (colours, fonts and, for a presentation, the logo on its master) and proposes a brand. Saves nothing. */
-export async function detectFromFile(_prev: BrandState, form: FormData): Promise<BrandState> {
+/** Removes the workspace's document theme of one kind (the PowerPoint or the Word file) and its bytes. A human admin only: the database function refuses everyone else. */
+export async function removeThemeFile(_prev: BrandState, form: FormData): Promise<BrandState> {
   const a = await adminCtx();
   if (!a.ok) return { error: a.error };
-  const file = form.get("theme");
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose a PowerPoint or Word file first." };
-  if (file.size > MAX_THEME_FILE) return { error: "The file must be 25 MB or smaller." };
-  const r = await readTheme(new Uint8Array(await file.arrayBuffer()), file.name);
-  if (!r.ok) return { error: r.error };
-  const t = r.theme;
-  const colors = [...new Set([...ACCENT_SLOTS.map((s) => t.colors[s]), t.colors.dk2].filter((c): c is string => !!c))];
-  let logoDataUrl: string | null = null;
-  if (t.logo) { const l = await makeLogoPng(t.logo); if (l.ok) logoDataUrl = `data:image/png;base64,${l.png.toString("base64")}`; }
-  return { ok: "Here is what the file's theme says. Use what is right; nothing is saved until you do.", proposal: { source: "presentation", sourceNote: file.name.slice(0, 300), name: t.name, colors, fonts: [t.fonts.major, t.fonts.minor].filter((f): f is string => !!f), logoCandidates: [], logoDataUrl, notes: colors.length === 0 ? ["The theme defines no colours."] : [] } };
+  const kind = form.get("kind") === "docx" ? "docx" : form.get("kind") === "pptx" ? "pptx" : null;
+  if (!kind) return { error: "Choose which theme to remove." };
+  const { data, error } = await a.ctx.supabase.rpc("workspace_brand_file_remove", { p_tenant: a.ctx.active.tenantId, p_kind: kind });
+  if (error) return { error: error.code === "42501" || error.code === "PV004" ? "Only a workspace admin can remove a document theme." : "We could not remove the theme." };
+  if (typeof data === "string") await supabaseFileStore().remove(data).catch(() => undefined);
+  revalidatePath(PATH);
+  return { ok: kind === "pptx" ? "The PowerPoint theme was removed." : "The Word theme was removed." };
 }

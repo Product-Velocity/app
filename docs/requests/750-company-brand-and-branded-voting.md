@@ -1,7 +1,9 @@
 ---
 issue: 750
-status: open
+status: done
 logged: 2026-11-28
+done: 2026-11-30
+link: PR #753 and #767
 title: Company brand in the company profile, and workspace-branded voting screens
 ---
 Ashu, 2026-11-28: add the company logo and brand colours (detected from the website or a shared presentation) to the company profile, and let the admin switch the voting screens to the company's logo and main and accent colours, removing the Product Velocity branding and colours, on every screen and not only on mobile.

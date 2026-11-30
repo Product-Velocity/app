@@ -10,6 +10,8 @@ import { PhoneNav } from "./phone-nav";
 import { VersionUpdateBanner } from "./version-status";
 type Props = {
   tenantName: string;
+  /** The company brand for this workspace (issue #750): its name and logo replace the Product Velocity logo in the bar. */
+  brand?: { name: string; logoPath: string | null } | null;
   /** The accounts the person can open; more than one (or a platform role) turns the name into the account switcher. */
   accounts?: SwitcherAccount[];
   activeTenantId?: string;
@@ -34,11 +36,17 @@ type Props = {
 };
 
 /** Top bar following prototype boards 20 and 1: logo, workspace and scope, tabs, then the notifications and help icons beside the account menu. */
-export function AppHeader({ tenantName, accounts, activeTenantId, isPlatformAdmin, email, roleLabel, isApprover, textSize, current, decisionsWaiting, showTrash, showAudit, isAdmin, isDemo }: Props) {
+export function AppHeader({ tenantName, brand, accounts, activeTenantId, isPlatformAdmin, email, roleLabel, isApprover, textSize, current, decisionsWaiting, showTrash, showAudit, isAdmin, isDemo }: Props) {
   return (
     <header className="topbar">
       <span className="brand-lockup">
-        <BrandLogo />
+        {brand ? (
+          <span className="brand-logo" style={{ gap: 10 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {brand.logoPath && <img src={brand.logoPath} alt="" style={{ display: "block", height: 28, width: "auto", maxWidth: 120, objectFit: "contain" }} />}
+            <span className="brand-name" style={{ fontSize: 14 }}>{brand.name}</span>
+          </span>
+        ) : <BrandLogo />}
       </span>
 
       <div className="scope">

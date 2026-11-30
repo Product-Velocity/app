@@ -6,11 +6,11 @@ import { SupabaseDataSource } from "@/features/portfolio/supabase-source";
 import { addItemFile, removeItemFile, setFileSharing } from "@/lib/files/actions";
 import { shareUrl } from "@/lib/files/serve";
 import { supabaseFileStore, type FileStore } from "@/lib/files/store";
-import { buildContext, type CompanyProfileData, type DocInfo, type GatePackData, type FileInfo, type ItemDetail, type McpReader, type Member, type OutcomeReviewInfo, type OutcomeReviewsInfo, type ViewInfo, type WorkspaceContext } from "./read-model";
+import { buildContext, type BrandData, type CompanyProfileData, type DocInfo, type GatePackData, type FileInfo, type ItemDetail, type McpReader, type Member, type OutcomeReviewInfo, type OutcomeReviewsInfo, type ViewInfo, type WorkspaceContext } from "./read-model";
 import { readPageById, readPageByUrl } from "@/lib/confluence/importer";
 import { confluenceRequest, confluenceSiteFor } from "@/lib/confluence/server";
 import { ToolInputError } from "./tool-error";
-import type { ApplyResult, McpDocuments, McpEpics, McpFiles, McpOutcomes, McpProfile, McpPublishRequests, McpReadRequests, McpWriter, PendingRow, UndoResult } from "./write-model";
+import type { ApplyResult, McpDocuments, McpBrand, McpEpics, McpFiles, McpOutcomes, McpProfile, McpPublishRequests, McpReadRequests, McpWriter, PendingRow, UndoResult } from "./write-model";
 
 const FILE_CAP = 200;
 /** The values in use of each open-list field (Focus Area, Audience): what Claude may reuse (issue #246). */
@@ -139,6 +139,14 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
   const reader: McpReader = {
     async companyProfile() {
       return loadProfile();
+    },
+    async brand() {
+      const [b, f] = await Promise.all([
+        supabase.from("workspace_brand").select("status, ai_draft, version, display_name, primary_color, accent_color, heading_font, body_font, logo_path, public_token, source, source_note, confirmed_at").eq("tenant_id", tenant.id).maybeSingle(),
+        supabase.from("workspace_brand_files").select("kind, file_name, sha256, theme").eq("tenant_id", tenant.id).order("kind"),
+      ]);
+      if (b.error || f.error) throw new Error("brand");
+      return { tenantName: tenant.name, siteUrl: await appUrl(), brand: (b.data as BrandData["brand"]) ?? null, files: (f.data ?? []) as BrandData["files"] };
     },
     async searchData() {
       const [r, n] = await Promise.all([rows(), names()]);
@@ -477,6 +485,17 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
       return { ok: false, reason: "conflict", current: (await loadProfile()).profile };
     },
   };
+  const brand: McpBrand = {
+    async propose(values) {
+      const clean = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
+      const row = { ...clean, source: "claude", detected_at: new Date().toISOString() };
+      const cur = await supabase.from("workspace_brand").select("tenant_id").eq("tenant_id", tenant.id).maybeSingle();
+      const { error } = cur.data
+        ? await supabase.from("workspace_brand").update(row).eq("tenant_id", tenant.id)
+        : await supabase.from("workspace_brand").insert({ tenant_id: tenant.id, ...row });
+      if (error) throw new ToolInputError(error.code === "42501" ? "Only a workspace admin can propose a brand." : error.code === "PV031" ? "Company branding is not part of this workspace's plan." : error.code === "23514" ? "One of the values is not allowed. Check the colours and the lengths." : "The brand could not be saved.");
+    },
+  };
   const epics: McpEpics = {
     async request(itemId, keys) {
       const { data, error } = await supabase.rpc("item_request_jira_epics", { p_item: itemId, p_keys: keys });
@@ -495,6 +514,7 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
   const writer: McpWriter = {
     files,
     epics,
+    brand,
     outcomes,
     documents,
     publishRequests,

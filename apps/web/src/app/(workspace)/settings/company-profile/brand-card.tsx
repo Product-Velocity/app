@@ -2,13 +2,15 @@
 
 import { useActionState, useState } from "react";
 import { derivePalette, normalizeHex } from "@pv/domain";
-import { detectFromFile, detectFromWebsite, removeLogo, saveBrand, setBrandStatus, uploadLogo, useLogoFromUrl, type BrandState } from "./brand-actions";
+import { useRouter } from "next/navigation";
+import { detectFromWebsite, removeLogo, removeThemeFile, saveBrand, setBrandStatus, uploadLogo, useLogoFromUrl, type BrandState, type Proposal } from "./brand-actions";
 
 export type BrandRow = {
   display_name: string | null; primary_color: string | null; accent_color: string | null; heading_font: string | null; body_font: string | null;
   source: string | null; source_note: string | null; status: "draft" | "confirmed"; ai_draft: boolean; version: number; confirmed_at: string | null;
   use_on_voting: boolean; use_in_app: boolean; has_logo: boolean;
 };
+export type ThemeRow = { kind: "pptx" | "docx"; file_name: string; theme: { name?: string | null; colors?: Record<string, string>; fonts?: { major?: string | null; minor?: string | null } } };
 
 const Msg = ({ s }: { s: BrandState }) => (
   <>
@@ -21,7 +23,27 @@ const Msg = ({ s }: { s: BrandState }) => (
  * The company brand (issue #750): logo, main and accent colour, fonts, where it was found, and whether voting screens and the interface use it. Detection only proposes;
  * the admin picks what is right, saves a draft and confirms it. The preview shows the colours as the screens will use them, after the contrast rules.
  */
-export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit }: { brand: BrandRow | null; companyUrl: string | null; logoDataUrl: string | null; canEdit: boolean }) {
+export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit, themes, tenantId }: { brand: BrandRow | null; companyUrl: string | null; logoDataUrl: string | null; canEdit: boolean; themes: ThemeRow[]; tenantId: string }) {
+  const router = useRouter();
+  const [fileState, setFileState] = useState<BrandState>(null);
+  const [reading, setReading] = useState(false);
+  const [themeState, setThemeState] = useState<BrandState>(null);
+  const [savingTheme, setSavingTheme] = useState<"pptx" | "docx" | "any" | null>(null);
+  const [removeThemeState, removeTheme, removingTheme] = useActionState<BrandState, FormData>(removeThemeFile, null);
+  // theme files are larger than a server action may carry, so they go through a route (issue #750)
+  const postFile = async (form: HTMLFormElement, mode: "detect" | "save") => {
+    const input = form.querySelector<HTMLInputElement>("input[type=file]");
+    const file = input?.files?.[0];
+    if (!file) return { error: "Choose a PowerPoint or Word file first." } as BrandState;
+    const fd = new FormData();
+    fd.set("file", file); fd.set("mode", mode); fd.set("tenant", tenantId);
+    try {
+      const res = await fetch("/api/brand/theme", { method: "POST", body: fd });
+      const body = (await res.json().catch(() => ({}))) as { error?: string; proposal?: Proposal; fileName?: string };
+      if (!res.ok) return { error: body.error ?? "We could not read that file." } as BrandState;
+      return mode === "detect" ? ({ ok: "Here is what the file's theme says. Use what is right; nothing is saved until you do.", proposal: body.proposal } as BrandState) : ({ ok: `Saved ${body.fileName ?? "the file"} as a document theme.` } as BrandState);
+    } catch { return { error: "We could not reach the server. Try again." } as BrandState; }
+  };
   const [name, setName] = useState(brand?.display_name ?? "");
   const [primary, setPrimary] = useState(brand?.primary_color ?? "");
   const [accent, setAccent] = useState(brand?.accent_color ?? "");
@@ -31,7 +53,6 @@ export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit }: { brand: 
   const [saveState, save, saving] = useActionState<BrandState, FormData>(saveBrand, null);
   const [statusState, setStatus, settingStatus] = useActionState<BrandState, FormData>(setBrandStatus, null);
   const [siteState, detectSite, detecting] = useActionState<BrandState, FormData>(detectFromWebsite, null);
-  const [fileState, detectFile, reading] = useActionState<BrandState, FormData>(detectFromFile, null);
   const [logoState, upload, uploading] = useActionState<BrandState, FormData>(uploadLogo, null);
   const [urlLogoState, useUrlLogo, fetchingLogo] = useActionState<BrandState, FormData>(useLogoFromUrl, null);
   const [removeState, remove, removing] = useActionState<BrandState, FormData>(async () => removeLogo(), null);
@@ -65,10 +86,10 @@ export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit }: { brand: 
             <button className="btn" type="submit" disabled={detecting}>{detecting ? "Reading…" : "Read the website"}</button>
           </form>
           <Msg s={siteState} />
-          <form action={detectFile} className="row-form" aria-label="Read a presentation or Word file">
+          <form onSubmit={async (e) => { e.preventDefault(); setReading(true); setFileState(await postFile(e.currentTarget, "detect")); setReading(false); }} className="row-form" aria-label="Read a presentation or Word file">
             <div className="field">
-              <label htmlFor="brand-file">A shared presentation or Word file (.pptx, .potx, .docx, .dotx)</label>
-              <input id="brand-file" name="theme" type="file" accept=".pptx,.potx,.docx,.dotx" />
+              <label htmlFor="brand-file">A shared presentation or Word file (.pptx, .potx, .docx, .dotx, up to 10 MB)</label>
+              <input id="brand-file" name="file" type="file" accept=".pptx,.potx,.docx,.dotx" />
             </div>
             <button className="btn" type="submit" disabled={reading}>{reading ? "Reading…" : "Read its theme"}</button>
           </form>
@@ -156,6 +177,39 @@ export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit }: { brand: 
         </form>
       )}
       <Msg s={logoState} /><Msg s={urlLogoState} /><Msg s={removeState} />
+
+      <h3>Document themes</h3>
+      <p className="muted">The PowerPoint and Word files your documents should start from. When an AI co-worker is asked for slides or a document, it is told to use these (Product Velocity cannot force an assistant to, but it names the file and its colours and fonts). Macro-enabled files are not accepted.</p>
+      {(["pptx", "docx"] as const).map((kind) => {
+        const row = themes.find((x) => x.kind === kind);
+        const label = kind === "pptx" ? "PowerPoint" : "Word";
+        return (
+          <div key={kind} className="stack" role="group" aria-label={`${label} theme`}>
+            <p><strong>{label}:</strong> {row ? <>{row.file_name}{row.theme.fonts?.major || row.theme.fonts?.minor ? <span className="muted"> · {[row.theme.fonts?.major, row.theme.fonts?.minor].filter(Boolean).join(" / ")}</span> : null}</> : <span className="muted">none yet</span>}</p>
+            {row && row.theme.colors && (
+              <ul className="brand-swatches" style={{ gridAutoFlow: "column", justifyContent: "start" }}>
+                {["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"].map((s) => row.theme.colors?.[s] ? <li key={s}><span className="brand-swatch" style={{ background: row.theme.colors[s] }} role="img" aria-label={`${s} ${row.theme.colors[s]}`} /></li> : null)}
+              </ul>
+            )}
+            {canEdit && (
+              <form onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; setSavingTheme(kind); setThemeState(await postFile(f, "save")); setSavingTheme(null); router.refresh(); }} className="row-form" aria-label={`Upload a ${label} theme`}>
+                <div className="field">
+                  <label htmlFor={`theme-${kind}`}>{row ? `Replace the ${label} file` : `Upload a ${label} file`}</label>
+                  <input id={`theme-${kind}`} name="file" type="file" accept={kind === "pptx" ? ".pptx,.potx" : ".docx,.dotx"} />
+                </div>
+                <button className="btn" type="submit" disabled={savingTheme !== null}>{savingTheme === kind ? "Saving…" : "Save as the theme"}</button>
+              </form>
+            )}
+            {canEdit && row && (
+              <form action={removeTheme}>
+                <input type="hidden" name="kind" value={kind} />
+                <button className="btn btn-danger-quiet" type="submit" disabled={removingTheme}>Remove the {label} theme</button>
+              </form>
+            )}
+          </div>
+        );
+      })}
+      <Msg s={themeState} /><Msg s={removeThemeState} />
 
       <form action={save} className="stack">
         <h3>Name, colours and fonts</h3>

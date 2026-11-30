@@ -65,7 +65,7 @@ describe("instructions and prompts per assistant", () => {
   it("lists the same prompts to all clients", async () => {
     const names = async (a: Assistant) => ((await handleRpc({ jsonrpc: "2.0", id: 4, method: "prompts/list" }, backend(a))) as { result: { prompts: { name: string }[] } }).result.prompts.map((p) => p.name);
     expect(await names("gemini")).toEqual(await names("claude"));
-    expect(await names("chatgpt")).toEqual(["pv-prd", "pv-discovery", "pv-company", ...SKILL_COMMANDS, "pv-help"]);
+    expect(await names("chatgpt")).toEqual(["pv-prd", "pv-discovery", "pv-company", "pv-brand", ...SKILL_COMMANDS, "pv-help"]);
   });
 });
 

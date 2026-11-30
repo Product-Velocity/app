@@ -3,7 +3,7 @@
  * (prompts/list and prompts/get, for clients that can start them: Claude, Gemini CLI) and the get_playbook tool (for clients that cannot: ChatGPT).
  * The text is the same either way. A flow carries no data of its own and runs no tool.
  */
-import { canonicalFlow, discoveryPrompt, parseSkillArgs, planBlock, prdPrompt, researchPrompt, skillHelpText, skillPrompt, SKILLS } from "@pv/domain";
+import { brandPrompt, canonicalFlow, discoveryPrompt, parseSkillArgs, planBlock, prdPrompt, researchPrompt, skillHelpText, skillPrompt, SKILLS } from "@pv/domain";
 import type { McpBackend } from "./rpc";
 
 export type FlowArg = { name: string; description: string; required: false };
@@ -57,6 +57,19 @@ export const FLOWS: Flow[] = [
     build: async (a, backend) => {
       const company = await backend.read.companyProfile().catch(() => null);
       return withPlan("pv-company", researchPrompt({ url: text(a.url, 300), company_url: company?.url ?? null, focus: text(a.focus, 2000) }));
+    },
+  },
+  {
+    name: "pv-brand",
+    title: "Find the company's brand and propose it",
+    description: "Read the company's public website or a presentation you share, show you the brand colours, fonts and name it found, and save them as an AI proposal that a workspace admin confirms (with the logo and any PowerPoint or Word theme files) under Company profile, Brand. Nothing uses it until then.",
+    arguments: [
+      arg("url", "The company website (optional; the workspace's company website is used when it is set)."),
+      arg("focus", "Optional: where to look, or a note such as \"the colours of the product, not the marketing site\"."),
+    ],
+    build: async (a, backend) => {
+      const company = await backend.read.companyProfile().catch(() => null);
+      return withPlan("pv-brand", brandPrompt({ url: text(a.url, 300), company_url: company?.url ?? null, focus: text(a.focus, 2000) }));
     },
   },
 ];
