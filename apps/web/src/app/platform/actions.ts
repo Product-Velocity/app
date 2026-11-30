@@ -71,7 +71,7 @@ export async function setPlan(form: FormData): Promise<void> {
   const { supabase } = await requirePlatformAdmin("/platform");
   if (!UUID.test(tenant) || plan.length < 1 || plan.length > 40) done("/platform", "bad-plan");
   const { error } = await supabase.rpc("platform_set_plan", { p_tenant: tenant, p_plan: plan });
-  done("/platform", error ? "failed" : "plan-saved");
+  done("/platform", error ? (error.code === "P0002" ? "bad-plan" : "failed") : "plan-saved");
 }
 
 /** Deletes an account for good. The database refuses unless the exact account name is typed; the deletion is recorded in the configuration log. */

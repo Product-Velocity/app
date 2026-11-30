@@ -18,7 +18,7 @@ const NOTICE: Record<string, string> = {
   "claude-limit-default": "This account is back on the default daily Claude item limit.",
   "claude-limit-bad": "The daily item limit must be a whole number from 1 to 100000.",
   "plan-saved": "Plan saved.",
-  "bad-plan": "Enter a plan name of 1 to 40 characters.",
+  "bad-plan": "Choose one of the listed plans.",
   deleted: "Account deleted. This is recorded in the configuration log.",
   "delete-name": "The name you typed does not match, so nothing was deleted.",
   failed: "That did not work. Please try again.",
@@ -32,6 +32,8 @@ export default async function PlatformAccountsPage({ searchParams }: { searchPar
   const defaults = (Array.isArray(cfg) ? cfg[0] : cfg) as { default_access_level: string } | undefined;
   const { data } = await supabase.rpc("platform_accounts", { p_search: null, p_limit: 2000 });
   const rows = (data ?? []) as AccountRow[];
+  const { data: planData } = await supabase.rpc("platform_plans");
+  const plans = ((planData ?? []) as { name: string; retired: boolean }[]).filter((p) => !p.retired).map((p) => p.name);
   return (
     <div className="page-wide">
       <h1>All accounts</h1>
@@ -48,7 +50,7 @@ export default async function PlatformAccountsPage({ searchParams }: { searchPar
           <button className="btn btn-primary" type="submit">Sign out and sign in again</button>
         </form>
       )}
-      <AccountsGrid rows={rows} emailEnabled={emailConfigured()} />
+      <AccountsGrid rows={rows} plans={plans} emailEnabled={emailConfigured()} />
     </div>
   );
 }
