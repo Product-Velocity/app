@@ -54,6 +54,7 @@ export function SessionSetupHarness({
     coinsTotal: 100,
     coinsMax: 40,
     showResults: false,
+    showGroupResult: false,
     retention: 12,
     closesAt: null,
     voterFields: [...DEFAULT_VOTER_FIELDS],

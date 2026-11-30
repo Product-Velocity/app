@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CONSENT_LINES, voterStartCopy, type Method } from "@/lib/alignment";
+import { CONSENT_GROUP_RESULT_LINE, CONSENT_LINES, voterStartCopy, type Method } from "@/lib/alignment";
 
 /**
  * Shared start-voting screen content across all four voting methods (#756):
@@ -11,6 +11,7 @@ export function VoterStartPanel({
   coinsTotal,
   coinsMax,
   consentRequired,
+  showGroupResult = false,
   retentionMonths,
   cta,
 }: {
@@ -19,6 +20,7 @@ export function VoterStartPanel({
   coinsTotal: number;
   coinsMax: number;
   consentRequired: boolean;
+  showGroupResult?: boolean;
   retentionMonths: number;
   cta: ReactNode;
 }) {
@@ -48,6 +50,7 @@ export function VoterStartPanel({
             <p><strong>Before you start</strong></p>
             <ul>
               {CONSENT_LINES.map((l) => <li key={l}>{l}</li>)}
+              {showGroupResult && <li>{CONSENT_GROUP_RESULT_LINE}</li>}
               <li>Your personal data is kept for {retentionMonths} months after the session closes.</li>
             </ul>
           </div>

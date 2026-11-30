@@ -66,3 +66,13 @@ describe("voterStartCopy (#756)", () => {
     expect(voterStartCopy("top5_duels", { itemCount: 3, coinsTotal: 100, coinsMax: 30 }).bullets[0]!.text).toContain("3 initiatives");
   });
 });
+
+describe("consent wording for a session that shows each group its own result (issue #746, slice 4)", () => {
+  it("has its own, later version that the Creator rule still accepts, and says a small group's result is visible to it", async () => {
+    const { CONSENT_VERSION, CONSENT_VERSION_GROUP_RESULT, CONSENT_GROUP_RESULT_LINE, consentVersionFor } = await import("./alignment");
+    expect(consentVersionFor(false)).toBe(CONSENT_VERSION);
+    expect(consentVersionFor(true)).toBe(CONSENT_VERSION_GROUP_RESULT);
+    expect(CONSENT_VERSION_GROUP_RESULT > CONSENT_VERSION).toBe(true);
+    expect(CONSENT_GROUP_RESULT_LINE).toMatch(/your group.*even if the group is small.*Other groups never see it/);
+  });
+});

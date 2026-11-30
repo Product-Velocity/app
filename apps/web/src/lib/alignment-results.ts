@@ -27,7 +27,7 @@ async function all<T>(read: (from: number, to: number) => PromiseLike<{ data: T[
 
 /** Scores the submitted ballots of a session as they are now. Reads votes by ballot and group only, never who they belong to. */
 export async function computeResults(admin: Admin, sessionId: string): Promise<ResultsSnapshot | null> {
-  const { data: s } = await admin.from("alignment_sessions").select("id, method, weighting, excluded_groups, groups").eq("id", sessionId).maybeSingle();
+  const { data: s } = await admin.from("alignment_sessions").select("id, method, weighting, excluded_groups, groups, show_group_result").eq("id", sessionId).maybeSingle();
   if (!s) return null;
   const { data: items } = await admin.from("alignment_items").select("id, shown_name, position").eq("session_id", sessionId).order("position");
   const itemList = (items ?? []) as { id: string; shown_name: string | null }[];
@@ -48,6 +48,7 @@ export async function computeResults(admin: Admin, sessionId: string): Promise<R
     groups: s.groups as { id: string; name: string }[],
     weighting: s.weighting as "equal" | "headcount",
     excluded: s.excluded_groups as string[],
+    ownGroups: s.show_group_result === true,
   });
   return { version: 1, computedAt: new Date().toISOString(), method: s.method as ScoringMethod, items: itemList.map((i) => ({ id: i.id, name: i.shown_name ?? "Initiative" })), voters: inputs.length, invited: invited ?? 0, results };
 }

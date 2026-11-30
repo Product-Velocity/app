@@ -676,7 +676,7 @@ export const PEOPLE_STATES: Table = {
 export const VOTE_VISIBILITY: Table = {
   head: ["Who", "Sees in an alignment vote", "Never sees"],
   rows: [
-    ["Participant", "Their own ballot. After the vote closes, anonymous results, only if the admin allowed it.", "Other people's ballots, names or emails; groups of fewer than 5 voters."],
+    ["Participant", "Their own ballot. After the vote closes, anonymous results, only if the admin allowed it.", "Other people's ballots, names or emails; groups of fewer than 5 voters, unless the session was set to show each group its own result: then a participant sees their own group's result (and never another group's)."],
     ["Member (Viewer to Leadership)", "That a session exists, its state and, if allowed, the anonymous results.", "Participants, emails and ballots."],
     ["Creator", "Closed sessions. Who voted what, only through Show names after the vote closes, with a reason that is logged, and only if every participant agreed to wording that names product managers.", "The participant list, and anything while the vote is open."],
     ["Admin", "The participant list (names, emails, voted or not). Who voted what, only through the logged Show names action.", "Nothing is hidden by the system, but every look at names is logged."],

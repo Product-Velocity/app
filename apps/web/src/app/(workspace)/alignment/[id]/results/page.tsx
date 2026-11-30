@@ -26,7 +26,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
   // and a read-only view: no invited count, no names, no export and nothing to apply (issue #392)
   const isAdmin = active.role === "admin";
   if (isAdmin) await supabase.rpc("alignment_close_due", { p_tenant: active.tenantId });
-  const { data: s } = await supabase.from("alignment_sessions").select("id, name, status, method, weighting, closes_at").eq("tenant_id", active.tenantId).eq("id", id).maybeSingle();
+  const { data: s } = await supabase.from("alignment_sessions").select("id, name, status, method, weighting, closes_at, show_group_result").eq("tenant_id", active.tenantId).eq("id", id).maybeSingle();
   if (!s) notFound();
   if (!isAdmin && s.status !== "closed" && s.status !== "archived") notFound();
   if (s.status === "draft") {
@@ -76,6 +76,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pr
       {isAdmin && status && (isMoscow ? MOSCOW_STATUS[status] : RANK_STATUS[status]) && <p role="status" className="notice">{isMoscow ? MOSCOW_STATUS[status] : RANK_STATUS[status]}</p>}
       {snap.voters === 0 && <p className="notice">Nobody has voted yet.</p>}
       {r.groupsNote && <p className="notice">{r.groupsNote}</p>}
+      {s.show_group_result && <p className="notice">This session shows each group its own result to the people in that group, including groups under 5 voters. This page and the export still show only groups of 5 or more.</p>}
 
       {r.moscow && (
         <section aria-labelledby="moscow-suggested">

@@ -16,6 +16,7 @@ export type EditableSession = {
   coinsTotal: number;
   coinsMax: number;
   showResults: boolean;
+  showGroupResult: boolean;
   retention: number;
   closesAt: string | null;
   voterFields: string[];
@@ -157,6 +158,16 @@ export function SettingsForm({
                 <input type="checkbox" name="show_results" defaultChecked={session.showResults} />
                 <span>Participants may see the anonymous results after the session closes</span>
               </label>
+              <div className="al-check-item">
+                <input type="hidden" name="group_result_present" value="1" />
+                <label className="check">
+                  <input type="checkbox" name="show_group_result" defaultChecked={session.showGroupResult} />
+                  <span>Show each group its own result, even a small one</span>
+                </label>
+                <p className="hint">
+                  Off by default. Normally a group with fewer than 5 voters is never shown on its own. With this on, after the session closes a participant sees the result of their own group (never another group&apos;s), so in a group of 1 or 2 people it is their own answer or nearly. The joint result and the names rules do not change. Voters who accept wording first are told about it.
+                </p>
+              </div>
               {parsedGroups.length > 1 && (
                 <fieldset className="stack">
                   <legend>Leave out of the joint score</legend>

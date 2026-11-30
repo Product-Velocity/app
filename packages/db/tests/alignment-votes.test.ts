@@ -286,3 +286,38 @@ describe("what a session shows and asks (issue #750, part 2)", () => {
     expect((rows[0]!.answers as { moscow: string }[]).map((a) => a.moscow)).toEqual(["must", "could", "wont"]);
   });
 });
+
+describe("showing each group its own result (issue #746, slice 4)", () => {
+  const set = (user: string, sid: string, show: boolean | null, via = "UI") =>
+    db.asUser(user, (q) => q("select public.alignment_session_set_group_result($1, $2)", [sid, show]), { commit: true, via });
+  const flag = async (sid: string) => (await db.admin.query("select show_group_result from public.alignment_sessions where id = $1", [sid])).rows[0]!.show_group_result as boolean;
+  const draft = () => db.asUser(f.alice, async (q) => (await q("select public.alignment_session_create('Own result', 'coins', $1::uuid[]) as id", [items.slice(0, 3)])).rows[0].id as string, { commit: true, via: "UI" });
+
+  it("is off for a new session, and an admin who is a person can switch it on and off on a draft", async () => {
+    const sid = await draft();
+    expect(await flag(sid)).toBe(false);
+    await set(f.alice, sid, true);
+    expect(await flag(sid)).toBe(true);
+    await set(f.alice, sid, false);
+    expect(await flag(sid)).toBe(false);
+  });
+
+  it("is refused for Claude, a non-admin and another workspace, and the audit log records who changed it", async () => {
+    const sid = await draft();
+    expect(await errorCode(set(f.alice, sid, true, "MCP"))).toBe("PV004");
+    expect(await errorCode(set(f.bob, sid, true))).toBe("42501");
+    expect(await errorCode(set(f.carol, sid, true))).toBe("42501");
+    await set(f.alice, sid, true);
+    const log = (await db.admin.query("select actor_id, via, new from public.audit_log where entity_id = $1 and field = 'show_group_result' and actor_id is not null and new = 'true'::jsonb", [sid])).rows;
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatchObject({ actor_id: f.alice, via: "UI" });
+  });
+
+  it("locks when the session opens: nobody can switch it on afterwards (PV009)", async () => {
+    const sid = await draft();
+    await db.asUser(f.alice, (q) => q("select public.alignment_session_set_state($1, 'open')", [sid]), { commit: true });
+    expect(await errorCode(set(f.alice, sid, true))).toBe("PV009");
+    expect(await flag(sid)).toBe(false);
+    expect(await errorCode(db.admin.query("update public.alignment_sessions set show_group_result = true where id = $1", [sid]))).toBe("PV009");
+  });
+});

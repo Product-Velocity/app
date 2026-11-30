@@ -3,7 +3,7 @@ date: 2026-11-28
 by: Ashu (the decisions below, in the Q1-27 planning conversation); wording and the readings marked "read as" by Claude, for Ashu to review
 request: 746
 ---
-**MoSCoW becomes an alignment method, the vote shows a collapsible card, coins get project defaults, and a group's own result can be shown to that group.** Issue #746. Nothing here is built yet; slices are in the request file.
+**MoSCoW becomes an alignment method, the vote shows a collapsible card, coins get project defaults, and a group's own result can be shown to that group.** Issue #746. Slices are in the request file; all four are built (slice 4: 2026-11-30).
 
 1. **MoSCoW is a fourth method (`moscow`).** One of Must, Should, Could, Won't per initiative. **No "no opinion"** (Ashu: stakeholders would only vote on their own items), so a ballot needs a choice for every initiative in the session before it can be submitted.
 2. **The final MoSCoW is set by an admin** (workspace or project admin) from the result, the way the vote is applied to the Stack Rank (#394, #397): review step, a reason where the final value differs from the vote's, one audit entry, undo while nothing has moved, never Claude or a service account (`PV004`). Only the `moscow` field changes. **Built (slice 2).** Every initiative in the vote starts ticked with the suggestion as its new value, an existing value is overwritten only for the ones left ticked (the review says how many), and the reasons are admin-only. Only admins can read the record; a creator who opens the page sees the suggestion but not the apply form.
@@ -17,3 +17,5 @@ request: 746
 **Content conventions for the Q1-27 round (no build):**
 - **One-pager in Description.** The whole one-pager goes in Description (up to 20,000 characters). It is sent to the GitHub issue and the Jira description once the item syncs, so the person decides what goes in it: `docs/decisions/2026-11-28-description-is-the-persons-call.md`.
 - **Wireframe.** Attach it to the initiative on the Spec tab: an image file (pasted images become files and get a thumbnail) or a link such as Figma, named "Wireframe". Files and links are shared with the tracker as a link unless "Do not share" is set. It is **not** shown to voters: the voter card has no image yet.
+
+**Slice 4 built (2026-11-30).** The toggle of point 7 is `alignment_sessions.show_group_result` (default false, locked when the session opens, set only by a human admin through `alignment_session_set_group_result`, audited). The stored results carry `ownGroups` (every group's own result) only when it is on; the voter page shows the participant's own group from it and nothing else; the admin page, the export and the phone summary keep the under-5 rule. "Visible to the group" is read as the group's own members, as written in point 7. The consent version for such sessions is `2026-11-v3`. `docs/19` section 5 and `CLAUDE.md` rule 7 carry the amendment.
