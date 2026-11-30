@@ -154,7 +154,7 @@ export function SyncHarness({ scenario, newIssues }: { scenario: string; newIssu
   // stable between renders: a new function each time would restart the dialog's first step whenever a counter below changes
   const trackersOf = useCallback(async () => [newItems?.tracker ?? "github"], [newItems]);
   return (
-    <div className="shell"><main className="content">
+    <div className="shell" data-ux="v2"><main className="content">
       <button type="button" className="btn" onClick={() => setOpen(true)}>Open sync</button>
       <output data-testid="calls">{calls.join(",")}</output>
       <output data-testid="refreshes">{refreshes}</output>

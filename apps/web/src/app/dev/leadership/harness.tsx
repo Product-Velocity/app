@@ -23,7 +23,7 @@ export function HarnessLeadership({ n, role }: { n: number; role: string }) {
   useEffect(() => { (window as unknown as { __pv: unknown }).__pv = { controller, source, store, lead }; }, [controller, source, store, lead]);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit={role === "creator" || role === "admin"} canAdmin={role === "admin"}>
-      <div className="shell">
+      <div className="shell" data-ux="v2">
         <AppHeader tenantName="Meridian Media" email="ashu.mathura@example.test" roleLabel="Leadership viewer" isApprover={false} current="leadership" />
         <main className="content"><LeadershipView controller={controller} lookups={harnessLookups} me="u1" store={lead} pageHref={(c) => `/dev/item/${encodeURIComponent(c)}`} /></main>
       </div>

@@ -56,7 +56,7 @@ export function HarnessDecisions({ can, phone = false }: { can: string; phone?: 
   const store = useMemo(() => Object.assign(new MemoryWorkspaceStore({ scopes: [] }), { projects: harnessLookups.projects }), []);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit canAdmin>
-    <div className="shell">
+    <div className="shell" data-ux="v2">
       <AppHeader tenantName="Meridian Media" email="ana@example.test" roleLabel="Admin" isApprover current="decisions" decisionsWaiting={4} />
       <main className="content">{phone ? <PhoneDecisions source={source} me="u1" tenantId="t1" alignmentLoader={async () => SESSIONS} /> : <DecisionsView source={source} me="u1" today={TODAY} />}</main>
     </div>

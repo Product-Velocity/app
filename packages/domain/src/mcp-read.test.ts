@@ -117,6 +117,13 @@ describe("readSearch: the arguments of search_items", () => {
   });
 });
 
+describe("this_quarter and next_quarter (issue #766)", () => {
+  it("are accepted on Planned Quarter without a value, and refused on other fields", () => {
+    expect(readSearch({ filters: [{ field: "g2m_quarter", op: "this_quarter" }, { field: "g2m_quarter", op: "next_quarter" }] }, names)).toMatchObject({ ok: true, query: { filters: [{ field: "g2m_quarter", op: "this_quarter" }, { field: "g2m_quarter", op: "next_quarter" }] } });
+    expect(readSearch({ filters: [{ field: "moscow", op: "this_quarter" }] }, names)).toMatchObject({ ok: false });
+  });
+});
+
 describe("runSearch returns the same set as the grid", () => {
   const ctx = { me: "u1", today: new Date(Date.UTC(2026, 10, 1)) };
   const filterSets: Filter[][] = [
@@ -128,6 +135,8 @@ describe("runSearch returns the same set as the grid", () => {
     [{ field: "product_manager", op: "is", value: "me" }],
     [{ field: "initiative_name", op: "contains", value: "GITHUB" }],
     [{ field: "stack_rank", op: "gt", value: "1" }],
+    [{ field: "g2m_quarter", op: "this_quarter" }],
+    [{ field: "g2m_quarter", op: "next_quarter" }],
   ];
   it.each(filterSets.map((f, i) => [i, f] as const))("filter set %i", (_i, filters) => {
     const grid = sortRows(rows.filter((r) => matchesFilters(r, filters, ctx)), null).map((r) => r.id);

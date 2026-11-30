@@ -55,7 +55,7 @@ const FILTER_SCHEMA = {
   type: "object",
   properties: {
     field: { type: "string", description: "A field key from describe_fields." },
-    op: { type: "string", enum: ["is", "is_not", "any_of", "contains", "gt", "lt", "before", "after", "between", "in_last", "in_next", "today", "this_week", "this_month", "empty", "not_empty"], description: "The same operators as the Filters panel; describe_fields type tells which fit (select: is, is_not, any_of; text: contains; number: gt, lt; date: before, after, between, in_last, in_next)." },
+    op: { type: "string", enum: ["is", "is_not", "any_of", "contains", "gt", "lt", "before", "after", "between", "in_last", "in_next", "today", "this_week", "this_month", "this_quarter", "next_quarter", "empty", "not_empty"], description: "The same operators as the Filters panel; describe_fields type tells which fit (select: is, is_not, any_of; text: contains; number: gt, lt; date: before, after, between, in_last, in_next). this_quarter and next_quarter (Planned Quarter only, g2m_quarter) are read against today's date and take no value." },
     value: { type: "string", description: "A select value, text, number, yyyy-mm-dd date, a project or person name (or \"me\")." },
     value2: { type: "string", description: "The second date of between." },
     values: { type: "array", items: { type: "string" }, description: "The choices of any_of." },

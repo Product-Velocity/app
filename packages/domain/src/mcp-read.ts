@@ -89,7 +89,7 @@ export const MAX_SEARCH_FILTERS = 20;
 /** What a search returns per initiative unless the caller asks for other fields. */
 export const DEFAULT_SEARCH_FIELDS: readonly string[] = ["item_code", "initiative_name", "g2m_quarter", "initiative_status", "status", "initiative_phase", "home_project", "theme", "moscow", "health", "stack_rank"];
 const ALWAYS = ["item_code", "initiative_name"];
-const OPS: readonly FilterOp[] = ["is", "is_not", "any_of", "contains", "gt", "lt", "before", "after", "between", "in_last", "in_next", "today", "this_week", "this_month", "empty", "not_empty"];
+const OPS: readonly FilterOp[] = ["is", "is_not", "any_of", "contains", "gt", "lt", "before", "after", "between", "in_last", "in_next", "today", "this_week", "this_month", "this_quarter", "next_quarter", "empty", "not_empty"];
 
 type Parsed = { ok: true; query: SearchQuery } | { ok: false; error: string };
 const fail = (error: string): Parsed => ({ ok: false, error });

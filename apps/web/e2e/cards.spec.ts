@@ -202,7 +202,7 @@ test.describe("moving cards", () => {
     expect(await val(page, "item-1", "theme")).toBe("Onboarding");
     await expect(cell(page, "Onboarding", "Could").locator('[data-card="item-1"]')).toBeVisible();
     await settle(page);
-    await expect(page.locator(".strip")).toContainText("R-01 MoSCoW: Must to Could");
+    await expect(page.locator(".pvbar-status[title]")).toHaveAttribute("title", /R-01 MoSCoW: Must to Could/);
     await page.keyboard.press("Control+Z");
     await expect.poll(() => val(page, "item-1", "moscow")).toBe("Must");
     await expect(cell(page, "Onboarding", "Must").locator('[data-card="item-1"]')).toBeVisible();
@@ -237,7 +237,7 @@ test.describe("moving cards", () => {
     const col = await page.evaluate(() => (window as unknown as { __pv: { controller: { row: (id: string) => { status: string | null } } } }).__pv.controller.row("item-1").status);
     const other = col === "In progress" ? "Done" : "In progress";
     await card(page, "item-1").dragTo(cell(page, "Onboarding", other));
-    await expect(page.locator(".strip")).toContainText("comes from GitHub");
+    await expect(page.locator(".pvbar-alerts")).toContainText("comes from GitHub");
     expect(await val(page, "item-1", "status")).toBe(col);
     await card(page, "item-1").dragTo(page.locator('[data-lane-head="Retention"]'));
     expect(await val(page, "item-1", "theme")).toBe("Retention"); // only the lane changed
@@ -294,7 +294,7 @@ test.describe("moving cards", () => {
     await open(page, "n=12&by=moscow");
     await page.evaluate(() => { (window as unknown as { __pv: { source: { failWhen: () => string } } }).__pv.source.failWhen = () => "no permission"; });
     await card(page, "item-1").dragTo(cell(page, "Onboarding", "Could"));
-    await expect(page.locator(".strip")).toContainText("no permission");
+    await expect(page.locator(".pvbar-alerts")).toContainText("no permission");
     expect(await val(page, "item-1", "moscow")).toBe("Must");
     await expect(cell(page, "Onboarding", "Must").locator('[data-card="item-1"]')).toBeVisible();
   });
@@ -326,10 +326,10 @@ test.describe("moving cards between phases (decision gates)", () => {
   test("a drop that passes a gate is refused and names the gate", async ({ page }) => {
     await open(page);
     await card(page, "item-1").dragTo(cell(page, "Onboarding", "Define"));
-    await expect(page.locator(".strip")).toContainText("passes decision gate A");
+    await expect(page.locator(".pvbar-alerts")).toContainText("passes decision gate A");
     expect(await val(page, "item-1", "initiative_phase")).toBe("Discover");
     await card(page, "item-3").dragTo(cell(page, "Retention", "Roll-out"));
-    await expect(page.locator(".strip")).toContainText("passes decision gate C");
+    await expect(page.locator(".pvbar-alerts")).toContainText("passes decision gate C");
     expect(await val(page, "item-3", "initiative_phase")).toBe("Build");
     expect(await page.evaluate(() => (window as unknown as { __pv: { gates: { calls: string[] } } }).__pv.gates.calls)).toEqual([]);
   });
@@ -338,10 +338,10 @@ test.describe("moving cards between phases (decision gates)", () => {
     await open(page);
     await page.evaluate(() => { (window as unknown as { __pv: { gates: { failMove: string } } }).__pv.gates.failMove = "Only a Creator or an Admin can do this"; });
     await card(page, "item-3").dragTo(cell(page, "Retention", "Test"));
-    await expect(page.locator(".strip")).toContainText("Only a Creator or an Admin");
+    await expect(page.locator(".pvbar-alerts")).toContainText("Only a Creator or an Admin");
     expect(await val(page, "item-3", "initiative_phase")).toBe("Build");
     await card(page, "item-3").dragTo(cell(page, "Retention", "Completed"));
-    await expect(page.locator(".strip")).toContainText("Set Initiative Status to Completed");
+    await expect(page.locator(".pvbar-alerts")).toContainText("Set Initiative Status to Completed");
   });
 });
 

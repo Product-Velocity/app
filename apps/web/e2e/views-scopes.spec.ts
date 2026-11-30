@@ -279,11 +279,11 @@ test.describe("grouping", () => {
 });
 
 test.describe("grid view changes", () => {
-  test("the Columns picker reaches all 177 fields, grouped, with later phases marked", async ({ page }) => {
+  test("the Columns picker reaches all 178 fields, grouped, with later phases marked", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: /^Columns:/ }).click();
     const panel = page.getByRole("group", { name: "Choose columns" });
-    await expect(panel.locator('input[type="checkbox"]')).toHaveCount(177);
+    await expect(panel.locator('input[type="checkbox"]')).toHaveCount(178);
     expect(await panel.locator("fieldset").count()).toBeGreaterThan(8);
     await expect(panel.locator("fieldset").first().locator("legend")).toHaveText("What");
     await expect(panel).toContainText("arrives in phase 7");

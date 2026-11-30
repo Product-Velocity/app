@@ -54,7 +54,7 @@ export function HarnessMembers({ admin }: { admin: boolean }) {
   const store = useMemo(() => Object.assign(new MemoryWorkspaceStore({ scopes: [] }), { projects: harnessLookups.projects }), []);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit={admin} canAdmin={admin}>
-    <div className="shell">
+    <div className="shell" data-ux="v2">
       <AppHeader tenantName="Meridian Media" email="ashu@meridian.test" roleLabel="Admin" isApprover current="grid" />
       <main className="content">
         <div className="page-wide">

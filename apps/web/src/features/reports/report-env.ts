@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import {
-  BAR_DIMS, DIM_FIELD, UNSET, compareValues, drillOn, matchesReport, optionsFor, quarterChoices, toggleDrill, unsetLabel, type ReportCtx, type ReportDim, type ReportState,
+  REPORT_FILTER_DIMS, DIM_FIELD, UNSET, compareValues, drillOn, matchesReport, optionsFor, quarterChoices, toggleDrill, unsetLabel, type ReportCtx, type ReportDim, type ReportState,
 } from "@pv/domain";
 import type { PortfolioController } from "../portfolio/controller";
 import type { GridItem, Lookups } from "../portfolio/types";
@@ -75,7 +75,7 @@ export function useReportEnv(controller: PortfolioController, lookups: Lookups, 
     return picks.reduce((acc, p) => (allOn === drillOn(acc, p.dim, p.key) ? toggleDrill(acc, p.dim, p.key) : acc), s);
   }), [setState]);
   const nameOf = useCallback((id: string) => String(inScope.find((r) => r.id === id)?.initiative_name ?? id), [inScope]);
-  const anything = BAR_DIMS.some((d) => state.filters[d]?.length) || state.drill.length > 0;
+  const anything = REPORT_FILTER_DIMS.some((d) => state.filters[d]?.length) || state.drill.length > 0;
 
   return { controller, lookups, state, inScope, rows, ctx, teamNames, label, choices, setFilter, pick, nameOf, anything };
 }

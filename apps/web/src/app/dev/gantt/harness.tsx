@@ -17,7 +17,7 @@ export function HarnessGantt({ n, role }: { n: number; role: string }) {
   useEffect(() => { (window as unknown as { __pv: unknown }).__pv = { controller, source, store }; }, [controller, source, store]);
   return (
     <WorkspaceProvider store={store} projects={harnessLookups.projects} canEdit={role === "creator" || role === "admin"} canAdmin={role === "admin"} userId="u1">
-      <div className="shell">
+      <div className="shell" data-ux="v2">
         <AppHeader tenantName="Meridian Media" email="ashu.mathura@example.test" roleLabel="Admin" isApprover current="gantt" />
         <main className="content"><GanttView controller={controller} lookups={harnessLookups} me="u1" pageHref={(c) => `/dev/item/${encodeURIComponent(c)}`} /></main>
       </div>

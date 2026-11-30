@@ -48,7 +48,7 @@ export default async function AccountsHarness({ searchParams }: { searchParams: 
   const view = q.view ?? "header";
   return (
     <HarnessShell>
-    <div className="shell">
+    <div className="shell" data-ux="v2">
       <AppHeader
         tenantName="Meridian Media" accounts={accounts} activeTenantId={A} isPlatformAdmin={platform}
         email="lena@meridian.test" roleLabel={platform ? "Platform admin" : "Admin"} isApprover={false} current="grid" showAudit

@@ -11,27 +11,91 @@ const open = async (page: Page, query = "") => {
   await page.waitForSelector(".reports");
 };
 const summary = (page: Page) => page.locator(".page-head [role=status]");
+const filterBtn = (page: Page) => page.getByRole("button", { name: /^Filter:/ });
+/** Adds a value to one filter of the panel (opening the panel first when it is closed). */
+const addFilter = async (page: Page, dim: string, label: string) => {
+  const panel = page.getByRole("group", { name: "Filters", exact: true });
+  if (!(await panel.isVisible())) await filterBtn(page).click();
+  await panel.getByRole("group", { name: dim, exact: true }).getByLabel(`Add ${dim}`).selectOption({ label });
+};
+const removeFilter = (page: Page, dim: string, label: string) => page.getByRole("button", { name: `Remove ${label} from ${dim}`, exact: true }).click();
 const rowsShown = (page: Page) => page.locator('section[aria-label="Initiatives"] .rp-table tbody tr');
 
 test("shows every live initiative, archived ones only with the toggle", async ({ page }) => {
   await open(page);
   await expect(summary(page)).toHaveText(`${live.length} of ${N} initiatives`);
   await expect(rowsShown(page)).toHaveCount(live.length);
+  await filterBtn(page).click();
   await page.getByLabel("Include archived").check();
   await expect(rowsShown(page)).toHaveCount(N);
 });
 
 test("the filter bar narrows every chart and the grid, and shows a count badge", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: /^Initiative Phase/ }).click();
-  await page.getByRole("checkbox", { name: "Build" }).check();
+  await filterBtn(page).click();
+  await page.getByRole("group", { name: "Initiative Phase" }).getByLabel("Add Initiative Phase").selectOption("Build");
   const build = live.filter((x) => x.phase === "Build").length;
   await expect(rowsShown(page)).toHaveCount(build);
-  await expect(page.getByRole("button", { name: /^Initiative Phase/ })).toContainText("1");
+  await expect(filterBtn(page)).toContainText("1 active");
+  await expect(page.locator(".page-pills .token-chip")).toHaveText(/Initiative Phase: Build/);
   // the Product Manager x Phase chart now has a Build segment only
   await expect(page.locator('section[aria-label="Initiatives by Product Manager and Phase"] .rp-legend-item')).toHaveText(["Build"]);
-  await page.getByRole("button", { name: "Reset filters" }).click();
+  await page.getByRole("button", { name: "Clear all" }).click();
   await expect(rowsShown(page)).toHaveCount(live.length);
+  await expect(filterBtn(page)).toContainText("None");
+});
+
+test("quick filters: This quarter and Next quarter are read against today, and add up on the one field", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-08-15T10:00:00"));
+  await open(page);
+  const inQuarter = (q: string) => live.filter((x) => x.quarter === q).length;
+  await filterBtn(page).click();
+  const thisQ = page.getByRole("button", { name: /^This quarter/ }), nextQ = page.getByRole("button", { name: /^Next quarter/ });
+  await expect(thisQ).toContainText("Q3 2027");
+  await expect(nextQ).toContainText("Q4 2027");
+  await thisQ.click();
+  await expect(thisQ).toHaveAttribute("aria-pressed", "true");
+  await expect(rowsShown(page)).toHaveCount(inQuarter("Q3 2027"));
+  await expect(page.locator(".page-pills .token-chip")).toHaveText(/Planned Quarter: Q3 2027/);
+  await nextQ.click();
+  await expect(rowsShown(page)).toHaveCount(inQuarter("Q3 2027") + inQuarter("Q4 2027"));
+  await expect(page.locator(".page-pills .token-chip")).toHaveText(/Planned Quarter: Q3 2027, Q4 2027/);
+  expect(new URL(page.url()).searchParams.getAll("f.quarter")).toEqual(["Q3 2027", "Q4 2027"]);
+  await thisQ.click();
+  await expect(rowsShown(page)).toHaveCount(inQuarter("Q4 2027"));
+  await expect(thisQ).toHaveAttribute("aria-pressed", "false");
+  // the same value picked by hand is the same filter, so the quick filter shows as on
+  await page.getByRole("group", { name: "Planned Quarter" }).getByLabel("Add Planned Quarter").selectOption("Q3 2027");
+  await expect(thisQ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/initiatives match/)).toContainText(String(inQuarter("Q3 2027") + inQuarter("Q4 2027")));
+});
+
+test("the filter panel holds every filter: quick filters, a picker for each field and the two switches; the old bar is gone", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".rp-filters")).toHaveCount(0);
+  await filterBtn(page).click();
+  const panel = page.getByRole("group", { name: "Filters", exact: true });
+  for (const name of ["This quarter", "Next quarter", "Unscheduled", "My initiatives", "No Product Manager", "Discover and Define", "Build and Test", "Experiment and Roll-out", "Active", "On hold", "Needs attention", "On Track", "High impact"]) {
+    await expect(panel.getByRole("button", { name }), name).toBeVisible();
+  }
+  for (const dim of ["Product Manager", "Engineering Manager", "Initiative Phase", "Focus Area", "Team", "Planned Quarter", "Effort", "Initiative Group", "Objective", "Key Result", "Business Line", "Initiative Status"]) {
+    await expect(panel.getByRole("group", { name: dim, exact: true }), dim).toBeVisible();
+  }
+  await expect(panel.getByLabel("Include archived")).not.toBeChecked();
+  await expect(panel.getByLabel("Include AI drafts")).toBeChecked();
+  // Export stays on the toolbar, on the right of the Filter button, like the other screens
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Export PDF" })).toBeVisible();
+});
+
+test("a quick filter and a chart click combine, and Clear all leaves the two switches as they were", async ({ page }) => {
+  await open(page);
+  await filterBtn(page).click();
+  await page.getByLabel("Include archived").check();
+  await page.getByRole("button", { name: /^High impact/ }).click();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(page.getByRole("button", { name: /^High impact/ })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByLabel("Include archived")).toBeChecked();
 });
 
 test("clicking a segment adds pills, clicking it again removes them, and the address keeps the drill-down", async ({ page }) => {
@@ -57,12 +121,11 @@ test("clicking a segment adds pills, clicking it again removes them, and the add
 
 test("Planned Quarter filter keeps Unscheduled apart and full year selects the four quarters", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: /^Planned Quarter/ }).click();
-  await page.getByRole("checkbox", { name: "Unscheduled" }).check();
+  await addFilter(page, "Planned Quarter", "Unscheduled");
   await expect(rowsShown(page)).toHaveCount(live.filter((x) => x.quarter === null).length);
-  await page.getByRole("checkbox", { name: "Unscheduled" }).uncheck();
+  await removeFilter(page, "Planned Quarter", "Unscheduled");
   await page.getByRole("button", { name: "Full year 2027" }).click();
-  for (const q of ["Q1", "Q2", "Q3", "Q4"]) await expect(page.getByRole("checkbox", { name: `${q} 2027` })).toBeChecked();
+  for (const q of ["Q1", "Q2", "Q3", "Q4"]) await expect(page.getByRole("button", { name: `Remove ${q} 2027 from Planned Quarter` })).toBeVisible();
   await expect(rowsShown(page)).toHaveCount(live.filter((x) => x.quarter !== null).length);
 });
 
@@ -79,7 +142,7 @@ test("a multi-team initiative counts once per team and the chart says so", async
 test("no matches shows the empty message in every module and keeps the layout", async ({ page }) => {
   await open(page, "&f.initiative_phase=Build&d=initiative_phase:Discover");
   await expect(page.getByText("No data matching current filters")).toHaveCount(11); // one more since the Build time card (issue #480)
-  await expect(page.getByRole("button", { name: "Reset filters" })).toBeEnabled();
+  await expect(filterBtn(page)).toContainText("2 active"); // the Build filter and the Discover pill
 });
 
 test("CSV has exactly the filtered rows and no commercial column", async ({ page }) => {
@@ -155,8 +218,7 @@ test("the build time table lists exactly the counted initiatives, in weeks", asy
 
 test("the Build time card follows the filters and has no accessibility violations", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: /^Initiative Phase/ }).click();
-  await page.getByRole("checkbox", { name: "Build" }).check();
+  await addFilter(page, "Initiative Phase", "Build");
   const some = built.filter((x) => x.phase === "Build");
   await expect(buildKpi(page, "count")).toHaveText(String(some.length));
   const r = await new AxeBuilder({ page }).include('section[aria-label="Build time"]').analyze();
@@ -237,12 +299,11 @@ const em = (i: number) => (i % 6 === 0 ? null : `u${(i % 5) + 1}`);
 
 test("Engineering Manager filters the list like Product Manager and is a column", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: /^Engineering Manager/ }).click();
-  await page.getByRole("checkbox", { name: "ana@example.test" }).check();
+  await addFilter(page, "Engineering Manager", "ana@example.test");
   await expect(rowsShown(page)).toHaveCount(live.filter((x) => em(x.i) === "u1").length);
   await expect(page.getByRole("columnheader", { name: "Engineering Manager" })).toBeVisible();
-  await page.getByRole("checkbox", { name: "ana@example.test" }).uncheck();
-  await page.getByRole("checkbox", { name: "No Engineering Manager" }).check();
+  await removeFilter(page, "Engineering Manager", "ana@example.test");
+  await addFilter(page, "Engineering Manager", "No Engineering Manager");
   await expect(rowsShown(page)).toHaveCount(live.filter((x) => em(x.i) === null).length);
 });
 
@@ -295,8 +356,8 @@ test("the percent view makes every bar 100%, says the share in each segment and 
 
 test("a list of reports sits next to the title; Overview opens first and Roadmap Health keeps the filters and the address", async ({ page }) => {
   await open(page);
-  const list = page.getByRole("group", { name: "Report" });
-  await expect(list.getByRole("button")).toHaveText(["Overview", "Roadmap Health", "Gate history", "Changes", "Velocity"]);
+  const list = page.getByRole("group", { name: "Report", exact: true });
+  await expect(list.getByRole("button")).toHaveText(["Overview", "Roadmap Health", "Gate history", "Changes", "Velocity", "OKRs"]);
   await expect(list.getByRole("button", { name: "Overview" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator('section[aria-label="Initiatives by Product Manager and Phase"]')).toBeVisible();
   await list.getByRole("button", { name: "Roadmap Health" }).click();
@@ -307,8 +368,8 @@ test("a list of reports sits next to the title; Overview opens first and Roadmap
   await expect(page.locator('[data-kpi="active"]')).toHaveText(String(active));
   await expect(page.locator('section[aria-label="Active initiatives"] tbody tr')).toHaveCount(active);
   // a filter set here stays when going back to Overview, and Overview has no report in the address
-  await page.getByRole("button", { name: /^Initiative Phase/ }).click();
-  await page.getByRole("checkbox", { name: "Build" }).check();
+  await addFilter(page, "Initiative Phase", "Build");
+  await page.keyboard.press("Escape");
   await list.getByRole("button", { name: "Overview" }).click();
   await expect(page).not.toHaveURL(/report=/);
   await expect(rowsShown(page)).toHaveCount(live.filter((x) => x.phase === "Build").length);
@@ -375,7 +436,7 @@ test.describe("exports (issue #622)", () => {
     await open(page);
     await page.emulateMedia({ media: "print" });
     await expect(page.locator(".topbar")).toBeHidden();
-    await expect(page.locator(".rp-filters")).toBeHidden();
+    await expect(page.locator(".rp-toolbar")).toBeHidden();
     await expect(page.locator(".rp-export").first()).toBeHidden();
     await expect(page.locator(".rp-print-head")).toContainText("Reports · Overview");
   });
