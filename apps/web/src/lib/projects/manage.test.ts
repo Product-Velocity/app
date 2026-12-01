@@ -17,6 +17,10 @@ describe("projectErrorText", () => {
     expect(projectErrorText("22023", "delete")).toMatch(/does not match.*nothing was deleted/);
     expect(projectErrorText("22023", "rename")).toMatch(/1 to 120/);
     expect(projectErrorText("PV011", "delete")).toMatch(/Nothing was deleted/);
+    expect(projectErrorText("42501", "create")).toMatch(/Only a workspace admin can create/);
+    expect(projectErrorText("23505", "create")).toMatch(/already exists/);
+    expect(projectErrorText("22023", "create")).toMatch(/1 to 120/);
+    expect(projectErrorText("XX000", "create")).toMatch(/could not be added.*Nothing was changed/);
     expect(projectErrorText("XX000", "rename")).toMatch(/Nothing was changed/);
     expect(projectErrorText(undefined, "delete")).toMatch(/Nothing was changed/);
   });
