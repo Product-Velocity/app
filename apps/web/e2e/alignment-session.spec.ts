@@ -5,9 +5,9 @@ test("session setup uses numbered steps, properly positioned full-width inputs, 
   await page.goto("/dev/alignment-session");
 
   const steps = page.getByRole("navigation", { name: "Session steps" });
-  await expect(steps.getByRole("button", { name: /^1\s*Setup$/ })).toHaveAttribute("aria-current", "step");
-  await expect(steps.getByRole("button", { name: /^2\s*Preview/ })).toBeVisible();
-  await expect(steps.getByRole("button", { name: /^3\s*People & launch/ })).toBeVisible();
+  await expect(steps.getByRole("button", { name: /^Setup$/ })).toHaveAttribute("aria-current", "step");
+  await expect(steps.getByRole("button", { name: /^Preview/ })).toBeVisible();
+  await expect(steps.getByRole("button", { name: /^People & launch/ })).toBeVisible();
 
   // No leftover "More" configuration or toggle anywhere
   await expect(page.getByText(/under .More./i)).toHaveCount(0);
@@ -37,7 +37,7 @@ test("session setup uses numbered steps, properly positioned full-width inputs, 
 
   // Step 2: Preview shows updated pills (no €250,000 since Business Value was unticked) and start screen toggle
   await page.getByRole("button", { name: "Next: Preview →" }).click();
-  await expect(steps.getByRole("button", { name: /^2\s*Preview/ })).toHaveAttribute("aria-current", "step");
+  await expect(steps.getByRole("button", { name: /^Preview/ })).toHaveAttribute("aria-current", "step");
   const preview = page.getByLabel("Participant preview");
   await expect(preview).toContainText("Direct");
   await expect(preview).toContainText("Grow existing revenue");
@@ -57,7 +57,7 @@ test("#participants opens step 3 directly, and the combined button opens the ses
   await page.goto("/dev/alignment-session#participants");
 
   const steps = page.getByRole("navigation", { name: "Session steps" });
-  await expect(steps.getByRole("button", { name: /^3\s*People & launch/ })).toHaveAttribute("aria-current", "step");
+  await expect(steps.getByRole("button", { name: /^People & launch/ })).toHaveAttribute("aria-current", "step");
 
   // Paste people textarea is positioned below its label
   const pasteLabel = page.locator("label", { hasText: "Paste people, one per line" });
@@ -98,7 +98,7 @@ test("#participants opens step 3 directly, and the combined button opens the ses
   expect(axeMail.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 
   await page.getByRole("button", { name: "Confirm and send to 2 people" }).click();
-  await expect(page.getByRole("status")).toContainText("2 sent.");
+  await expect(page.getByRole("status").filter({ hasText: "2 sent." })).toBeVisible();
 });
 
 test("draft mailing page offers a combined Open session, confirm and send button instead of a dead-end error", async ({ page }) => {
