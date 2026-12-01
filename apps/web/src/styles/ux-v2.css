@@ -217,8 +217,6 @@
     padding-top: 4px;
     padding-bottom: 4px;
   }
-  .shell[data-ux="v2"] .head-row:not(.head-row-solo) .view-chips { flex-wrap: wrap; }
-  .shell[data-ux="v2"] .head-row:not(.head-row-solo) .page-meta { margin-left: 0; }
 }
 .shell[data-ux="v2"] .head-row h1 {
   flex: none;
@@ -1009,4 +1007,10 @@
 }
 .shell[data-ux="v2"] .gantt-group-pop {
   min-width: 240px;
+}
+
+/* A phone: the view chips and the page count wrap inside the header (after the rules above, which keep them on one line on wider screens). */
+@media (max-width: 699px) {
+  .shell[data-ux="v2"] .head-row:not(.head-row-solo) .view-chips { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
+  .shell[data-ux="v2"] .head-row:not(.head-row-solo) .page-meta { margin-left: 0; }
 }
