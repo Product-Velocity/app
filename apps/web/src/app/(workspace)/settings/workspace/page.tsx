@@ -59,15 +59,13 @@ export default async function WorkspaceSettingsPage({ searchParams }: { searchPa
       {tab === "general" && (
         <>
           <p className="muted">The organization profile and who can ask to join it.{active.role !== "admin" && " Platform staff can read these; only the account's admins change them."}</p>
-          <div className="card">
-            <WorkspaceForm
-              canEdit={active.role === "admin"}
-              countries={countryOptions()}
-              currencies={currencyOptions()}
-              timeZones={timeZoneOptions()}
-              values={{ name: t?.name ?? active.tenantName, country: t?.country ?? "", currency: t?.currency ?? "", timeZone: t?.time_zone ?? "", domains: (t?.allowed_email_domains ?? []).join(", "), restrictInvites: t?.restrict_invites_to_domains ?? false, autoJoin: t?.auto_join_authorized_domains ?? true, companyUrl: t?.company_url ?? "" }}
-            />
-          </div>
+          <WorkspaceForm
+            canEdit={active.role === "admin"}
+            countries={countryOptions()}
+            currencies={currencyOptions()}
+            timeZones={timeZoneOptions()}
+            values={{ name: t?.name ?? active.tenantName, country: t?.country ?? "", currency: t?.currency ?? "", timeZone: t?.time_zone ?? "", domains: (t?.allowed_email_domains ?? []).join(", "), restrictInvites: t?.restrict_invites_to_domains ?? false, autoJoin: t?.auto_join_authorized_domains ?? true, companyUrl: t?.company_url ?? "" }}
+          />
         </>
       )}
       {tab === "projects" && (
