@@ -5,6 +5,8 @@ import { countryOptions, currencyOptions, timeZoneOptions } from "@/lib/workspac
 import { WorkspaceForm } from "./form";
 import { ProjectsCard, type ProjectRow } from "./projects-card";
 import { GateApprovers } from "@/features/gates/gate-approvers";
+import { UsageCard } from "./usage-card";
+import type { WorkspaceStats } from "@/lib/usage-stats";
 
 export const metadata = { title: "Workspace settings · Product Velocity" };
 
@@ -34,6 +36,8 @@ export default async function WorkspaceSettingsPage() {
     const trashedBy = count(trashed as { home_project_id: string }[] | null);
     projectRows = ((ps ?? []) as { id: string; name: string; tracker: string | null; alignment_coins_total: number; alignment_coins_max_per_item: number }[]).map((p) => ({ id: p.id, name: p.name, tracker: p.tracker === "jira" || p.tracker === "github" ? p.tracker : null, live: liveBy.get(p.id) ?? 0, trashed: trashedBy.get(p.id) ?? 0, coinsTotal: p.alignment_coins_total, coinsMax: p.alignment_coins_max_per_item }));
   }
+  const { data: usage } = await supabase.rpc("workspace_admin_stats", { p_tenant: active.tenantId });
+  const stats = (usage ?? null) as WorkspaceStats | null;
   return (
     <div className="page-narrow">
       <h1>Workspace settings</h1>
@@ -48,6 +52,7 @@ export default async function WorkspaceSettingsPage() {
         />
       </div>
       {active.role === "admin" && !active.platform && <ProjectsCard projects={projectRows} canEdit />}
+      {stats && <UsageCard stats={stats} today={new Date().toISOString().slice(0, 10)} />}
       <GateApprovers tenantId={active.tenantId} canEdit={active.role === "admin" && !active.platform} />
     </div>
   );

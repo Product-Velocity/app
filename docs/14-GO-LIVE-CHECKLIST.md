@@ -56,6 +56,7 @@ Living list of things that must be done before real customers or real data. Owne
 - [ ] Non-owner install and approval flow tested on a real enterprise organisation.
 
 ## Trash
+- [ ] **Usage rollup job (issue #773):** confirm the pg_cron job `pv-daily-stats` is active in production (`select * from cron.job`) and that `select max(day) from platform.tenant_daily_stats` is yesterday. If pg_cron is ever unavailable, call `select platform.run_daily_rollup()` from a daily cron route with the service role.
 - [ ] Schedule `select public.purge_old_trash(30)` daily (Vercel cron calling a route that uses the service role, or Supabase pg_cron on a paid plan). Until it runs, deleted items stay in the Trash past 30 days. The function is only callable by the service role.
 
 - [ ] **Remove the spike harness for #30** before real customers: `apps/web/src/app/spikes/github/`, `apps/web/src/app/api/spikes/github-webhook/`, `apps/web/src/lib/spikes/`. Then point the GitHub App's webhook URL at the real webhook route and rotate the App private key and webhook secret that were used for the sandbox.
