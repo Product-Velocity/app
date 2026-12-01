@@ -14,7 +14,7 @@ jobs:
   migration-gate:
     runs-on: ubuntu-latest
     steps:
-      - name: Merge queue: the PR already passed this check
+      - name: "Merge queue: the PR already passed this check"
         if: github.event_name == 'merge_group'
         run: echo "Checked on the pull request."
       - uses: actions/checkout@v4
