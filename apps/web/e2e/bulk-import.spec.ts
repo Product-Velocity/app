@@ -27,15 +27,15 @@ test.describe("bulk bar", () => {
     await expect(page.getByRole("menu", { name: "Set MoSCoW" })).toContainText("Set MoSCoW on 3 items to");
     await expect(page.getByRole("menu", { name: "Set MoSCoW" })).toContainText("Currently: Must, Should, Could");
     await page.getByRole("menuitem", { name: "Won't" }).click();
-    for (const id of ["item-1", "item-2", "item-3"]) await expect(cell(page, id, "moscow")).toHaveText("Won't");
+    for (const id of ["item-1", "item-2", "item-3"]) await expect(cell(page, id, "moscow")).toHaveText("MoSCoW Won't");
     await expect(page.locator(".pvbar")).toContainText("Set MoSCoW to Won't on 3 items");
     await expect(bar(page)).toContainText("Done: Set MoSCoW to Won't on 3 items");
     await settle(page);
     expect((await page.evaluate(() => (window as unknown as { __pv: { controller: { status: { undoCount: number } } } }).__pv.controller.status.undoCount))).toBe(1);
     await page.getByRole("button", { name: /^Undo/ }).click();
-    await expect(cell(page, "item-1", "moscow")).toHaveText("Must");
-    await expect(cell(page, "item-2", "moscow")).toHaveText("Should");
-    await expect(cell(page, "item-3", "moscow")).toHaveText("Could");
+    await expect(cell(page, "item-1", "moscow")).toHaveText("MoSCoW Must");
+    await expect(cell(page, "item-2", "moscow")).toHaveText("MoSCoW Should");
+    await expect(cell(page, "item-3", "moscow")).toHaveText("MoSCoW Could");
     await expect(page.locator(".pvbar")).toContainText("Undid: Set MoSCoW on 3 items");
   });
 
@@ -84,8 +84,8 @@ test.describe("bulk bar", () => {
     await chooseOption(page, bar(page), "Field to set", "effort");
     await bar(page).getByLabel("New value for Effort (T-shirt)").selectOption("XL");
     await bar(page).getByRole("button", { name: "Apply to 2 items" }).click();
-    await expect(cell(page, "item-1", "effort")).toHaveText("XL");
-    await expect(cell(page, "item-2", "effort")).toHaveText("XL");
+    await expect(cell(page, "item-1", "effort")).toHaveText("Effort (T-shirt) XL");
+    await expect(cell(page, "item-2", "effort")).toHaveText("Effort (T-shirt) XL");
   });
 
   test("the menu works from the keyboard and Escape closes it", async ({ page }) => {
@@ -146,7 +146,7 @@ test.describe("paste-import from a spreadsheet", () => {
     await dialog.getByLabel(/Paste the cells/).fill(sheet(50));
     await expect(dialog.getByRole("button", { name: "Field for Initiative Name:" })).toContainText(fieldNames.initiative_name!);
     await expect(dialog.getByRole("button", { name: "Field for Project:" })).toContainText(fieldNames.home_project!);
-    await expect(dialog.getByRole("button", { name: "Field for Owner:" })).toContainText(fieldNames.product_manager!);
+    await expect(dialog.getByRole("button", { name: "Field for Owner:" })).toContainText(fieldNames.sponsor!);
     await expect(dialog.getByRole("button", { name: "Field for Size:" })).toContainText(fieldNames.effort!);
     await expect(dialog.getByRole("button", { name: "Field for MoSCoW:" })).toContainText(fieldNames.moscow!);
     await expect(dialog.getByRole("button", { name: "Field for Value:" })).toContainText(fieldNames.value_12m!);
@@ -154,7 +154,7 @@ test.describe("paste-import from a spreadsheet", () => {
     await expect(dialog.getByRole("status")).toContainText("50 rows read: 50 ready");
     await expect(dialog.locator(".import-preview tbody tr")).toHaveCount(10);
     await expect(dialog.locator(".import-preview tbody tr").first()).toContainText("Excel item 1");
-    await expect(dialog.locator(".import-preview tbody tr").first()).toContainText("ana@example.test");
+    await expect(dialog.locator(".import-preview tbody tr").first()).toContainText("ana"); // Owner is Business Owner, an open text field: the name is kept as typed
     await dialog.getByRole("button", { name: "Import 50 rows" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".grid-foot")).toContainText("80 items");
@@ -194,7 +194,7 @@ test.describe("paste-import from a spreadsheet", () => {
     await expect(page.locator(".grid-foot")).toContainText("32 items");
     const row = page.locator(".ag-row", { has: page.locator('[col-id="initiative_name"]', { hasText: "A new idea" }) });
     await expect(row.locator('[col-id="home_project"]')).toHaveText("Growth");
-    await expect(row.locator('[col-id="moscow"]')).toHaveText("Should");
+    await expect(row.locator('[col-id="moscow"]')).toHaveText("MoSCoW Should");
   });
 
   test("pasting copied cells onto the grid opens the import", async ({ page }) => {

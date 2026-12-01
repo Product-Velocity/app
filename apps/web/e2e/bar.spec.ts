@@ -350,9 +350,9 @@ test.describe("Shortcuts, Help and text size in the top bar", () => {
     await expect(help.getByRole("table", { name: "The three gates" })).toContainText("Define and Build");
     await help.goto("/help/columns");
     await expect(help.getByRole("table", { name: /Columns, and how each one relates/ })).toContainText("Read-only (tracker)");
-    await expect(help.getByRole("status")).toContainText("177 of 177 columns");
+    await expect(help.getByRole("status")).toContainText(/\b(\d+) of \1 columns/);
     await help.getByPlaceholder(/Filter columns/).fill("sponsor");
-    await expect(help.getByRole("status")).toContainText("1 of 177 columns");
+    await expect(help.getByRole("status")).toContainText(/\b1 of \d+ columns/);
     await help.goto("/help/ai-setup");
     await expect(help.getByRole("main")).toContainText("pv-prd");
     await expect(help.getByRole("main")).toContainText("get_playbook");

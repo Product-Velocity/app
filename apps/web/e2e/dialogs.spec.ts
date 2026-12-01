@@ -5,7 +5,13 @@ for (const size of [{ width: 1600, height: 900 }, { width: 800, height: 520 }]) 
     await page.setViewportSize(size);
     await page.goto("/dev/grid?n=20");
     await page.waitForSelector(".ag-row");
-    await page.getByRole("button", { name: "Paste table" }).click();
+    // on a small screen "Paste table" has moved into the More tools menu (issue #403)
+    const paste = page.getByRole("button", { name: "Paste table" });
+    if (await paste.isVisible().catch(() => false)) await paste.click();
+    else {
+      await page.getByRole("region", { name: "Roadmap tools" }).getByRole("button", { name: "More tools" }).click();
+      await page.getByRole("menuitem", { name: "Paste table" }).click();
+    }
     const dialog = page.getByRole("dialog");
     const box = dialog.locator("textarea");
     await expect(box).toBeVisible();

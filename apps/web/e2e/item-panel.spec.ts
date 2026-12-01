@@ -107,11 +107,11 @@ test.describe("fields", () => {
     await reveal(page, "Why");
     const before = Date.now();
     await field(page, "moscow").getByRole("combobox").selectOption("Must");
-    await expect(cell(page, "item-2", "moscow")).toHaveText("Must");
+    await expect(cell(page, "item-2", "moscow")).toHaveText("MoSCoW Must");
     expect(Date.now() - before).toBeLessThan(1500); // optimistic: the grid does not wait for the save
     await settle(page);
     await page.getByRole("button", { name: /^Undo/ }).click();
-    await expect(cell(page, "item-2", "moscow")).not.toHaveText("Must");
+    await expect(cell(page, "item-2", "moscow")).not.toHaveText("MoSCoW Must");
   });
 
   test("an edit in the panel registers in the grid, panel and status strip in under 200 ms (optimistic), measured over 12 edits", async ({ page }) => {
@@ -342,7 +342,7 @@ test.describe("tabs", () => {
     await expect(log).toContainText("ana@example.test · UI");
     await log.getByRole("button", { name: "Undo the change to MoSCoW" }).click();
     await settle(page);
-    await expect(cell(page, "item-2", "moscow")).not.toHaveText("Must");
+    await expect(cell(page, "item-2", "moscow")).not.toHaveText("MoSCoW Must");
     await expect(panel(page)).toContainText("Put MoSCoW back to Should");
   });
 
