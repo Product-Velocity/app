@@ -33,6 +33,19 @@ export async function saveWorkspace(_prev: WorkspaceState, form: FormData): Prom
 export type ProjectState = { error?: string; ok?: string; project?: string } | null;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Adds a project (issue #777), from Settings, Workspace. A human admin only; the database refuses everyone else (row-level security on projects). */
+export async function createProject(_prev: ProjectState, form: FormData): Promise<ProjectState> {
+  const { supabase, active } = await requireWorkspace("/settings/workspace");
+  if (active.role !== "admin" || active.platform) return { error: "Only admins can add a project." };
+  const name = String(form.get("name") ?? "").trim();
+  if (name.length < 1 || name.length > 120) return { error: "Give the project a name of 1 to 120 characters." };
+  const { error } = await supabase.from("projects").insert({ tenant_id: active.tenantId, name });
+  if (error) return { error: projectErrorText(error.code, "create") };
+  revalidatePath("/settings/workspace");
+  revalidatePath("/", "layout");
+  return { ok: `Added “${name}”.` };
+}
+
 /** Renames a project (issue #526). A human admin only: the database function refuses everyone else, Claude included. */
 export async function renameProject(_prev: ProjectState, form: FormData): Promise<ProjectState> {
   const { supabase, active } = await requireWorkspace("/settings/workspace");

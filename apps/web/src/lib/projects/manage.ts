@@ -4,12 +4,13 @@
 export const nameMatches = (typed: string, name: string) => typed.trim().replace(/\s+/g, " ").toLowerCase() === name.trim().replace(/\s+/g, " ").toLowerCase() && name.trim().length > 0;
 
 /** A readable reason for a refusal of the database functions. */
-export function projectErrorText(code: string | undefined | null, what: "rename" | "delete"): string {
+export function projectErrorText(code: string | undefined | null, what: "create" | "rename" | "delete"): string {
   if (code === "42501") return `Only a workspace admin can ${what} a project.`;
   if (code === "23505") return "A project with that name already exists.";
+  if (code === "22023" && what === "create") return "Give the project a name of 1 to 120 characters.";
   if (code === "22023") return what === "rename" ? "Give the project a name of 1 to 120 characters." : "The name you typed does not match the project, so nothing was deleted.";
   if (code === "PV011") return "Nothing was deleted: an initiative could not be deleted for good. Try again, or remove it from the Trash first.";
-  return `The project could not be ${what === "rename" ? "renamed" : "deleted"}. Nothing was changed.`;
+  return `The project could not be ${what === "create" ? "added" : what === "rename" ? "renamed" : "deleted"}. Nothing was changed.`;
 }
 
 export type DeleteFacts = { name: string; live: number; trashed: number; tracker: "jira" | "github" | null };
