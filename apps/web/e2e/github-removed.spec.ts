@@ -12,8 +12,8 @@ test.describe("Sync with GitHub: Removed in Product Velocity", () => {
     await expect(removed.getByText(/closes it as “not planned” in GitHub/)).toBeVisible();
     await expect(removed.getByText(/Jira/)).toHaveCount(0); // the same words, GitHub's name
     // what will happen, per initiative
-    await expect(removed.getByText("Will add the label pv:removed and close the issue as “not planned”.")).toHaveCount(2); // R-5 and the adopted R-7
-    await expect(removed.getByText("Already closed (closed as completed): will only add the label pv:removed.")).toBeVisible(); // R-6
+    await expect(removed.getByText("Will add the label pm:removed and close the issue as “not planned”.")).toHaveCount(2); // R-5 and the adopted R-7
+    await expect(removed.getByText("Already closed (closed as completed): will only add the label pm:removed.")).toBeVisible(); // R-6
     await expect(removed.getByRole("link", { name: "issue acme/app#201" })).toHaveAttribute("href", "https://github.com/acme/app/issues/201");
     await expect(removed.getByText("GitHub state: open")).toHaveCount(2);
     // no Done status to choose in GitHub

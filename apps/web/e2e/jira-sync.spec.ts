@@ -63,9 +63,9 @@ test.describe("Sync with Jira: received, to send, conflicts, writing", () => {
     await dialog.getByRole("radio", { name: "Keep Product Velocity" }).check(); // settle the conflict of step 1
     await dialog.getByRole("button", { name: /^Next: what goes to Jira/ }).click();
     const removed = dialog.getByRole("region", { name: "Removed in Product Velocity" });
-    await expect(removed.getByText("Will add the label pv:removed and move the issue to “Done”.")).toHaveCount(2); // R-5 and the adopted R-9
+    await expect(removed.getByText("Will add the label pm:removed and move the issue to “Done”.")).toHaveCount(2); // R-5 and the adopted R-9
     await expect(removed.getByText("Choose which Done status to move the issue to.")).toBeVisible();
-    await expect(removed.getByText("will only add the label pv:removed. Close it in Jira.")).toBeVisible();
+    await expect(removed.getByText("will only add the label pm:removed. Close it in Jira.")).toBeVisible();
     await expect(removed.getByText("Jira could not be read just now.")).toBeVisible(); // R-8: nothing to confirm for it
     await expect(removed.getByRole("checkbox", { name: /R-8/ })).toBeDisabled();
     await expect(removed.getByRole("link", { name: "issue PLAT-20" })).toHaveAttribute("href", "https://acme.example/browse/PLAT-20");

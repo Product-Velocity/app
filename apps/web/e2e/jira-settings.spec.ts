@@ -19,7 +19,7 @@ test.describe("Jira settings, laid out like GitHub (decision 2026-11-03-tracker-
     await expect(page.getByRole("table")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Sync", level: 2, exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Test connection" })).toHaveAttribute("href", "/dev/jira/test");
-    await expect(page.getByRole("button", { name: "Sign in to Jira again" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Reconnect/ })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Connect another Jira site" })).toBeEnabled();
     await page.screenshot({ path: "../../docs/screenshots/jira-connection.png", fullPage: true });
@@ -29,7 +29,7 @@ test.describe("Jira settings, laid out like GitHub (decision 2026-11-03-tracker-
     await page.goto("/dev/jira?state=needs");
     await expect(page.locator("p[role=alert]")).toContainText("no longer accepts the saved sign-in");
     await expect(page.getByText("Sign in again needed").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign in to Jira again" }).first()).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Reconnect/ }).first()).toBeEnabled();
   });
 
   test("not connected, not set up and a non-admin", async ({ page }) => {
@@ -123,7 +123,9 @@ test.describe("Jira settings, laid out like GitHub (decision 2026-11-03-tracker-
       await expect(form.getByRole("row", { name: /Business Value \(12m run-rate\).*Never synced.*Commercial/ })).toBeVisible();
       await card.getByRole("button", { name: /^Not synced/ }).click();
       await card.getByLabel("Search", { exact: true }).fill("initiative status");
-      await expect(form.getByRole("row", { name: /Initiative Status.*Not synced/ })).toBeVisible();
+      // Initiative Status is no longer "Not synced": a Jira field can be mapped to it and it can set the Jira workflow status (#512, #738), so it sits with the mapped values
+      await expect(card.getByText(/No field matches/).first()).toBeVisible();
+      await expect(card.getByRole("row", { name: /^Initiative Status/ }).first()).toBeVisible();
       await card.getByLabel("Search", { exact: true }).fill("");
       await card.getByRole("button", { name: /^Jira fields not linked/ }).click();
       await expect(form.getByRole("row", { name: /Story Points.*customfield_10028/ })).toContainText("Ignored by Sync");

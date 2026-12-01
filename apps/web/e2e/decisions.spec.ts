@@ -296,7 +296,7 @@ test.describe("gate actions in the grid", () => {
 
   test("the Initiative Phase cell is read-only and says where to go instead", async ({ page }) => {
     await openGrid(page);
-    await page.evaluate(() => (window as unknown as { __pv: { controller: { editFields: (id: string, f: Record<string, unknown>) => unknown } } }).__pv.controller.editFields("item-1", { initiative_phase: "Build" }));
-    expect(await page.evaluate(() => (window as unknown as { __pv: { controller: { row: (id: string) => Record<string, unknown> } } }).__pv.controller.row("item-1").initiative_phase)).toBe("Discover");
+    await page.evaluate(() => (window as unknown as { __pv: { controller: { editFields: (id: string, f: Record<string, unknown>) => unknown } } }).__pv.controller.editFields("item-2", { initiative_phase: "Build" }));
+    expect(await page.evaluate(() => (window as unknown as { __pv: { controller: { row: (id: string) => Record<string, unknown> } } }).__pv.controller.row("item-2").initiative_phase)).toBe("Define");
   });
 });

@@ -20,7 +20,7 @@ test.describe("the Outcome reviews columns", () => {
     await expect(await cell(page, id, "outcome_reviews_recorded")).toHaveText("1 of 3");
     await expect(await cell(page, id, "realized_kr_value")).toHaveText("60");
     await expect(await cell(page, id, "outcome_latest_adoption")).toHaveText("18");
-    await expect(await cell(page, id, "kr_realized_pct")).toHaveText("54.5%"); // 60 of the target 110
+    await expect(await cell(page, id, "kr_realized_pct")).toHaveText("55%"); // 60 of the target 110 (54.5), shown as a rounded progress bar
     await expect(await cell(page, id, "outcome_kr_progress")).toHaveText("50");
   });
 

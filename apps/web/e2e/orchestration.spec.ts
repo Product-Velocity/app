@@ -92,7 +92,7 @@ test.describe("the tracker issue next to the Initiative ID", () => {
     await row(page, "item-2").locator('[col-id="item_code"]').click({ position: { x: 8, y: 8 } });
     const panel = page.getByTestId("item-panel");
     await panel.getByRole("tab", { name: "Jira" }).click();
-    await expect(panel.getByText(/No child issues read yet/)).toBeVisible();
+    await expect(panel.getByText(/No epics listed yet/)).toBeVisible(); // the Jira tab lists epics (it replaced the child issue table)
     await expect(panel.getByText(/of \d+ issues? done/)).toHaveCount(0);
   });
 
@@ -178,6 +178,8 @@ test.describe("Description (Markdown)", () => {
 test.describe("Last Synced and Synced With", () => {
   test("the Delivery view shows when and with what each initiative was last synced; others say Not synced", async ({ page }) => {
     await open(page, "n=12&role=admin&gh=1&view=Delivery");
+    // the Delivery view is wide: the sync columns sit to the right of the first screen, and the grid only draws the columns in view
+    await page.locator(".ag-body-horizontal-scroll-viewport").evaluate((e) => { e.scrollLeft = 1300; });
     const synced = row(page, "item-1");
     await expect(synced.locator('[col-id="synced_with"]')).toContainText('GitHub · Acme/App · board "Product Velocity roadmap"');
     await expect(synced.locator('[col-id="last_synced"]')).not.toHaveText("");

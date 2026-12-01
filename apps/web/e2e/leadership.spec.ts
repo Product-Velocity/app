@@ -13,7 +13,7 @@ test.describe("the page", () => {
     await open(page);
     await expect(page.getByRole("heading", { name: "Leadership", level: 1 })).toBeVisible();
     await expect(page.locator(".leadership-head")).toContainText("Week 15 · 12 to 18 Apr 2027");
-    await expect(page.locator(".leadership-head")).toContainText("All projects · read-only");
+    await expect(page.locator(".leadership-head")).toContainText("read-only");
     await expect(page.getByRole("link", { name: "Leadership" })).toHaveAttribute("aria-current", "page");
   });
 

@@ -211,7 +211,14 @@
     flex-basis: calc(100% + 24px);
     margin: -12px -12px 0;
     padding: 0 12px;
+    /* the title, the view chips and the page count do not fit on one line of a phone: they wrap instead of widening the page (Reports was 610 px wide) */
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
   }
+  .shell[data-ux="v2"] .head-row:not(.head-row-solo) .view-chips { flex-wrap: wrap; }
+  .shell[data-ux="v2"] .head-row:not(.head-row-solo) .page-meta { margin-left: 0; }
 }
 .shell[data-ux="v2"] .head-row h1 {
   flex: none;
@@ -658,7 +665,7 @@
 }
 .shell[data-ux="v2"] .issue-key {
   font-size: 11px;
-  color: #7c8798;
+  color: #5b6676; /* WCAG AA on white and on the light row tints (the earlier #7c8798 was about 3.5:1) */
   text-decoration: none;
   font-weight: 400;
 }
