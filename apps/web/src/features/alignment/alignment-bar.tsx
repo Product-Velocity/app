@@ -54,7 +54,7 @@ export function AlignmentBar(p: {
   const options = ALIGN_GROUP_BYS.filter((g) => p.isAdmin || !g.admin);
   return (
     <div className="pvbar" role="region" aria-label="Alignment tools">
-      <div className="pvbar-s1">
+      <div className="pvbar-s1 pvbar-wrap">
         <Popover wide staged label={<>Filter: <strong className="count-badge">{n === 0 ? "None" : `${n} active`}</strong></>} active={n > 0}>
           {(close) => <FilterPanel filters={p.filters} onChange={p.onFilters} isAdmin={p.isAdmin} quarters={p.quarters} creators={p.creators} people={p.people} matching={p.matching} total={p.total} close={close} />}
         </Popover>

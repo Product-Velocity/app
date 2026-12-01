@@ -339,6 +339,11 @@
     min-width: 38px;
   }
 }
+/* A bar with no overflow block (the Alignment list) wraps on a phone instead of pushing the page sideways. */
+@media (max-width: 1099px) {
+  .shell[data-ux="v2"] .pvbar-s1.pvbar-wrap { flex-wrap: wrap; }
+  .shell[data-ux="v2"] .pvbar-s1.pvbar-wrap .pvbar-spacer { display: none; }
+}
 .shell[data-ux="v2"] .pvbar-s1 .tool-btn,
 .shell[data-ux="v2"] .pvbar-s1 .btn {
   height: 31px;

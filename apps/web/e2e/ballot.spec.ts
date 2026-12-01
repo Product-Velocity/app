@@ -141,7 +141,7 @@ test.describe("participant ballot on a phone (0.24.0 + #756)", () => {
     for (const method of ["moscow", "coins", "ice", "top5_duels"]) {
       await page.goto(`/dev/ballot?screen=start&method=${method}&n=4`);
       await expect(page.getByText("Shape what comes next")).toBeVisible();
-      await expect(page.getByText("4 initiatives")).toBeVisible();
+      await expect(page.getByText("4 initiatives", { exact: true })).toBeVisible();
       await expect(page.getByText("How your vote works")).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
