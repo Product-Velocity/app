@@ -10,8 +10,9 @@ import { emailInvitation } from "@/lib/email/send-invitation";
 import { memberErrorText, type MemberRow } from "./accounts-model";
 
 // The narrow exception to "platform admins never change members" (Ashu, 2026-11-22, docs/decisions/2026-11-22-platform-accounts-console.md):
-// invite, renew or cancel an invitation, and pause / resume / revoke a person. Never roles, never Approver, never a service account.
-// The database does the checks again (recent sign-in, not read-only, the last admin) and logs each action in the account's audit log.
+// invite, renew or cancel an invitation, pause / resume / revoke a person, and (Ashu, 2026-12-02, docs/decisions/2026-12-02-platform-staff-access.md) change a person's role,
+// Admin included. Never Approver, never a service account. The database does the checks again (recent sign-in, not read-only, the last admin) and records each action in the
+// platform's own log; the account's admins are not shown it.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type MembersResult = { ok: true; rows: MemberRow[] } | { ok: false; error: string };
@@ -87,6 +88,17 @@ export async function changePersonStatus(memberId: string, status: "active" | "p
   const { supabase } = await requirePlatformAdmin("/platform");
   if (!UUID.test(memberId) || !["active", "paused", "revoked"].includes(status)) return { ok: false, error: "That person no longer exists." };
   const { error } = await supabase.rpc("platform_set_member_status", { p_member: memberId, p_status: status });
+  if (error) return { ok: false, error: memberErrorText(error.code) };
+  revalidatePath("/platform");
+  return { ok: true };
+}
+
+/** Changes a person's role in any account (Ashu, 2026-12-02). The database refuses a service account, the last admin's demotion and a stale sign-in; Approver is never touched. */
+export async function changePersonRole(memberId: string, role: string): Promise<PlainResult> {
+  const { supabase } = await requirePlatformAdmin("/platform");
+  const r = parseRole(role);
+  if (!UUID.test(memberId) || !r) return { ok: false, error: "That person or role does not exist." };
+  const { error } = await supabase.rpc("platform_set_member_role", { p_member: memberId, p_role: r });
   if (error) return { ok: false, error: memberErrorText(error.code) };
   revalidatePath("/platform");
   return { ok: true };

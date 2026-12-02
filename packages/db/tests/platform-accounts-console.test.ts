@@ -65,7 +65,7 @@ describe("pause access", () => {
     expect(await errorCode(asPat((q) => q("select public.platform_set_suspended(gen_random_uuid(), true, 'x')")))).toBe("P0002");
   });
 
-  it("a paused account gives its members nothing, leaves the other account alone, and is logged both places", async () => {
+  it("a paused account gives its members nothing, leaves the other account alone, and is logged in the platform record", async () => {
     await reset();
     await asPat((q) => q("select public.platform_set_suspended($1, true, 'unpaid invoice')", [f.tenantA]), { commit: true });
     expect((await db.asUser(f.alice, (q) => q("select id from public.items"))).rowCount).toBe(0);
@@ -75,8 +75,9 @@ describe("pause access", () => {
     expect(states).toEqual([{ tenant_id: f.tenantA, status: "account_paused" }]);
     const cfg = (await db.admin.query("select field, new from platform.config_log where target_tenant = $1 order by id desc limit 1", [f.tenantA])).rows[0];
     expect(cfg).toMatchObject({ field: "account_paused", new: { reason: "unpaid invoice" } });
-    const aud = (await db.admin.query("select actor_role, actor_platform_admin from public.audit_log where tenant_id = $1 and field = 'account_paused'", [f.tenantA])).rows;
+    const aud = (await db.admin.query("select actor_role, actor_platform_admin from platform.staff_audit_log where tenant_id = $1 and field = 'account_paused'", [f.tenantA])).rows;
     expect(aud).toEqual([{ actor_role: "platform_admin", actor_platform_admin: true }]);
+    expect((await db.admin.query("select 1 from public.audit_log where tenant_id = $1 and field = 'account_paused'", [f.tenantA])).rowCount).toBe(0); // not in the account's own log
   });
 
   it("writes by a signed-in member are refused even through a path RLS does not cover", async () => {
@@ -132,15 +133,16 @@ describe("the members drawer", () => {
 });
 
 describe("member actions by a platform admin (the narrow exception)", () => {
-  it("invites a person (never Approver), audited as the platform admin in the account's log and in the configuration log", async () => {
+  it("invites a person (never Approver), audited as the platform admin in the platform record and in the configuration log", async () => {
     await reset();
     const out = await asPat<{ invitation_id: string; tenant_name: string }>(async (q) => (await q("select * from public.platform_invite_member($1, ' New.Person@Example.test ', 'creator', $2)", [f.tenantA, HASH])).rows[0], { commit: true });
     const id = out.invitation_id;
     expect(out.tenant_name).toBe("Tenant A");
     const inv = (await db.admin.query("select email, role, is_approver, created_by from public.invitations where id = $1", [id])).rows[0];
     expect(inv).toEqual({ email: "new.person@example.test", role: "creator", is_approver: false, created_by: pat });
-    const aud = (await db.admin.query("select actor_role from public.audit_log where tenant_id = $1 and field = 'member_invited'", [f.tenantA])).rows;
+    const aud = (await db.admin.query("select actor_role from platform.staff_audit_log where tenant_id = $1 and field = 'member_invited'", [f.tenantA])).rows;
     expect(aud).toEqual([{ actor_role: "platform_admin" }]);
+    expect((await db.admin.query("select 1 from public.audit_log where tenant_id = $1 and field = 'member_invited'", [f.tenantA])).rowCount).toBe(0);
     expect((await db.admin.query("select 1 from platform.config_log where field = 'member_invited' and target_tenant = $1", [f.tenantA])).rowCount).toBe(1);
   });
 

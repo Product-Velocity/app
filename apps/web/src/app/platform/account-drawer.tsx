@@ -8,7 +8,7 @@ import { formatWhen } from "@/lib/audit-log";
 import { LinkNotice } from "@/app/(workspace)/settings/members/forms";
 import { companyHost, memberMoves, safeUrl, trackerText, isPaused, type AccountRow, type MemberRow } from "./accounts-model";
 import { deleteAccount, enterAccount, loadClaudeLimit, setAccountLevel, setClaudeItemsLimit, setPlan, setSuspended, type ClaudeLimit } from "./actions";
-import { cancelInvitation, changePersonStatus, inviteMember, loadAccountMembers, renewInvitation, type InviteResult } from "./members-actions";
+import { cancelInvitation, changePersonRole, changePersonStatus, inviteMember, loadAccountMembers, renewInvitation, type InviteResult } from "./members-actions";
 
 const when = (iso: string | null, none = "—") => (iso ? formatWhen(iso, "UTC", false) : none);
 const num = (n: number) => n.toLocaleString("en-GB");
@@ -160,7 +160,7 @@ function Members({ account: a, emailEnabled, fixture }: { account: AccountRow; e
   return (
     <>
       <h3>People {rows ? <span className="muted">({rows.filter((r) => r.kind === "member").length} people, {rows.filter((r) => r.kind === "invitation").length} invitations)</span> : null}</h3>
-      <p className="muted">Opening this list is logged in the configuration log. Invites and status changes are recorded in the account&rsquo;s audit log under your name. Roles and the Approver flag stay with the account&rsquo;s own admins.</p>
+      <p className="muted">Opening this list is logged in the configuration log. Invites, role changes and status changes are recorded in the platform&rsquo;s own log under your name; the account&rsquo;s admins are not shown them. You can change a role, Admin included. The Approver permission stays with the account&rsquo;s own admins.</p>
       {error && <p role="alert" className="error">{error}</p>}
       {note && <p role="status" className="notice">{note}</p>}
       {rows === null && !error ? <p className="muted" role="status">Loading people…</p> : null}
@@ -176,7 +176,14 @@ function Members({ account: a, emailEnabled, fixture }: { account: AccountRow; e
                 return (
                   <tr key={key}>
                     <td>{m.name && m.kind === "member" ? <strong>{m.name}</strong> : null}{m.name && m.kind === "member" ? <br /> : null}<span className={m.kind === "member" && m.name ? "muted" : ""}>{m.email}</span>{m.is_service_account ? <span className="pill tone-info"> Service account</span> : null}</td>
-                    <td>{ROLE_LABEL[m.role as Role] ?? m.role}{m.is_approver ? " · Approver" : ""}</td>
+                    <td>
+                      {m.kind === "member" && !m.is_service_account ? (
+                        <select value={m.role} disabled={busy !== null} aria-label={`Role of ${m.email}`} onChange={(e) => void run(key, () => changePersonRole(key, e.target.value), `${m.email}: role changed to ${ROLE_LABEL[e.target.value as Role] ?? e.target.value}.`)}>
+                          {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                        </select>
+                      ) : (ROLE_LABEL[m.role as Role] ?? m.role)}
+                      {m.is_approver ? " · Approver" : ""}
+                    </td>
                     <td>{MEMBER_STATUS_LABEL[m.status]}{m.kind === "invitation" ? <span className="muted"> · expires {m.expires_at?.slice(0, 10)}</span> : null}</td>
                     <td>{m.kind === "member" ? when(m.last_login_at, "Never") : "—"}</td>
                     <td>{m.ai_agents.length ? m.ai_agents.join(", ") : <span className="muted">None</span>}</td>

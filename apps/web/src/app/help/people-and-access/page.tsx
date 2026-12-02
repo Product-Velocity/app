@@ -38,7 +38,7 @@ export default function PeopleAndAccessHelp() {
           items={[
             "Roles are set by an admin in Members and change at once; there is nothing to sign out of.",
             "Anyone can be paused or revoked without losing what they created.",
-            "Platform staff are not members. They can only enter a workspace deliberately; it is logged and visible to the admins, and they can never approve, send or read secrets.",
+            "Platform staff are not members. They can enter a workspace on purpose to give support and to recover data or access, and they can change people and roles there. What they do is recorded by Product Velocity, not shown in your audit log. They can never approve a gate, send as you, or read your integration secrets.",
           ]}
         />
         <HelpReference slug="lifecycle">Lifecycle and decision gates: who decides each gate</HelpReference>
