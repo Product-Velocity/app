@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { withUxPrefix } from "@/lib/account-path";
 import { appBrandHeaderFor, appBrandVarsFor, type AppBrandHeaderRow, type AppBrandRow } from "@/lib/brand/app-brand";
-import { hasFeature } from "@/lib/entitlements";
+import { brandUse } from "@/lib/entitlements";
 import { isPlatformAdmin, loginIsStale, requestedUx, requireWorkspace } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/roles";
 import { DatePrefs } from "@/components/date-prefs";
@@ -24,14 +24,15 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     requestedUx(),
   ]);
   const staleLogin = !active.platform && loginIsStale(active.lastLoginAt);
-  const [{ data: projects }, platformAdmin, { data: brandData }, brandAllowed] = await Promise.all([
+  const [{ data: projects }, platformAdmin, { data: brandData }, brandPlan] = await Promise.all([
     supabase.from("projects").select("id, name").eq("tenant_id", active.tenantId).order("name"),
     isPlatformAdmin(supabase),
     supabase.from("workspace_brand").select("status, use_in_app, primary_color, accent_color, display_name, logo_path, public_token").eq("tenant_id", active.tenantId).maybeSingle(),
-    hasFeature(supabase, active.tenantId, "branding"),
+    brandUse(supabase, active.tenantId),
     // last login is per account (R-111): opening an account records it, at most once a minute
     staleLogin ? supabase.rpc("touch_membership_login", { p_tenant: active.tenantId }) : Promise.resolve(null),
   ]);
+  const brandAllowed = brandPlan.app; // the plan lets this workspace use its brand in the interface
   const brandVars = appBrandVarsFor((brandData as AppBrandRow | null) ?? null, brandAllowed);
   const brandHeader = appBrandHeaderFor((brandData as AppBrandHeaderRow | null) ?? null, brandAllowed, active.tenantName);
   // admins are alerted in the app when people have asked to join (FR-2.2); the email goes out when the request is made

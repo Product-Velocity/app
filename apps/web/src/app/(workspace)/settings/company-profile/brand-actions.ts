@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { derivePalette, normalizeHex } from "@pv/domain";
 import { requireWorkspace } from "@/lib/session";
-import { hasFeature } from "@/lib/entitlements";
+import { brandUse, hasFeature } from "@/lib/entitlements";
 import { supabaseFileStore } from "@/lib/files/store";
 import { fetchPublic } from "@/lib/link-title";
 import { MAX_LOGO_INPUT, makeLogoPng } from "@/lib/brand/logo";
@@ -35,10 +35,14 @@ export async function saveBrand(_prev: BrandState, form: FormData): Promise<Bran
   if (accentRaw && !accent) return { error: "The accent colour must be a hex colour such as #F59E0B." };
   const name = text(form.get("display_name"), 120), heading = text(form.get("heading_font"), 80), body = text(form.get("body_font"), 80);
   const source = ["typed", "website", "presentation", "claude"].includes(String(form.get("source"))) ? String(form.get("source")) : "typed";
+  // the plan decides where a brand may be used; a switch the plan does not allow keeps the value it has (a disabled box posts nothing, so reading it would turn it off)
+  const plan = await brandUse(supabase, active.tenantId);
+  const { data: current } = await supabase.from("workspace_brand").select("use_on_voting, use_in_app").eq("tenant_id", active.tenantId).maybeSingle();
+  const cur = (current as { use_on_voting: boolean; use_in_app: boolean } | null) ?? { use_on_voting: false, use_in_app: false };
   const values = {
     display_name: name || null, primary_color: primary, accent_color: accent, heading_font: heading || null, body_font: body || null,
     source, source_note: text(form.get("source_note"), 300) || null, detected_at: form.get("detected") === "1" ? new Date().toISOString() : undefined,
-    use_on_voting: form.get("use_on_voting") === "on", use_in_app: form.get("use_in_app") === "on",
+    use_on_voting: plan.voting ? form.get("use_on_voting") === "on" : cur.use_on_voting, use_in_app: plan.app ? form.get("use_in_app") === "on" : cur.use_in_app,
   };
   const clean = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined));
   const { data: existing } = await supabase.from("workspace_brand").select("tenant_id").eq("tenant_id", active.tenantId).maybeSingle();

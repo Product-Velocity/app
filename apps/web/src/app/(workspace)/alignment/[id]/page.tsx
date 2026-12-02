@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/lib/session";
 import { type Group, type SessionState } from "@/lib/alignment";
 import { voterBrandFor, type BrandRow } from "@/lib/brand/voter-brand";
+import { brandUse } from "@/lib/entitlements";
 import { cardRows } from "@/lib/voter-card";
 import { SessionSteps, type SessionMailing, type SessionPerson, type StepId } from "./session-steps";
 
@@ -59,20 +60,21 @@ export default async function AlignmentSessionPage({
     snapshot_at: string | null;
   }[];
 
-  const [{ data: tenantRow }, { data: brandData }] = await Promise.all([
+  const [{ data: tenantRow }, { data: brandData }, plan] = await Promise.all([
     supabase.from("tenants").select("currency, name").eq("id", active.tenantId).maybeSingle(),
     supabase
       .from("workspace_brand")
       .select("status, use_on_voting, display_name, primary_color, accent_color, logo_path, public_token")
       .eq("tenant_id", active.tenantId)
       .maybeSingle(),
+    brandUse(supabase, active.tenantId),
   ]);
   const currency = (tenantRow as { currency: string | null } | null)?.currency ?? null;
   const tenantName = (tenantRow as { name?: string | null } | null)?.name ?? active.tenantName;
   const brandRow = (brandData as BrandRow | null) ?? null;
-  const brandAvailable = brandRow?.status === "confirmed" && brandRow.use_on_voting === true && !!brandRow.primary_color;
+  const brandAvailable = plan.voting && brandRow?.status === "confirmed" && brandRow.use_on_voting === true && !!brandRow.primary_color;
   const useBrand = s.use_brand !== false;
-  const brandView = voterBrandFor(brandRow, tenantName, useBrand);
+  const brandView = voterBrandFor(brandRow, tenantName, useBrand, plan.voting);
 
   const voterFields = ((s.voter_fields as string[] | null) ?? []);
   // before the session opens the preview reads the initiatives live (customer-safe fields only); after, it shows the frozen snapshot

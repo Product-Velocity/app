@@ -35,4 +35,10 @@ describe("which brand a voting session shows", () => {
     expect(emailBrandFrom(null, "https://app.example")).toBeNull();
     expect(emailBrandFrom(voterBrandFor({ ...row, logo_path: null }, "A", true), "https://app.example")!.logoUrl).toBeNull();
   });
+
+  it("shows no company brand when the plan does not allow it on voting, whatever the admin switched on", () => {
+    expect(voterBrandFor(row, "Acme Inc", true, false)).toBeNull();
+    expect(voterBrandFor(row, "Acme Inc", true, true)).not.toBeNull();
+    expect(voterBrandFor(row, "Acme Inc", true)).not.toBeNull(); // a caller that does not know keeps voting working
+  });
 });

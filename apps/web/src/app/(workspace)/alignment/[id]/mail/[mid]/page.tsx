@@ -3,6 +3,7 @@ import { requireWorkspace } from "@/lib/session";
 import type { SessionState } from "@/lib/alignment";
 import { emailBrandFrom, voterBrandFor, type BrandRow } from "@/lib/brand/voter-brand";
 import { siteUrl } from "@/lib/site-url";
+import { brandUse } from "@/lib/entitlements";
 import { MailingComposer } from "./mailing-composer";
 
 export const metadata = { title: "Invitation · Product Velocity" };
@@ -28,7 +29,7 @@ export default async function MailingPage({
   const { supabase, active } = await requireWorkspace(`/alignment/${id}/mail/${mid}`);
   if (active.role !== "admin") notFound();
 
-  const [{ data: m }, { data: s }, { data: brandData }, site] = await Promise.all([
+  const [{ data: m }, { data: s }, { data: brandData }, site, plan] = await Promise.all([
     supabase.from("alignment_mailings").select("*").eq("tenant_id", active.tenantId).eq("session_id", id).eq("id", mid).maybeSingle(),
     supabase.from("alignment_sessions").select("name, status, closes_at, use_brand").eq("tenant_id", active.tenantId).eq("id", id).maybeSingle(),
     supabase
@@ -37,10 +38,11 @@ export default async function MailingPage({
       .eq("tenant_id", active.tenantId)
       .maybeSingle(),
     siteUrl(),
+    brandUse(supabase, active.tenantId),
   ]);
   if (!m || !s) notFound();
 
-  const brandView = voterBrandFor((brandData as BrandRow | null) ?? null, active.tenantName, s.use_brand !== false);
+  const brandView = voterBrandFor((brandData as BrandRow | null) ?? null, active.tenantName, s.use_brand !== false, plan.voting);
   const emailBrand = emailBrandFrom(brandView, site);
   const kind = m.kind as "invitation" | "reminder";
   const recipientCount = (m.recipient_ids as string[]).length;

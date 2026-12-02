@@ -23,7 +23,7 @@ const Msg = ({ s }: { s: BrandState }) => (
  * The company brand (issue #750): logo, main and accent colour, fonts, where it was found, and whether voting screens and the interface use it. Detection only proposes;
  * the admin picks what is right, saves a draft and confirms it. The preview shows the colours as the screens will use them, after the contrast rules.
  */
-export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit, themes, tenantId }: { brand: BrandRow | null; companyUrl: string | null; logoDataUrl: string | null; canEdit: boolean; themes: ThemeRow[]; tenantId: string }) {
+export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit, themes, tenantId, useAllowed = { app: true, voting: true } }: { brand: BrandRow | null; companyUrl: string | null; logoDataUrl: string | null; canEdit: boolean; themes: ThemeRow[]; tenantId: string; useAllowed?: { app: boolean; voting: boolean } }) {
   const router = useRouter();
   const [fileState, setFileState] = useState<BrandState>(null);
   const [reading, setReading] = useState(false);
@@ -178,8 +178,8 @@ export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit, themes, ten
       )}
       <Msg s={logoState} /><Msg s={urlLogoState} /><Msg s={removeState} />
 
-      <h3>Document themes</h3>
-      <p className="muted">The PowerPoint and Word files your documents should start from. When an AI co-worker is asked for slides or a document, it is told to use these (Product Velocity cannot force an assistant to, but it names the file and its colours and fonts). Macro-enabled files are not accepted.</p>
+      <h3>Document and presentation templates</h3>
+      <p className="muted">The PowerPoint and Word files your documents and presentations should start from. They also work as a source: reading one proposes its colours and fonts, and nothing is applied until you use it. When an AI co-worker is asked for slides or a document, it is told to use these (Product Velocity cannot force an assistant to, but it names the file and its colours and fonts). Macro-enabled files are not accepted.</p>
       {(["pptx", "docx"] as const).map((kind) => {
         const row = themes.find((x) => x.kind === kind);
         const label = kind === "pptx" ? "PowerPoint" : "Word";
@@ -260,8 +260,8 @@ export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit, themes, ten
 
         <fieldset className="stack">
           <legend>Where to use it (once confirmed)</legend>
-          <label className="check"><input type="checkbox" name="use_on_voting" defaultChecked={brand?.use_on_voting ?? false} disabled={!canEdit} /> On voting screens and voter emails (each session can still opt out)</label>
-          <label className="check"><input type="checkbox" name="use_in_app" defaultChecked={brand?.use_in_app ?? false} disabled={!canEdit} /> In the Product Velocity interface for everyone in this workspace</label>
+          <label className="check"><input type="checkbox" name="use_on_voting" defaultChecked={brand?.use_on_voting ?? false} disabled={!canEdit || !useAllowed.voting} /> On voting screens and voter emails (each session can still opt out){!useAllowed.voting && <span className="muted"> · Not part of your plan</span>}</label>
+          <label className="check"><input type="checkbox" name="use_in_app" defaultChecked={brand?.use_in_app ?? false} disabled={!canEdit || !useAllowed.app} /> In the Product Velocity interface for everyone in this workspace{!useAllowed.app && <span className="muted"> · Not part of your plan</span>}</label>
         </fieldset>
         <Msg s={saveState} />
         {saveState?.notes?.map((n) => <p key={n} className="muted">{n}</p>)}
