@@ -31,7 +31,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <p><Link href="/settings/audit/documents">Document submissions</Link>: who saved which document, with which AI tool and model.</p>
       <p className="muted">
         Every change in {active.tenantName}: who made it (name and email as they were at the time), their role, when, where, what changed and how.
-        Platform admins who work in this account appear here too, marked as such. Entries cannot be edited or deleted.
+        Entries cannot be edited or deleted. Product Velocity staff work is recorded by Product Velocity and is not listed here.
       </p>
       <AuditView
         rows={rows} lookup={lookup} filters={filters} basePath="/settings/audit" exportPath="/settings/audit/export"

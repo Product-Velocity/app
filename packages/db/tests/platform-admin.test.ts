@@ -111,19 +111,27 @@ describe("read & write by default (FR-2.4, acceptance 2 and 4)", () => {
     });
   });
 
-  it("edits a project item, and the audit log shows the platform admin with name, email, role, badge, project, old and new value", async () => {
+  it("edits a project item; the platform's own log shows the platform admin with name, email, role, badge, project, old and new value, and the account's audit log does not (decision 2026-12-02)", async () => {
     await asPat((q) => q("update public.items set initiative_name = 'Edited by platform' where id = $1", [item.id]), { via: "UI", commit: true });
     await db.asUser(f.alice, (q) => q("update public.items set initiative_name = 'Edited by customer admin' where id = $1", [item.id]), { via: "UI", commit: true });
-    const rows = (await db.admin.query("select * from public.audit_log where tenant_id = $1 and entity = 'items' and entity_id = $2 and field = 'initiative_name' order by id", [f.tenantA, item.id])).rows.slice(-2);
+    const rows = (await db.admin.query("select * from (select * from public.audit_log union all select * from platform.staff_audit_log) a where tenant_id = $1 and entity = 'items' and entity_id = $2 and field = 'initiative_name' order by id", [f.tenantA, item.id])).rows.slice(-2);
+    // the account's admin sees their own edit, with the value the staff edit left, but not the staff edit
+    const visible = await db.asUser(f.alice, async (q) => (await q("select actor_platform_admin, old, new from public.audit_log where entity = 'items' and entity_id = $1 and field = 'initiative_name' order by id", [item.id])).rows);
+    expect(visible.some((r) => r.actor_platform_admin)).toBe(false);
+    expect(visible.some((r) => r.new === "Edited by platform")).toBe(false);
     expect(rows[0]).toMatchObject({ actor_id: pat, actor_name: "Pat Owner", actor_email: "pat@platform.test", actor_role: "platform_admin", actor_platform_admin: true, project_id: item.home_project_id, new: "Edited by platform", via: "UI" });
     expect(rows[1]).toMatchObject({ actor_id: f.alice, actor_name: "Alice Admin", actor_email: "alice@example.test", actor_role: "admin", actor_platform_admin: false, project_id: item.home_project_id, old: "Edited by platform", new: "Edited by customer admin" });
   });
 
-  it("entering and leaving are logged in the account's own audit log, visible to its admin", async () => {
+  it("entering and leaving are logged in the platform's own log, and NOT shown to the account's admin (decision 2026-12-02)", async () => {
     await asPat((q) => q("select public.platform_leave_account()"), { commit: true });
-    const seen = await db.asUser(f.alice, async (q) => (await q("select field, actor_name, actor_email, actor_platform_admin from public.audit_log where entity = 'platform_access' order by id")).rows);
-    expect(seen.map((r) => r.field)).toEqual(["entered", "left"]);
-    expect(seen[0]).toMatchObject({ actor_name: "Pat Owner", actor_email: "pat@platform.test", actor_platform_admin: true });
+    const kept = (await db.admin.query("select field, actor_name, actor_email, actor_platform_admin from platform.staff_audit_log where tenant_id = $1 and entity = 'platform_access' order by id", [f.tenantA])).rows;
+    expect(kept.map((r) => r.field)).toEqual(["entered", "left"]);
+    expect(kept[0]).toMatchObject({ actor_name: "Pat Owner", actor_email: "pat@platform.test", actor_platform_admin: true });
+    const seen = await db.asUser(f.alice, async (q) => (await q("select 1 from public.audit_log where entity = 'platform_access'")).rows);
+    expect(seen).toHaveLength(0);
+    const search = await asPat<{ field: string }[]>(async (q) => (await q("select field from public.platform_audit_search($1) where entity = 'platform_access' order by id", [f.tenantA])).rows);
+    expect(search.map((r) => r.field)).toEqual(["entered", "left"]);
     // after leaving there is no access any more
     await asPat(async (q) => expect((await q("select 1 from public.items")).rows).toHaveLength(0));
   });
@@ -146,7 +154,7 @@ describe("read & write by default (FR-2.4, acceptance 2 and 4)", () => {
     await enter(f.tenantB);
     const open = (await db.admin.query("select tenant_id from platform.entries where left_at is null")).rows;
     expect(open).toEqual([{ tenant_id: f.tenantB }]);
-    expect((await db.admin.query("select count(*)::int n from public.audit_log where tenant_id = $1 and entity = 'platform_access' and field = 'left'", [f.tenantA])).rows[0].n).toBeGreaterThan(1);
+    expect((await db.admin.query("select count(*)::int n from platform.staff_audit_log where tenant_id = $1 and entity = 'platform_access' and field = 'left'", [f.tenantA])).rows[0].n).toBeGreaterThan(1);
     await reset();
   });
 });
@@ -229,13 +237,15 @@ describe("configurable access level (FR-2.5, FR-2.6, FR-2.7, acceptance 3)", () 
     expect(res).toBeTruthy();
   });
 
-  it("every configuration change is in the log with the admin's name and email, and the account change is in that account's audit log", async () => {
+  it("every configuration change is in the log with the admin's name and email, and the account change is in the platform's record of that account, not in the account's audit log", async () => {
     const log = await asPat<{ field: string; actor_name: string; actor_email: string }[]>(async (q) => (await q("select * from public.platform_config_log()")).rows);
     expect(log.map((r) => r.field)).toEqual(expect.arrayContaining(["default_access_level", "admin_access_level", "account_access_level"]));
     expect(log[0]).toMatchObject({ actor_name: "Pat Owner", actor_email: "pat@platform.test" });
     const inTenant = await db.asUser(f.alice, async (q) => (await q("select field, actor_name, actor_email, new from public.audit_log where field = 'account_access_level'")).rows);
-    expect(inTenant.length).toBeGreaterThan(0);
-    expect(inTenant[0]).toMatchObject({ actor_name: "Pat Owner", actor_email: "pat@platform.test", new: "read_only" });
+    expect(inTenant).toHaveLength(0);
+    const kept = (await db.admin.query("select field, actor_name, actor_email, new from platform.staff_audit_log where field = 'account_access_level'")).rows;
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept[0]).toMatchObject({ actor_name: "Pat Owner", actor_email: "pat@platform.test", new: "read_only" });
     await reset();
   });
 });

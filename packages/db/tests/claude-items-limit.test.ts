@@ -38,7 +38,7 @@ describe("daily Claude item limit", () => {
     expect((await limitFor(f.bob, f.tenantB)).workspace_items_per_day).toBe(1000);
     const cfg = (await db.admin.query("select new, target_tenant from platform.config_log where field = 'claude_items_per_day' order by at desc limit 1")).rows[0];
     expect(cfg).toMatchObject({ new: 5000, target_tenant: f.tenantA });
-    const audit = (await db.admin.query("select new from public.audit_log where tenant_id = $1 and entity = 'platform_access' and field = 'claude_items_per_day'", [f.tenantA])).rows[0];
+    const audit = (await db.admin.query("select new from platform.staff_audit_log where tenant_id = $1 and entity = 'platform_access' and field = 'claude_items_per_day'", [f.tenantA])).rows[0];
     expect(audit.new).toMatchObject({ limit: 5000, reason: "bulk import" });
   });
 
