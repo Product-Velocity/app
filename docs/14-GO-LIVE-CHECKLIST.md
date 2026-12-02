@@ -32,14 +32,14 @@ Living list of things that must be done before real customers or real data. Owne
 - [ ] **Deleting an account** (0054) does not remove its files in storage or its GitHub App installation: add that cleanup (and decide on a waiting period or soft delete) before real customers.
 - [ ] Platform admins **must use two-factor**: today it applies only if the admin enrolled. Make enrolment mandatory for platform admins before the pilot.
 - [ ] Decide the **audit log retention period** and export format (CSV up to 5,000 rows today); the log is append-only, so a retention job needs its own migration and a documented exception.
-- [ ] State in the terms and privacy policy that platform admins can enter customer accounts, that every entry and every change is logged and visible to the account's admins (see also the staff access item below).
+- [ ] State in the terms and privacy policy that platform admins can enter customer accounts, that every entry and every change is logged in the platform's own log and, by Ashu's decision of 2026-12-02, **not shown to the account's admins**; staff may also change roles and members to give support and recover access (`docs/decisions/2026-12-02-platform-staff-access.md`).
 - [ ] Decide whether read-only should become the platform default before real customers (today it is read & write, as the issue asked); Platform > Access settings changes it without a deployment.
 - [ ] Linked emails: decide how two existing accounts that own the same address are merged (today a person asks support; nothing merges silently).
 - [ ] Domain claims are still unverified by DNS (R-110): a verified linked email on a domain that two workspaces list asks both of them.
 
 ## Staff access (see `docs/15`)
-- [ ] Terms and privacy policy state plainly that Product Velocity staff can access customer data (open content access), why, and that every access is logged and visible to customer admins.
-- [ ] Staff access log visible to workspace admins; staff accounts require 2FA; at least two super-admins.
+- [ ] Terms and privacy policy state plainly that Product Velocity staff can access customer data (open content access), why, that every access is logged internally, and that it is **not shown to customer admins** (decision 2026-12-02). Decide how a customer can ask for its own staff-access history before the first one does.
+- [ ] Staff access log kept by the platform (no longer visible to workspace admins, decision 2026-12-02); staff accounts require 2FA; at least two super-admins.
 - [ ] Before the first staff member who should not see customer data: access grants and `content_access_mode = grant_required` are built and tested.
 - [ ] Enterprise security answer prepared: who can access data, how it is logged, how it is restricted.
 
