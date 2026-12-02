@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { MEMBER_STATUS_LABEL } from "@pv/domain";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
@@ -70,7 +71,7 @@ export function AccountDrawer({ account: a, plans = [], emailEnabled, fixtureMem
           <form action={setPlan} className="stack">
             <input type="hidden" name="tenant" value={a.tenant_id} />
             <div className="field"><label htmlFor={`${id}-plan`}>Plan</label><select id={`${id}-plan`} name="plan" defaultValue={a.plan}>{[...new Set([a.plan, ...plans])].map((p) => <option key={p} value={p}>{p}</option>)}</select></div>
-            <div><button className="btn" type="submit">Save plan</button></div>
+            <div><button className="btn" type="submit">Save plan</button> <Link href={`/platform/plans/accounts/${a.tenant_id}`} className="btn">Feature exceptions…</Link></div>
           </form>
           <form action={setAccountLevel} className="stack">
             <input type="hidden" name="tenant" value={a.tenant_id} />

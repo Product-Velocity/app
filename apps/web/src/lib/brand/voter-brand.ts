@@ -25,8 +25,9 @@ export type VoterBrandView = {
   vars: Record<string, string>;
 };
 
-export function voterBrandFor(row: BrandRow | null, tenantName: string, sessionUseBrand: boolean): VoterBrandView | null {
-  if (!row || !sessionUseBrand || row.status !== "confirmed" || !row.use_on_voting || !row.primary_color) return null;
+/** `votingAllowed` is the plan's say (`branding_voting`); it defaults to yes so a caller that does not know cannot break voting. */
+export function voterBrandFor(row: BrandRow | null, tenantName: string, sessionUseBrand: boolean, votingAllowed = true): VoterBrandView | null {
+  if (!votingAllowed || !row || !sessionUseBrand || row.status !== "confirmed" || !row.use_on_voting || !row.primary_color) return null;
   const p = derivePalette(row.primary_color, row.accent_color ?? undefined);
   if (!p.ok) return null;
   const name = (row.display_name ?? "").trim() || tenantName.trim() || "Your company";
