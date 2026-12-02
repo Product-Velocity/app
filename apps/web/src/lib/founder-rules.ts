@@ -3,6 +3,13 @@ export const FOLLOWUP_AFTER_DAYS = 2;
 export const FOLLOWUP_WINDOW_DAYS = 14; // never reaches back further: an old empty workspace is not nudged when this goes live
 export const FOLLOWUP_PER_RUN = 20;
 
+/**
+ * Send-log statuses that mean "this email already went out to this workspace". The Resend webhook rewrites a row from `sent` to
+ * `delivered` (or `bounced`, `complained`) within seconds, so checking `sent` alone forgot every delivered email and the follow-up
+ * went again the next morning. Only `failed` is left out: that one may be tried again.
+ */
+export const ALREADY_SENT_STATUSES = ["sent", "delivered", "bounced", "complained"] as const;
+
 /** The first word of a full name, or "there" so the greeting never reads "Hi ,". */
 export function firstNameOf(full: unknown): string {
   const first = String(typeof full === "string" ? full : "").trim().split(/\s+/)[0] ?? "";

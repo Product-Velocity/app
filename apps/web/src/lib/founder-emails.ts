@@ -7,7 +7,7 @@ import { emailStatus } from "@/lib/email/status";
 import { buildFollowupPersonalEmail, buildWelcomePersonalEmail } from "@/lib/email/access";
 import { SUPPORT_CONTACT } from "@/lib/public-contact";
 import { siteUrl } from "@/lib/site-url";
-import { firstNameOfUser, isFollowupCandidate, FOLLOWUP_AFTER_DAYS, FOLLOWUP_WINDOW_DAYS, FOLLOWUP_PER_RUN } from "@/lib/founder-rules";
+import { ALREADY_SENT_STATUSES, firstNameOfUser, isFollowupCandidate, FOLLOWUP_AFTER_DAYS, FOLLOWUP_WINDOW_DAYS, FOLLOWUP_PER_RUN } from "@/lib/founder-rules";
 
 /**
  * Personal emails from Ashu to the person who created a workspace: a welcome when setup is finished and one follow-up two days
@@ -33,7 +33,7 @@ export async function sendWelcome(input: { tenantId: string; workspace: string; 
 
 async function alreadySent(admin: ReturnType<typeof createAdminClient>, key: string, tenantIds: string[]): Promise<Set<string>> {
   if (tenantIds.length === 0) return new Set();
-  const { data } = await admin.from("email_send_log").select("tenant_id").eq("template_key", key).eq("is_test", false).eq("status", "sent").in("tenant_id", tenantIds);
+  const { data } = await admin.from("email_send_log").select("tenant_id").eq("template_key", key).eq("is_test", false).in("status", [...ALREADY_SENT_STATUSES]).in("tenant_id", tenantIds);
   return new Set(((data ?? []) as { tenant_id: string }[]).map((r) => r.tenant_id));
 }
 

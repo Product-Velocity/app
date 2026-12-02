@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstNameOf, firstNameOfUser, isFollowupCandidate } from "./founder-rules";
+import { ALREADY_SENT_STATUSES, firstNameOf, firstNameOfUser, isFollowupCandidate } from "./founder-rules";
 import { fromLine } from "./email/resend";
 import { buildFollowupPersonalEmail, buildWelcomePersonalEmail } from "./email/access";
 
@@ -54,5 +54,12 @@ describe("first name from a profile", () => {
     expect(firstNameOfUser({ name: "Jo Park" })).toBe("Jo");
     expect(firstNameOfUser({})).toBe("there");
     expect(firstNameOfUser(null)).toBe("there");
+  });
+});
+
+describe("already-sent memory", () => {
+  it("counts every send-log status except failed, because the webhook turns sent into delivered", () => {
+    for (const s of ["sent", "delivered", "bounced", "complained"]) expect(ALREADY_SENT_STATUSES).toContain(s);
+    expect(ALREADY_SENT_STATUSES).not.toContain("failed");
   });
 });
