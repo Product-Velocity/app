@@ -2,8 +2,10 @@
 date: 2026-12-01
 by: Claude (proposal, nothing decided); Ashu to decide
 request: 779
-status: proposed
+status: superseded by 2026-12-02-platform-staff-access.md
 ---
+**Decided 2026-12-02 (Ashu): superseded.** Ashu chose full staff access with internal logging; none of the safeguards below is built. See `2026-12-02-platform-staff-access.md`. This note stays as the record of the options and of what the code did on 2026-12-01.
+
 **What may the Platform Owner do about a workspace's Account Admins?** The workspace admin review (step 4, People & roles) asked whether you should be able to set up or rescue an account's admin. This note records what the code already allows, the options, and a recommendation. **Nothing here is built.** The People & roles slice waits for your answer; the other step 4 slices do not.
 
 ## 1. What is true today (checked in the code, 2026-12-01)
