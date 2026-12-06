@@ -81,8 +81,8 @@ test.describe("the page", () => {
   test("clicking an item code opens the item panel, read-only for a leadership viewer", async ({ page }) => {
     await open(page, "n=40&role=leadership");
     await page.getByTestId("top-items").getByRole("button", { name: "R-01" }).click();
-    await expect(page.getByTestId("item-panel")).toContainText("Initiative number 1");
-    await expect(page.getByTestId("item-panel").locator('[data-field="initiative_name"] input')).toBeDisabled();
+    await expect(page.getByTestId("item-panel").getByRole("heading", { level: 2 })).toContainText("Initiative number 1");
+    await expect(page.getByTestId("item-panel").getByRole("textbox", { name: "Initiative Name" })).toHaveCount(0); // read-only: plain text
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("item-panel")).toHaveCount(0);
   });

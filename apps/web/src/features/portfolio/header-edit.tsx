@@ -6,7 +6,7 @@ import type { FieldCtx } from "./item-fields";
 import type { GridItem } from "./types";
 
 /** The name and the group in the panel's top bar, edited where they are read (issue #794). Same edit path as the fields: undo, audit and locks apply. */
-function useInline(ctx: FieldCtx, row: GridItem, key: "initiative_name" | "initiative_group") {
+function useInline(ctx: FieldCtx, row: GridItem, key: "initiative_name" | "theme") {
   const stored = row[key] == null ? "" : String(row[key]);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function HeaderName({ ctx, row, titleId }: { ctx: FieldCtx; row: GridItem
 
 export function HeaderGroup({ ctx, row, project }: { ctx: FieldCtx; row: GridItem; project: string }) {
   const id = useId();
-  const { stored, draft, setDraft, error, commit, keys } = useInline(ctx, row, "initiative_group");
+  const { stored, draft, setDraft, error, commit, keys } = useInline(ctx, row, "theme");
   const canEdit = ctx.controller.canEdit;
   const names = canEdit ? ctx.controller.groupNames() : [];
   const r = draft !== null ? resolveGroup(draft, names) : null;
