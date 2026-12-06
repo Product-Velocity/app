@@ -88,7 +88,7 @@ test.describe("opening, closing and moving", () => {
     await expect(panel(page).locator(".ip-rank")).toContainText("globally");
     await title(page).fill("");
     await title(page).press("Enter");
-    await expect(panel(page).getByRole("alert")).toContainText("needs a name");
+    await expect(panel(page).locator(".ip-head").getByRole("alert")).toContainText("needs a name");
   });
 
   test("typing J or K in a field does not move; the panel opens from a shared address", async ({ page }) => {
@@ -183,7 +183,7 @@ test.describe("fields", () => {
     const name = title(page);
     await name.fill("");
     await name.press("Enter");
-    await expect(panel(page).getByRole("alert")).toContainText("needs a name");
+    await expect(panel(page).locator(".ip-head").getByRole("alert")).toContainText("needs a name");
   });
 
   test("Initiative Group is an open list in the panel: a new name is created, with a look-alike hint", async ({ page }) => {
