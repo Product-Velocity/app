@@ -558,6 +558,11 @@ input.sw-input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2
 .ip-scroll:focus-visible { outline: 2px solid var(--blue, #2270ED); outline-offset: 1px; }
 .ip-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .ip-log p { margin: 0; }
+.ip-log li { display: grid; gap: 3px; }
+.ip-log .pill { vertical-align: baseline; }
+.ip-burst-more { font-size: 12px; }
+.ip-burst-more summary { cursor: pointer; width: fit-content; }
+.ip-burst-more p { margin-left: 14px; }
 .ip-alignment { display: grid; gap: 14px; }
 .ip-alignment h4 { margin: 0 0 6px; font-size: 13px; }
 .ip-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0 0 8px; }

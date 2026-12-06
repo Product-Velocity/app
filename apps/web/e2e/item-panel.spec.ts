@@ -94,16 +94,16 @@ test.describe("fields", () => {
     for (const g of ["What", "Who", "Why", "Decision", "When", "Delivery", "Outcomes"]) expect(groups).toContain(g);
     await reveal(page, "Delivery");
     await expect(field(page, "status")).toContainText("From GitHub");
-    await expect(field(page, "status")).toContainText("Change it on the GitHub issue");
+    await expect(field(page, "status").locator(".pf-info")).toHaveAttribute("data-tip", /Change it on the GitHub issue/); // help texts are tooltips
     await reveal(page, "Why");
     await expect(field(page, "value_weighted")).toContainText("Calculated");
-    await expect(field(page, "value_weighted")).toContainText("calculated from other fields");
+    await expect(field(page, "value_weighted").locator(".pf-info")).toHaveAttribute("data-tip", /calculated from other fields/);
     await reveal(page, "Outcomes");
     await expect(field(page, "outcome_verdict")).toContainText("Arrives in phase 7");
-    // every dictionary field is in the Overview except Screenshots and Artifacts, which are on the Spec tab (issue #325). The count follows the dictionary
+    // every dictionary field is in the Overview except the ones that have a better place (issues #325, #794). The count follows the dictionary
     // (docs/reference/item-fields.csv) instead of a number written here, so adding a field does not break this test; a field the panel shows in two places counts once.
     const dictionary = readFileSync("../../docs/reference/item-fields.csv", "utf8").trim().split(/\r?\n/).length - 1;
-    await expect.poll(async () => new Set(await panel(page).locator("[data-field]").evaluateAll((e) => e.map((x) => x.getAttribute("data-field")))).size).toBe(dictionary - 2);
+    await expect.poll(async () => new Set(await panel(page).locator("[data-field]").evaluateAll((e) => e.map((x) => x.getAttribute("data-field")))).size).toBe(dictionary - 12); // not repeated here: Screenshots, Artifacts, Documents and the Ready for Build fields (Spec tab), the issue counts, Planned Scope and Tracker Ownership (Jira and GitHub tabs), the name and the group (top bar)
   });
 
   test("a value typed in the panel appears in the grid at once, and Ctrl+Z undoes it", async ({ page }) => {
@@ -389,6 +389,28 @@ test.describe("tabs", () => {
     await expect(log).not.toContainText("Tags removed urgent");
     await panel(page).getByLabel("Who made the change").selectOption({ label: "Everyone" });
     await expect(log).toContainText("Tags removed urgent");
+  });
+});
+
+test.describe("Activity clarity (issue #794)", () => {
+  test("a sync's change reads first with status pills, and the system's own fields fold away", async ({ page }) => {
+    await open(page, "n=40&item=R-01");
+    await page.evaluate(() => {
+      const src = (window as unknown as { __pv: { source: { activity: Record<string, unknown>[] } } }).__pv.source;
+      const at = new Date().toISOString();
+      const row = (id: number, field: string, o: unknown, n: unknown) => ({ id, at, entity: "items", entityId: "item-1", field, old: o, new: n, actorId: null, via: "system" });
+      src.activity.unshift(row(9001, "last_synced_at", "2026-11-24T20:56:22Z", at), row(9002, "last_edited_by", "u1", null), row(9003, "status_changed_at", "2026-11-24", "2026-12-05"), row(9004, "status", "In progress", "Done"));
+    });
+    await panel(page).getByRole("tab", { name: "Activity" }).click();
+    const log = panel(page).locator(".ip-log");
+    await expect(log).toContainText("Build Status changed from");
+    await expect(log.locator(".pill", { hasText: "Done" }).first()).toBeVisible();
+    await expect(log.locator(".pill", { hasText: "In progress" }).first()).toBeVisible();
+    const more = log.locator("details.ip-burst-more summary");
+    await expect(more).toHaveText("+3 system fields");
+    await more.click();
+    await expect(log).toContainText("Last synced changed from");
+    await expect(log).not.toContainText("last_synced_at");
   });
 });
 

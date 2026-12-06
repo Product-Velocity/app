@@ -8,7 +8,7 @@ import { trackerShareOf } from "./share-state";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { EDITABLE_FIELDS, FIELD_BY_KEY, activitySources, activityEvents, filterActivity, groupActivityByDay, canUndoActivity, isOpenableUrl, panelSections, trackerIssueLabel, type ActivityEvent, type ActivityRow } from "@pv/domain";
+import { EDITABLE_FIELDS, FIELD_BY_KEY, activitySources, activityEvents, filterActivity, groupActivityByDay, groupBursts, jiraActorOf, type JiraStatusRecord, canUndoActivity, isOpenableUrl, panelSections, trackerIssueLabel, type ActivityEvent, type ActivityRow } from "@pv/domain";
 import type { PortfolioController } from "./controller";
 import { DeleteDialog } from "./delete-dialog";
 import { DocumentsTab } from "./documents-tab";
@@ -26,7 +26,7 @@ import { PanelBlock, PanelSection, Tiles } from "./panel-section";
 import { OwnerRow } from "./tracker-parts";
 export { SuggestionBanner, type HealthSuggestion } from "./overview-tab";
 import { StatusPill } from "@/components/status-pill";
-import { toneFor } from "@/components/status-tone";
+import { PILL_FIELDS, toneFor } from "@/components/status-tone";
 import { PANEL_WIDTH_DEFAULT, PANEL_WIDTH_MIN, clampPanelWidth } from "@/lib/user-prefs";
 import { peopleOf } from "./people";
 
@@ -450,6 +450,7 @@ function GithubTab({ controller, lookups, itemId }: { controller: PortfolioContr
 }
 
 // ------------------------------------------------------------------ activity
+const OWN_VIA = new Set(["UI", "API", "MCP", "import"]);
 function ActivityTab({ controller, lookups, itemId, me }: { controller: PortfolioController; lookups: Lookups; itemId: string; me: string | null }) {
   useStatus(controller);
   const [rows, setRows] = useState<ActivityRow[] | null>(null);
@@ -470,11 +471,39 @@ function ActivityTab({ controller, lookups, itemId, me }: { controller: Portfoli
 
   const events = useMemo(() => (rows ? activityEvents(rows) : []), [rows]);
   const row = controller.row(itemId);
-  const whoLabel = (id: string | null) => (id ? lookups.members.find((m) => m.user_id === id)?.email ?? "someone" : "the system");
+  const whoLabel = (id: string | null) => (id ? peopleOf(lookups).find((p) => p.userId === id || p.id === id)?.name ?? lookups.members.find((m) => m.user_id === id)?.email ?? "someone" : "the system");
+  // Jira's own history names the person behind a tracker change to Build Status (the same read the Changes report makes)
+  const [jira, setJira] = useState<{ records: JiraStatusRecord[]; issueKey: string | null; children: string[] } | null>(null);
+  const trackerBuild = useMemo(() => events.filter((e) => e.field === "status" && !OWN_VIA.has(e.via)), [events]);
+  const oldestTracker = trackerBuild.length ? trackerBuild[trackerBuild.length - 1]!.at : null;
+  useEffect(() => {
+    if (!oldestTracker) return;
+    let live = true;
+    controller.jiraStatusHistory(itemId, oldestTracker).then((h) => { if (live) setJira(h); }, () => { if (live) setJira(null); });
+    return () => { live = false; };
+  }, [controller, itemId, oldestTracker]);
+  const jiraName = useMemo(() => {
+    const m = new Map<number, string>();
+    if (!jira) return m;
+    const builds = events.filter((e) => e.field === "status");
+    builds.forEach((e, i) => {
+      if (OWN_VIA.has(e.via)) return;
+      const n = jiraActorOf(jira.records, jira, { at: e.at, to: e.new == null ? null : String(e.new) }, builds[i + 1]?.at ?? "");
+      if (n) m.set(e.id, n);
+    });
+    return m;
+  }, [events, jira]);
+  const trackerName = lookups.jira?.links[itemId] ? "Jira" : lookups.github?.links[itemId] ? "GitHub" : null;
   const fmt = (e: ActivityEvent, v: unknown) => {
     const f = FIELD_BY_KEY[e.field];
     if (v === null || v === undefined || v === "") return "empty";
+    if (e.field === "last_edited_by") return whoLabel(String(v));
     return f ? formatField(f, v, { today: controller.todayDate(), people: peopleOf(lookups), projects: lookups.projects }) || String(v) : String(v);
+  };
+  /** Status changes read as pills, the same words and colours as the header. */
+  const val = (e: ActivityEvent, v: unknown): React.ReactNode => {
+    const t = fmt(e, v);
+    return (PILL_FIELDS.has(e.field) || e.field === "health") && t !== "empty" ? <StatusPill value={t} tone={toneFor(e.field, t)} /> : t;
   };
   if (error) return <p role="alert" className="pf-error">Could not load the activity: {error}</p>;
   if (!rows) return <p role="status" className="muted">Loading the activity…</p>;
@@ -505,16 +534,17 @@ function ActivityTab({ controller, lookups, itemId, me }: { controller: Portfoli
       {days.map((d) => (
         <PanelSection key={d.key} title={d.label} summary={[...new Set(d.events.map((e) => e.label))].slice(0, 3).join(", ")} filled={undefined} of={undefined}>
           <ol className="ip-log">
-            {d.events.map((e) => {
-              const undo = canUndoActivity(e, me, row ? (row as Record<string, unknown>)[e.field] : null);
-              return (
-                <li key={`${e.id}`}>
-                  <p>
+            {groupBursts(d.events).map((b) => {
+              const named = b.events.map((e) => jiraName.get(e.id)).find(Boolean) ?? null;
+              const own = OWN_VIA.has(b.via);
+              const who = b.actorId ? whoLabel(b.actorId) : named ?? (own || !trackerName ? "the system" : `${trackerName} sync`);
+              const via = !own && trackerName && b.via !== "GitHub webhook" ? trackerName : b.via;
+              const line = (e: ActivityEvent) => {
+                const undo = canUndoActivity(e, me, row ? (row as Record<string, unknown>)[e.field] : null);
+                return (
+                  <p key={e.id}>
                     <strong>{e.label}</strong>{" "}
-                    {e.field === "deleted_at" ? null : e.kind === "changed" ? <>changed from {fmt(e, e.old)} to {fmt(e, e.new)}</> : e.kind === "added" ? <>added {e.detail}</> : <>removed {e.detail}</>}
-                  </p>
-                  <p className="muted">
-                    {whoLabel(e.actorId)} · {e.via} · <time dateTime={e.at}>{new Date(e.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
+                    {e.field === "deleted_at" ? null : e.kind === "changed" ? <>changed from {val(e, e.old)} {e.field === "status" || PILL_FIELDS.has(e.field) || e.field === "health" ? "→" : "to"} {val(e, e.new)}</> : e.kind === "added" ? <>added {e.detail}</> : <>removed {e.detail}</>}
                     {undo.ok && controller.canEdit && (EDITABLE_FIELDS.includes(e.field) || e.field === "effort_by_skill") && (
                       <>
                         {" · "}
@@ -525,6 +555,20 @@ function ActivityTab({ controller, lookups, itemId, me }: { controller: Portfoli
                         }}>Undo</button>
                       </>
                     )}
+                  </p>
+                );
+              };
+              return (
+                <li key={b.key}>
+                  {b.events.map(line)}
+                  {b.system.length > 0 && (
+                    <details className="ip-burst-more">
+                      <summary className="muted">+{b.system.length} system {b.system.length === 1 ? "field" : "fields"}</summary>
+                      {b.system.map((e) => <p key={e.id} className="muted">{e.label} changed from {fmt(e, e.old)} to {fmt(e, e.new)}</p>)}
+                    </details>
+                  )}
+                  <p className="muted">
+                    {who} · {via} · <time dateTime={b.at}>{new Date(b.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
                   </p>
                 </li>
               );
