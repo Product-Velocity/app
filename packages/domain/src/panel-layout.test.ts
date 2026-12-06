@@ -84,3 +84,28 @@ describe("activity filters and days", () => {
     expect(g[0]!.events.map((e) => e.n)).toEqual([1, 2]);
   });
 });
+
+import { groupBursts, jiraActorOf, type ActivityEvent } from "./index";
+describe("activity bursts and Jira names", () => {
+  const ev = (id: number, field: string, at: string, via = "system", actorId: string | null = null): ActivityEvent => ({ id, at, actorId, via, entity: "items", entityId: "i", kind: "changed", field, label: field, old: "a", new: "b" });
+  it("folds the system's own fields under the change that caused them", () => {
+    const [b] = groupBursts([ev(5, "status", "2026-12-05T07:09:05Z"), ev(4, "status_changed_at", "2026-12-05T07:09:05Z"), ev(3, "last_edited_by", "2026-12-05T07:09:05Z"), ev(2, "last_synced_at", "2026-12-05T07:09:06Z")]);
+    expect(b!.events.map((e) => e.field)).toEqual(["status"]);
+    expect(b!.system).toHaveLength(3);
+  });
+  it("keeps different sources, people and moments apart, and never folds a lone system change", () => {
+    const g = groupBursts([ev(3, "status", "2026-12-05T07:09:05Z"), ev(2, "status", "2026-12-05T07:09:05Z", "UI", "u1"), ev(1, "last_synced_at", "2026-12-04T07:09:05Z")]);
+    expect(g).toHaveLength(3);
+    expect(g[2]!.events.map((e) => e.field)).toEqual(["last_synced_at"]);
+    expect(g[2]!.system).toEqual([]);
+  });
+  it("names the Jira person who moved the issue, else who moved its children since the last change", () => {
+    const records = [
+      { issue_key: "RR-13", to_status: "Done", changed_at: "2026-12-05T07:09:00Z", actor_name: "Alba Casillas" },
+      { issue_key: "RR-14", to_status: "Done", changed_at: "2026-12-05T06:00:00Z", actor_name: "Sam Child" },
+    ];
+    expect(jiraActorOf(records, { issueKey: "RR-13", children: [] }, { at: "2026-12-05T07:09:05Z", to: "Done" }, "")).toBe("Alba Casillas");
+    expect(jiraActorOf(records, { issueKey: "RR-1", children: ["RR-14"] }, { at: "2026-12-05T07:09:05Z", to: "Done" }, "2026-12-04T00:00:00Z")).toBe("Sam Child");
+    expect(jiraActorOf(records, { issueKey: null, children: [] }, { at: "2026-12-05T07:09:05Z", to: "Done" }, "")).toBeNull();
+  });
+});

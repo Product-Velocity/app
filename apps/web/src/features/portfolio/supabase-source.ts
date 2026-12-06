@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { epicsStatusOf, FIELDS, crowdFields, latestCrowd, toCrowdRow, toRankDecision, type CrowdRow, type DocKind, type RankDecision, FIELD_BY_KEY, KEY_BY_COLUMN, columnOnItems, emptyRelated, lastSyncedAt, localToday, scheduleVariancePp, syncedWith, trackerOwnership, trackerStatusOf, type SyncLink, type ActivityRow, type EditableField, type Link, type RelatedField, type RelatedValues } from "@pv/domain";
+import { epicsStatusOf, FIELDS, crowdFields, latestCrowd, toCrowdRow, toRankDecision, type CrowdRow, type DocKind, type RankDecision, FIELD_BY_KEY, KEY_BY_COLUMN, columnOnItems, emptyRelated, lastSyncedAt, localToday, scheduleVariancePp, syncedWith, trackerOwnership, trackerStatusOf, type SyncLink, type ActivityRow, type JiraStatusRecord, type EditableField, type Link, type RelatedField, type RelatedValues } from "@pv/domain";
 import type { BatchResult, CreateManyResult, NewItem, PortfolioDataSource, RestoreResult, SaveResult } from "./data-source";
 import { lightTree, type LightIssue } from "@/lib/atlassian/light-tree";
 import type { IssueTreeRow, JiraEpicRequestRow, JiraTreeRow, LoadedItem, LookupPerson, TrashedItem } from "./types";
@@ -358,6 +358,17 @@ export class SupabaseDataSource implements PortfolioDataSource {
       .map((r) => ({ repo: r.repo_full_name, number: r.issue_number, parentNumber: r.parent_number, level: r.level === 2 ? 2 : 1, title: r.title, state: r.state === "closed" ? "closed" : "open", stateReason: r.state_reason, assignees: r.assignees ?? [], createdBy: r.created_by === "app" || r.created_by === "claude" ? r.created_by : "engineer", updatedAt: r.updated_at }));
   }
 
+  async loadJiraStatusChanges(issueKeys: string[], since: string): Promise<JiraStatusRecord[]> {
+    if (issueKeys.length === 0) return [];
+    const out: JiraStatusRecord[] = [];
+    for (let i = 0; i < issueKeys.length; i += 150) {
+      const { data, error } = await this.client.from("jira_status_changes").select("issue_key, to_status, changed_at, actor_name").eq("tenant_id", this.tenantId)
+        .in("issue_key", issueKeys.slice(i, i + 150)).gte("changed_at", new Date(Date.parse(since) - 2 * 86_400_000).toISOString()).limit(5000);
+      if (error) return out; // names are a nice extra: a failed read leaves them out
+      out.push(...((data ?? []) as JiraStatusRecord[]));
+    }
+    return out;
+  }
   async loadJiraTree(itemId: string): Promise<JiraTreeRow[]> {
     const { data, error } = await this.client.from("item_jira_tree").select("issue_key, parent_key, level, position, title, issue_type, status, status_category, assignee, html_url, jira_updated_at")
       .eq("tenant_id", this.tenantId).eq("item_id", itemId).order("position");

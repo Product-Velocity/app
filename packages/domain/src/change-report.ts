@@ -142,7 +142,7 @@ export type ChangeContext = {
 const JIRA_LAG_AFTER_MS = 5_000;
 
 /** The Jira user of a change to `toStatus` registered at `at`: the latest change to that status Jira made up to a few seconds before PV registered it. */
-function jiraUserOf(records: readonly JiraStatusRecord[], key: string, toStatus: string | null, at: string): string | null {
+export function jiraUserOf(records: readonly JiraStatusRecord[], key: string, toStatus: string | null, at: string): string | null {
   if (!toStatus) return null;
   const limit = Date.parse(at) + JIRA_LAG_AFTER_MS;
   let best: JiraStatusRecord | null = null;
@@ -158,7 +158,7 @@ const MOVERS_SHOWN = 2;
  * The Jira users who moved a child issue of the initiative between the previous tracker change of that initiative and this one (Jira's time, up to a few seconds after
  * PV registered it): the people behind a Build Status that changed because of delivery progress. Latest first, at most two names and a count of the rest.
  */
-function childMoversOf(records: readonly JiraStatusRecord[], children: readonly string[], from: string, at: string): string | null {
+export function childMoversOf(records: readonly JiraStatusRecord[], children: readonly string[], from: string, at: string): string | null {
   if (children.length === 0) return null;
   const set = new Set(children);
   const limit = Date.parse(at) + JIRA_LAG_AFTER_MS;
@@ -166,6 +166,11 @@ function childMoversOf(records: readonly JiraStatusRecord[], children: readonly 
   const names = [...new Set(moves.map((m) => m.actor_name as string))];
   if (names.length === 0) return null;
   return names.length > MOVERS_SHOWN ? `${names.slice(0, MOVERS_SHOWN).join(", ")} +${names.length - MOVERS_SHOWN}` : names.join(", ");
+}
+
+/** The Jira person behind a Build Status change seen in the item's activity: who moved the linked issue to that status, else who moved its children since the previous change. */
+export function jiraActorOf(records: readonly JiraStatusRecord[], ctx: { issueKey: string | null; children: readonly string[] }, e: { at: string; to: string | null }, previousAt: string): string | null {
+  return (ctx.issueKey ? jiraUserOf(records, ctx.issueKey, e.to, e.at) : null) ?? childMoversOf(records, ctx.children, previousAt, e.at);
 }
 
 /**
