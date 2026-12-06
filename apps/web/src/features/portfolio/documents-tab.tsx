@@ -124,7 +124,7 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
       onDrop={(e) => { setOver(false); if (!canEdit || e.dataTransfer.files.length === 0) return; e.preventDefault(); void filesRef.current?.upload(Array.from(e.dataTransfer.files)); }}>
       <PanelBlock n={1} tone="tint" title="Spec status and add" note="Drop files anywhere on this tab">
       <div className="ip-quick-grid ip-spec-status">
-        {(["ready_for_build", "agent_ready"] as const).map((k) => { const row = ctx.controller.row(itemId); const f = FIELD_BY_KEY[k]; return row && f ? <FieldRow key={k} f={f} row={row} ctx={ctx} /> : null; })}
+        {(["ready_for_build", "ready_for_build_by", "agent_ready"] as const).map((k) => { const row = ctx.controller.row(itemId); const f = FIELD_BY_KEY[k]; return row && f ? <FieldRow key={k} f={f} row={row} ctx={ctx} /> : null; })}
       </div>
       <div className="docs-toolbar" role="search">
         <input type="search" value={query} placeholder="Search documents, files and links" aria-label="Search the documents, files and links of this initiative" onChange={(e) => setQuery(e.target.value)}

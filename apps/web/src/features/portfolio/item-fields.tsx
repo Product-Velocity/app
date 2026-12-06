@@ -42,15 +42,22 @@ export function FieldRow({ f, row, ctx }: { f: FieldDef; row: GridItem; ctx: Fie
     default: control = <ReadOnlyValue f={f} row={row} ctx={ctx} later={p.kind === "later"} />;
   }
   const isList = ["tags", "links", "relations", "teams", "people", "skills", "files"].includes(p.kind);
+  // help texts live in a tooltip next to the name, so the form stays quiet (issue #794)
+  const tip = [
+    hint,
+    f.description,
+    p.kind === "rank" ? `#${row.stack_rank} globally · #${row.project_rank} in ${ctx.lookups.projects.find((x) => x.id === row.home_project)?.name ?? "its project"}. Type a number to move this initiative.` : null,
+    p.kind === "currency" ? (ctx.lookups.currency ? `Amounts are in ${ctx.lookups.currency}, the organization currency.` : "No organization currency is set yet. An admin sets it under Workspace settings.") : null,
+  ].filter((t, i, a): t is string => !!t && a.indexOf(t) === i).join(" ");
   return (
     <div className={`pf pf-${p.kind}`} data-field={f.key}>
-      {isList ? <div className="pf-label" id={`${id}-l`}>{f.name}</div> : <label className="pf-label" htmlFor={id}>{f.name}</label>}
-      {badge(f, p)}
+      <div className="pf-head">
+        {isList ? <div className="pf-label" id={`${id}-l`}>{f.name}</div> : <label className="pf-label" htmlFor={id}>{f.name}</label>}
+        {tip && <span className="pf-info" tabIndex={0} role="img" aria-label={`About ${f.name}: ${tip}`} data-tip={tip}>i</span>}
+        {badge(f, p)}
+      </div>
       <div className="pf-control" {...(isList ? { role: "group", "aria-labelledby": `${id}-l` } : {})}>{control}</div>
-      {hint && <p className="pf-hint">{hint}</p>}
       {f.key === "g2m_quarter" && quarterMismatch(row.g2m_quarter, row.g2m_date_est) && <p className="pf-hint" role="status">G2M date is outside the planned quarter. Nothing was changed.</p>}
-      {f.description && !["readonly", "later", "select"].includes(p.kind) && <p className="pf-help">{f.description}</p>}
-      {p.kind === "currency" && <p className="pf-help">{ctx.lookups.currency ? `Amounts are in ${ctx.lookups.currency}, the organization currency.` : "No organization currency is set yet. An admin sets it under Workspace settings."}</p>}
       {error && <p role="alert" className="pf-error">{error}</p>}
     </div>
   );
@@ -261,7 +268,6 @@ function GroupControl({ id, f, row, ctx, disabled, onError }: Common) {
 /** Stack Rank is both: the global rank and the rank inside the project. Typing a number moves the item. */
 function RankControl({ id, row, ctx, disabled, onError }: Common) {
   const [draft, setDraft] = useState<string | null>(null);
-  const project = ctx.lookups.projects.find((p) => p.id === row.home_project)?.name ?? "its project";
   const commit = (text: string) => {
     setDraft(null);
     if (text.replace("#", "").trim() === String(row.stack_rank)) { onError(null); return; }
@@ -276,7 +282,6 @@ function RankControl({ id, row, ctx, disabled, onError }: Common) {
         onBlur={(e) => { if (draft !== null) commit(e.target.value); }}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLElement).blur(); else if (e.key === "Escape") { setDraft(null); e.stopPropagation(); (e.target as HTMLElement).blur(); } }}
       />
-      <p className="pf-hint">#{row.stack_rank} globally · #{row.project_rank} in {project}. Type a number to move this initiative.</p>
     </>
   );
 }

@@ -42,8 +42,8 @@ describe("group order", () => {
   it("keeps every group exactly once", () => {
     for (const p of PHASES) expect([...groupOrder(p, groups)].sort()).toEqual([...groups].sort());
   });
-  it("puts Delivery first in Build and Outcomes first at Completed", () => {
-    expect(groupOrder("Build", groups)[0]).toBe("Delivery");
+  it("puts What first in Build (Delivery has its own tabs) and Outcomes first at Completed", () => {
+    expect(groupOrder("Build", groups)[0]).toBe("What");
     expect(groupOrder("Completed", groups)[0]).toBe("Outcomes");
   });
   it("puts a group the layout does not know last", () => {
