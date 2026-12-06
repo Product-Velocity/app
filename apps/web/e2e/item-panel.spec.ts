@@ -11,7 +11,8 @@ const open = async (page: Page, query = "n=40", opts: { hideEmpty?: boolean } = 
 };
 const cell = (page: Page, id: string, col: string) => page.locator(`.ag-row[row-id="${id}"] [col-id="${col}"]`);
 const panel = (page: Page) => page.getByTestId("item-panel");
-const title = (page: Page) => panel(page).getByRole("heading", { level: 2 });
+const title = (page: Page) => panel(page).getByRole("textbox", { name: "Initiative Name" }); // the name is edited in the top bar (issue #794)
+const groupBox = (page: Page) => panel(page).getByRole("combobox", { name: "Initiative Group" });
 const settle = (page: Page) => page.waitForFunction(() => (window as unknown as { __pv: { controller: { status: { pending: number } } } }).__pv.controller.status.pending === 0);
 const field = (page: Page, key: string) => panel(page).locator(`[data-field="${key}"]`);
 const reveal = async (page: Page, group: string) => { // sections beyond the first few start closed
@@ -27,14 +28,14 @@ test.describe("opening, closing and moving", () => {
     await cell(page, "item-3", "initiative_name").click();
     await expect(panel(page)).toHaveCount(0); // the name stays a cell to select and edit
     await cell(page, "item-3", "item_code").click();
-    await expect(title(page)).toHaveText("Initiative number 3 with a reasonably long title");
+    await expect(title(page)).toHaveValue("Initiative number 3 with a reasonably long title");
     expect(page.url()).toContain("item=R-03");
     await expect(page.getByTestId("grid")).toBeVisible(); // the grid is still there beside it
     await page.keyboard.press("Escape");
     await expect(panel(page)).toHaveCount(0);
     expect(page.url()).not.toContain("item=");
     await cell(page, "item-5", "item_code").click();
-    await expect(title(page)).toContainText("Initiative number 5");
+    await expect(title(page)).toHaveValue(/Initiative number 5/);
     // an edit of a name in the grid still works while the panel is open
     await cell(page, "item-6", "initiative_name").click();
     await page.keyboard.press("Enter");
@@ -48,17 +49,17 @@ test.describe("opening, closing and moving", () => {
     await open(page);
     await cell(page, "item-2", "stack_rank").click();
     await page.keyboard.press("Space");
-    await expect(title(page)).toContainText("Initiative number 2 ");
+    await expect(title(page)).toHaveValue(/Initiative number 2/);
     await page.keyboard.press("j");
-    await expect(title(page)).toContainText("Initiative number 3 ");
+    await expect(title(page)).toHaveValue(/Initiative number 3/);
     await page.keyboard.press("j");
     await page.keyboard.press("k");
-    await expect(title(page)).toContainText("Initiative number 3 ");
+    await expect(title(page)).toHaveValue(/Initiative number 3/);
     await expect(panel(page).locator(".ip-pos")).toHaveText("3 of 40");
     expect(page.url()).toContain("item=R-03");
     await expect(page.locator(".ag-row-focus, .ag-cell-focus").first()).toBeVisible();
     for (let i = 0; i < 3; i++) await page.keyboard.press("k"); // stops at the first item
-    await expect(title(page)).toContainText("Initiative number 1 ");
+    await expect(title(page)).toHaveValue(/Initiative number 1/);
     await page.keyboard.press("Escape");
     await expect(panel(page)).toHaveCount(0);
   });
@@ -72,14 +73,32 @@ test.describe("opening, closing and moving", () => {
     await expect(page).toHaveURL(new RegExp(`item=R-${first[1]!.replace("item-", "").padStart(2, "0")}`));
   });
 
+  test("the name and the group are edited in the top bar, and no longer repeated in the sections", async ({ page }) => {
+    await open(page, "n=40&item=R-02");
+    await expect(field(page, "initiative_name")).toHaveCount(0);
+    await expect(field(page, "theme")).toHaveCount(0);
+    await title(page).fill("Renamed in the header");
+    await title(page).press("Enter");
+    await settle(page);
+    expect((await row(page, "item-2")).initiative_name).toBe("Renamed in the header");
+    await groupBox(page).fill("Billing");
+    await groupBox(page).press("Enter");
+    await settle(page);
+    expect((await row(page, "item-2")).theme).toBe("Billing");
+    await expect(panel(page).locator(".ip-rank")).toContainText("globally");
+    await title(page).fill("");
+    await title(page).press("Enter");
+    await expect(panel(page).getByRole("alert")).toContainText("needs a name");
+  });
+
   test("typing J or K in a field does not move; the panel opens from a shared address", async ({ page }) => {
     await open(page, "n=40&item=R-07");
-    await expect(title(page)).toContainText("Initiative number 7 ");
+    await expect(title(page)).toHaveValue(/Initiative number 7/);
     await reveal(page, "What");
-    const name = field(page, "initiative_name").getByRole("textbox");
+    const name = title(page);
     await name.click();
     await page.keyboard.press("j");
-    await expect(title(page)).toContainText("Initiative number 7 ");
+    await expect(title(page)).toHaveValue(/Initiative number 7/);
     await page.keyboard.press("Escape"); // cancels the edit, does not close
     await expect(panel(page)).toHaveCount(1);
   });
@@ -161,20 +180,20 @@ test.describe("fields", () => {
     await settle(page);
     expect(String((await row(page, "item-2")).start_date)).toMatch(/-03-31$/);
     await reveal(page, "What");
-    const name = field(page, "initiative_name").getByRole("textbox");
+    const name = title(page);
     await name.fill("");
     await name.press("Enter");
-    await expect(field(page, "initiative_name").getByRole("alert")).toContainText("needs a name");
+    await expect(panel(page).getByRole("alert")).toContainText("needs a name");
   });
 
   test("Initiative Group is an open list in the panel: a new name is created, with a look-alike hint", async ({ page }) => {
     await open(page, "n=40&item=R-02");
     await reveal(page, "What");
-    const g = field(page, "theme").getByRole("combobox");
+    const g = groupBox(page);
     await g.fill("On-boarding");
-    await expect(field(page, "theme").getByRole("status")).toContainText("Looks like “Onboarding”");
+    await expect(panel(page).getByRole("status")).toContainText("Looks like “Onboarding”");
     await g.fill("Billing");
-    await expect(field(page, "theme").getByRole("status")).toContainText("is a new group");
+    await expect(panel(page).getByRole("status")).toContainText("is a new group");
     await g.press("Enter");
     await settle(page);
     expect((await row(page, "item-2")).theme).toBe("Billing");
@@ -396,7 +415,8 @@ test.describe("roles", () => {
   test("view-only roles read everything and can edit nothing", async ({ page }) => {
     await open(page, "n=40&item=R-01&role=viewer");
     await reveal(page, "What");
-    await expect(field(page, "initiative_name").getByRole("textbox")).toBeDisabled();
+    await expect(title(page)).toHaveCount(0);
+    await expect(panel(page).getByRole("heading", { level: 2 })).toBeVisible();
     await expect(field(page, "tags").getByLabel("Add to Tags")).toHaveCount(0);
     await expect(panel(page).getByRole("button", { name: "Mark reviewed" })).toBeDisabled();
   });
@@ -406,12 +426,12 @@ test.describe("item page", () => {
   test("has an address of its own, the same panel, and J and K walk through the roadmap", async ({ page }) => {
     await page.goto("/dev/item/R-05");
     await page.waitForFunction(() => (window as unknown as { __pv?: unknown }).__pv !== undefined); // the page is ready for keys
-    await expect(title(page)).toContainText("Initiative number 5 ");
+    await expect(title(page)).toHaveValue(/Initiative number 5/);
     await expect(panel(page).getByRole("link", { name: "Back to the roadmap" })).toHaveAttribute("href", "/dev/grid");
     await expect(panel(page).locator(".ip-pos")).toHaveText("5 of 40");
     await page.keyboard.press("j");
     await expect(page).toHaveURL(/\/dev\/item\/R-06/);
-    await expect(title(page)).toContainText("Initiative number 6 ");
+    await expect(title(page)).toHaveValue(/Initiative number 6/);
   });
   test("an unknown code is explained", async ({ page }) => {
     await page.goto("/dev/item/R-999");
