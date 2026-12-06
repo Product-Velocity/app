@@ -10,6 +10,8 @@ import { PanelBlock, PanelSection, useLocalPref } from "./panel-section";
 /** Moved to the Spec tab: they are added and edited there (issue #325). */
 const MOVED_TO_SPEC = ["screenshots", "artifacts", "documents", "ready_for_build", "ready_for_build_by", "agent_ready"];
 /** Shown on the Jira or GitHub tab, so not repeated here. */
+/** Edited in the top bar of the panel. */
+const MOVED_TO_HEADER = ["initiative_name", "initiative_group"];
 const MOVED_TO_TRACKER = ["issues_closed", "issues_total", "planned_scope", "tracker_ownership"];
 /** The few text fields that explain the initiative: shown under Quick edit so they read first. */
 const BRIEF_KEYS = ["hypothesis", "kr_metric", "dependencies_blockers"];
@@ -45,7 +47,7 @@ export function Overview({ ctx, itemId }: { ctx: FieldCtx; itemId: string }) {
   const placed = new Set([...quickKeys, ...BRIEF_KEYS]);
   const shown = ordered
     .map((s) => {
-      const base = s.fields.filter((f) => f.key !== "health" && !MOVED_TO_SPEC.includes(f.key) && !MOVED_TO_TRACKER.includes(f.key));
+      const base = s.fields.filter((f) => f.key !== "health" && !MOVED_TO_SPEC.includes(f.key) && !MOVED_TO_TRACKER.includes(f.key) && !MOVED_TO_HEADER.includes(f.key));
       // a field pinned in Quick edit or shown in the brief has its editor there, once; a search shows every match where it belongs
       const matching = q ? base.filter((f) => fieldMatches(f, q)) : base.filter((f) => !placed.has(f.key));
       const hideHere = !q && hideEmpty && !emptyShown.has(s.group);

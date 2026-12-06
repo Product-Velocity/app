@@ -478,7 +478,16 @@ input.sw-input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2
 .ip-pills li { display: inline-flex; align-items: center; gap: 4px; }
 .ip-code { margin: 2px 0; display: flex; gap: 8px; align-items: center; font-size: 12px; }
 .ip-title { margin: 2px 0 0; font-size: 18px; line-height: 1.3; }
-.ip-rank { margin: 2px 0 0; font-size: 12px; }
+.ip-rank { margin: 0; font-size: 12px; }
+.ip-title-edit { margin: 2px 0 0; }
+.ip-inline { font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 1px 6px; margin-left: -7px; min-width: 0; }
+.ip-inline:hover:not(:focus) { border-color: #c9ced8; background: #fafbfc; }
+.ip-inline:focus { border-color: var(--blue); background: #fff; outline: none; box-shadow: 0 0 0 2px #e6effd; }
+.ip-inline-name { width: calc(100% + 7px); font-size: 18px; line-height: 1.3; font-weight: 700; }
+.ip-subline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; }
+.ip-inline-group { font-size: 12px; max-width: 100%; text-overflow: ellipsis; color: #3c4254; border-color: #dfe3ea; background: #f4f6f9; border-radius: 12px; padding: 1px 10px; margin-left: 0; }
+.ip-inline-group::placeholder { color: #5b6272; }
+.ip-group-text { font-size: 12px; color: #3c4254; background: #f4f6f9; border-radius: 12px; padding: 1px 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ip-tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--grey-1); }
 .ip-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 7px 10px; font: inherit; color: #3c4254; cursor: pointer; }
 .ip-tab-on { border-bottom-color: var(--blue); color: var(--blue-text); font-weight: 600; }
