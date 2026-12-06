@@ -64,8 +64,8 @@ const ORDER_DEFAULT = ["Delivery", "Why", "Who", "When", "What", "Decision", "Sp
 const FIRST_BY_PHASE: Record<string, string[]> = {
   Discover: ["Why", "What", "Who", "When"],
   Define: ["Why", "What", "Who", "When", "Spec"],
-  Build: ["Delivery", "When", "Who", "Why"],
-  Test: ["Delivery", "When", "Who", "Why"],
+  Build: ["What", "When", "Who", "Why", "Delivery"],
+  Test: ["What", "When", "Who", "Why", "Delivery"],
   Experiment: ["Go-to-market", "Outcomes", "When", "Who"],
   "Roll-out": ["Go-to-market", "Outcomes", "Delivery", "When"],
   Completed: ["Outcomes", "Outcome reviews", "Efficiency", "Go-to-market"],

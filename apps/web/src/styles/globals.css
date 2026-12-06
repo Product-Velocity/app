@@ -513,7 +513,7 @@ input.sw-input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2
 .ip-block-note { font-size: 12px; }
 .ip-badge { width: 18px; height: 18px; border-radius: 9px; background: var(--blue); color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .ip-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
-.ip-quick-grid .pf-help, .ip-quick-grid .pf-badge { display: none; }
+.ip-quick-grid .pf-badge { display: none; }
 .ip-quick-grid > .pf-tags, .ip-quick-grid > .pf-longtext { grid-column: 1 / -1; }
 .ip-pins { margin-top: 10px; border: 1px solid var(--grey-2); border-radius: 6px; padding: 10px; background: #fff; display: grid; gap: 8px; }
 .ip-pins-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; max-height: 200px; overflow: auto; }
@@ -534,6 +534,11 @@ input.sw-input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2
 .pf-control textarea { resize: vertical; min-height: 60px; max-height: 320px; }
 .pf-value { word-break: break-word; }
 .pf-hint, .pf-help { margin: 0; font-size: 12px; color: #5b6272; }
+.pf-head { display: flex; align-items: center; gap: 6px; min-height: 18px; }
+.pf-info { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #9aa1b0; color: #5b6272; font: italic 600 10px/1 serif; cursor: help; flex: none; }
+.pf-info:hover, .pf-info:focus-visible { border-color: var(--blue); color: var(--blue-text); }
+.pf-info::after { content: attr(data-tip); display: none; position: absolute; left: -4px; top: 20px; z-index: 20; width: max-content; max-width: 260px; padding: 6px 8px; border-radius: 6px; background: #1f2433; color: #fff; font: 400 12px/1.4 var(--font-sans, inherit); font-style: normal; white-space: normal; box-shadow: 0 4px 12px rgba(0,0,0,.18); pointer-events: none; }
+.pf-info:hover::after, .pf-info:focus-visible::after { display: block; }
 .pf-error { margin: 0; font-size: 12px; color: #a11d2d; }
 .pf-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pf-add { width: 11em !important; }
@@ -876,8 +881,10 @@ kbd { font-family: var(--font-mono); font-size: 12px; background: var(--grey-3);
 .view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 
 /* Date fields (0.23.0): typed in your own format, or picked from the calendar button */
-.date-input { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.date-input input[type="text"] { min-width: 110px; }
+.date-input { position: relative; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px; max-width: 100%; }
+.date-input input[type="text"] { min-width: 0; flex: 1 1 auto; }
+.date-input .date-pick { flex: none; }
+.pf-date .pf-control, .pf-date .date-input { display: flex; width: 100%; }
 .date-pick { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink-muted); cursor: pointer; }
 .date-pick:hover:not(:disabled) { background: var(--grey-3); color: var(--ink); }
 .date-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; right: 0; bottom: 0; }

@@ -89,7 +89,7 @@ test.describe("fields", () => {
   test("fields are grouped like the dictionary; locked, calculated and later-phase fields say why or when", async ({ page }) => {
     await open(page, "n=40&item=R-04");
     const groups = await panel(page).locator("details.ip-section > summary h3").allTextContents();
-    // every group is there once; the order follows the phase (Delivery comes first in Build and Test)
+    // every group is there once; the order follows the phase (What comes first in Build and Test)
     expect([...groups].sort()).toEqual([...new Set(groups)].sort());
     for (const g of ["What", "Who", "Why", "Decision", "When", "Delivery", "Outcomes"]) expect(groups).toContain(g);
     await reveal(page, "Delivery");
