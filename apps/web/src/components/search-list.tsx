@@ -15,7 +15,8 @@ export function SearchInput({ value, onChange, label, placeholder = "Search…",
 }) {
   const own = useRef<HTMLInputElement>(null);
   const ref = inputRef ?? own;
-  useEffect(() => { ref.current?.focus(); }, [ref]);
+  // On a phone the keyboard would cover the list, so the box is focused only when tapped
+  useEffect(() => { if (!window.matchMedia?.("(max-width: 699px) and (pointer: coarse)").matches) ref.current?.focus(); }, [ref]);
   return (
     <input
       ref={ref}
