@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const open = async (page: Page, query = "n=12&role=admin&gh=1") => {
+  await page.addInitScript(() => window.localStorage.setItem("pv.panel.hideEmpty", "false")); // the panel hides empty fields by default (issue #794); these tests fill them in
   await page.goto(`/dev/grid?${query}`);
   await page.waitForSelector(".ag-row");
   await page.waitForFunction(() => (window as unknown as { __pv?: unknown }).__pv !== undefined);

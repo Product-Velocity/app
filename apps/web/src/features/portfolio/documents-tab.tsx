@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AI_TOOL_LABEL, DOC_KIND_LABEL, DOC_KINDS, MAX_DOC_CHARS, MAX_DOCS_PER_ITEM } from "@pv/domain";
+import { AI_TOOL_LABEL, DOC_KIND_LABEL, FIELD_BY_KEY, DOC_KINDS, MAX_DOC_CHARS, MAX_DOCS_PER_ITEM } from "@pv/domain";
 import type { DocView, ReadRequestView } from "@/lib/documents";
 import { MarkdownPreview } from "./markdown-preview";
 import { RowIcon, RowMenu, ShareChip } from "./attachment-ui";
 import { confluenceLine, confluenceStatus, shareLine, trackerLastSync, type TrackerShare } from "./share-state";
 import { FilesControl, type FilesHandle } from "./files-control";
-import type { FieldCtx } from "./item-fields";
+import { FieldRow, type FieldCtx } from "./item-fields";
+import { PanelBlock, PanelSection } from "./panel-section";
 import { LinksList, type LinksHandle } from "./links-list";
 import { ConfluenceDialog } from "./confluence-dialog";
 import { ConfluenceImportDialog } from "./confluence-import-dialog";
@@ -112,12 +113,19 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
   const q = query.trim().toLowerCase();
   const shownDocs = q ? docs.filter((d) => `${d.title} ${DOC_KIND_LABEL[d.kind as keyof typeof DOC_KIND_LABEL] ?? d.kind}`.toLowerCase().includes(q)) : docs;
   const show = (t: "docs" | "files" | "links") => type === "all" || type === t;
+  const inIssue = docs.filter((d) => !d.aiDraft && d.shared).length;
+  const drafts = docs.filter((d) => d.aiDraft).length;
+  const docsSummary = docs.length === 0 ? "None yet" : `${docs.length} · ${inIssue} in the ${tracker} issue${drafts > 0 ? ` · ${drafts} AI ${drafts === 1 ? "draft" : "drafts"} held back` : ""}`;
   const TYPES: ["all" | "docs" | "files" | "links", string][] = [["all", "All"], ["docs", "Documents"], ["files", "Files"], ["links", "Links"]];
   return (
     <div className={over ? "docs docs-over" : "docs"}
       onDragOver={(e) => { if (canEdit && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => { setOver(false); if (!canEdit || e.dataTransfer.files.length === 0) return; e.preventDefault(); void filesRef.current?.upload(Array.from(e.dataTransfer.files)); }}>
+      <PanelBlock n={1} tone="tint" title="Spec status and add" note="Drop files anywhere on this tab">
+      <div className="ip-quick-grid ip-spec-status">
+        {(["ready_for_build", "agent_ready"] as const).map((k) => { const row = ctx.controller.row(itemId); const f = FIELD_BY_KEY[k]; return row && f ? <FieldRow key={k} f={f} row={row} ctx={ctx} /> : null; })}
+      </div>
       <div className="docs-toolbar" role="search">
         <input type="search" value={query} placeholder="Search documents, files and links" aria-label="Search the documents, files and links of this initiative" onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape" && query) { setQuery(""); e.stopPropagation(); } }} />
@@ -143,13 +151,14 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
           <button type="button" className="btn" onClick={() => void dismissImport(q)}>Dismiss the request</button>
         </div>
       ))}
+      </PanelBlock>
       {confluenceFor && <ConfluenceDialog doc={{ id: confluenceFor.id, title: confluenceFor.title, version: confluenceFor.version, aiDraft: confluenceFor.aiDraft }} onClose={() => setConfluenceFor(null)} onChanged={() => void load()} />}
       {importing && <ConfluenceImportDialog mode="import" itemId={itemId} prefill={importing} onClose={() => setImporting(null)} onChanged={() => void load()} />}
       {syncFor && <ConfluenceSyncDialog doc={{ id: syncFor.id, title: syncFor.title }} onClose={() => setSyncFor(null)} onChanged={() => void load()} onUpdatePage={() => { setConfluenceFor(syncFor); setSyncFor(null); }} onUpdateDocument={() => { setRefreshFor(syncFor); setSyncFor(null); }} onMerge={() => { setMergeFor(syncFor); setSyncFor(null); }} />}
       {mergeFor && <ConfluenceMergeDialog doc={{ id: mergeFor.id, title: mergeFor.title }} onClose={() => setMergeFor(null)} onChanged={() => void load()} />}
       {refreshFor && <ConfluenceImportDialog mode="refresh" itemId={itemId} doc={{ id: refreshFor.id, title: refreshFor.title }} onClose={() => setRefreshFor(null)} onChanged={() => void load()} />}
-      {show("docs") && <>
-        <h3>Documents</h3>
+      <div className="ip-block-head ip-all-head"><span className="ip-badge" aria-hidden="true">2</span><h3>Documents, files and links</h3></div>
+      {show("docs") && <PanelSection title="Documents" summary={docsSummary}>
         {docs.length === 0 && <p className="muted">No documents yet. Use Add, then Write a document.</p>}
         {docs.length > 0 && shownDocs.length === 0 && <p className="muted">No document matches.</p>}
         <ul className="entry-list">
@@ -214,14 +223,16 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
             );
           })}
         </ul>
-      </>}
+      </PanelSection>}
       <div hidden={!show("files")}>
-        <h3>Files</h3>
+        <PanelSection title="Files" summary="Images open in a preview">
         <FilesControl ref={filesRef} itemId={itemId} disabled={!canEdit} onError={setError} query={query} tracker={tracker} trackerShare={trackerShare} />
+        </PanelSection>
       </div>
       <div hidden={!show("links")}>
-        <h3>Links</h3>
+        <PanelSection title="Links" summary="Each name is looked up for you">
         <LinksList ref={linksRef} ctx={ctx} itemId={itemId} disabled={!canEdit} onError={setError} query={query} tracker={tracker} trackerShare={trackerShare} {...(canConfluence ? { onImportPage: (pageUrl: string, kind: import("@pv/domain").DocKind | undefined) => setImporting({ pageUrl, ...(kind ? { kind } : {}) }) } : {})} />
+        </PanelSection>
       </div>
     </div>
   );

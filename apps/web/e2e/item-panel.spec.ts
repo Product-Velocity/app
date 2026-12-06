@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const open = async (page: Page, query = "n=40") => {
+// the panel hides fields with no value by default (issue #794); most tests fill fields in, so they start with them shown. The "hide empty" tests pass `hideEmpty: true`.
+const open = async (page: Page, query = "n=40", opts: { hideEmpty?: boolean } = {}) => {
+  await page.addInitScript((hide) => { window.localStorage.setItem("pv.panel.hideEmpty", String(hide)); window.localStorage.removeItem("pv.panel.pins"); }, opts.hideEmpty === true);
   await page.goto(`/dev/grid?${query}`);
   await page.waitForSelector(".ag-row");
   await page.waitForFunction(() => (window as unknown as { __pv?: unknown }).__pv !== undefined);
@@ -87,7 +89,9 @@ test.describe("fields", () => {
   test("fields are grouped like the dictionary; locked, calculated and later-phase fields say why or when", async ({ page }) => {
     await open(page, "n=40&item=R-04");
     const groups = await panel(page).locator("details.ip-section > summary h3").allTextContents();
-    expect(groups.slice(0, 5)).toEqual(["What", "Who", "Why", "Decision", "When"]);
+    // every group is there once; the order follows the phase (Delivery comes first in Build and Test)
+    expect([...groups].sort()).toEqual([...new Set(groups)].sort());
+    for (const g of ["What", "Who", "Why", "Decision", "When", "Delivery", "Outcomes"]) expect(groups).toContain(g);
     await reveal(page, "Delivery");
     await expect(field(page, "status")).toContainText("From GitHub");
     await expect(field(page, "status")).toContainText("Change it on the GitHub issue");
@@ -193,7 +197,8 @@ test.describe("fields", () => {
 
   test("Health has Mark reviewed, and a place for the suggestion that arrives later", async ({ page }) => {
     await open(page, "n=40&item=R-02");
-    await expect(panel(page).getByRole("region", { name: "Health" })).toBeVisible();
+    await expect(panel(page).locator('.ip-quick-grid [data-field="health"]')).toBeVisible(); // Health is the first field of Quick edit
+    await expect(panel(page).getByRole("region", { name: "Review" })).toBeVisible();
     await expect(panel(page).getByText("Not reviewed yet")).toBeVisible();
     await panel(page).getByRole("button", { name: "Mark reviewed" }).click();
     await expect(panel(page).getByText(/Last reviewed/)).toBeVisible();
@@ -361,6 +366,30 @@ test.describe("tabs", () => {
     await expect(log).toContainText("Tags removed urgent");
     await expect(log.getByRole("button", { name: /Undo/ })).toHaveCount(0); // tag changes are undone with Undo in the strip
   });
+
+  test("Activity is grouped by day and can be filtered by source and by person (issue #794)", async ({ page }) => {
+    await open(page, "n=40&item=R-01");
+    await reveal(page, "What");
+    await field(page, "tags").getByLabel("Add to Tags").fill("urgent");
+    await field(page, "tags").getByLabel("Add to Tags").press("Enter");
+    await settle(page);
+    await page.evaluate(() => { (window as unknown as { __pv: { source: { actorId: string } } }).__pv.source.actorId = "u2"; });
+    await field(page, "tags").getByRole("button", { name: "Remove tag urgent" }).click();
+    await settle(page);
+    await panel(page).getByRole("tab", { name: "Activity" }).click();
+    await expect(panel(page).locator("details.ip-section > summary h3").first()).toHaveText("Today"); // a day is a section, open
+    const log = panel(page).locator(".ip-log");
+    await expect(log).toContainText("Tags added urgent");
+    await expect(log).toContainText("Tags removed urgent");
+    // the source chips are made from what is in the log
+    await expect(panel(page).getByRole("group", { name: "Where the change came from" }).getByRole("button", { name: "UI" })).toBeVisible();
+    // one person: only their change stays
+    await panel(page).getByLabel("Who made the change").selectOption({ label: "ana@example.test" });
+    await expect(log).toContainText("Tags added urgent");
+    await expect(log).not.toContainText("Tags removed urgent");
+    await panel(page).getByLabel("Who made the change").selectOption({ label: "Everyone" });
+    await expect(log).toContainText("Tags removed urgent");
+  });
 });
 
 test.describe("roles", () => {
@@ -405,5 +434,57 @@ test.describe("accessibility", () => {
     await panel(page).waitFor();
     r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(r.violations.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 120)}`)).toEqual([]);
+  });
+});
+
+test.describe("structure of the Overview tab (issue #794)", () => {
+  test("Quick edit pins eight fields, Health first; each field has one editor", async ({ page }) => {
+    await open(page, "n=40&item=R-04");
+    const quick = panel(page).locator(".ip-quick-grid [data-field]");
+    await expect(quick).toHaveCount(8);
+    await expect(quick.first()).toHaveAttribute("data-field", "health");
+    // a pinned field is not repeated in the sections
+    const keys = await panel(page).locator(".ip-overview [data-field]").evaluateAll((e) => e.map((x) => x.getAttribute("data-field")));
+    expect(keys.length).toBe(new Set(keys).size);
+  });
+
+  test("sections start open and close on a click", async ({ page }) => {
+    await open(page, "n=40&item=R-04");
+    const sections = panel(page).locator("details.ip-section");
+    const n = await sections.count();
+    expect(n).toBeGreaterThan(10);
+    for (let i = 0; i < n; i++) expect(await sections.nth(i).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+    const why = panel(page).locator("details.ip-section", { has: page.getByRole("heading", { name: "Why", exact: true }) });
+    await why.locator("summary").click();
+    expect(await why.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
+  });
+
+  test("empty fields are hidden by default and shown on request; the switch is remembered", async ({ page }) => {
+    await open(page, "n=40&item=R-04", { hideEmpty: true });
+    const why = panel(page).locator("details.ip-section", { has: page.getByRole("heading", { name: "Why", exact: true }) });
+    const before = await why.locator("[data-field]").count();
+    await why.getByRole("button", { name: /^Show \d+ empty/ }).click();
+    expect(await why.locator("[data-field]").count()).toBeGreaterThan(before);
+    await panel(page).getByLabel("Hide empty fields").uncheck();
+    expect(await page.evaluate(() => window.localStorage.getItem("pv.panel.hideEmpty"))).toBe("false");
+  });
+
+  test("Customize pins changes Quick edit and can go back to the phase default", async ({ page }) => {
+    await open(page, "n=40&item=R-04");
+    await panel(page).getByRole("button", { name: "Customize pins" }).click();
+    const picker = panel(page).getByRole("group", { name: "Choose the pinned fields" });
+    await picker.getByLabel("Tags").uncheck();
+    await picker.getByLabel("MoSCoW").check();
+    await expect(panel(page).locator('.ip-quick-grid [data-field="moscow"]')).toHaveCount(1);
+    await expect(panel(page).locator('.ip-quick-grid [data-field="tags"]')).toHaveCount(0);
+    await picker.getByRole("button", { name: "Use the phase default again" }).click();
+    await expect(panel(page).locator('.ip-quick-grid [data-field="tags"]')).toHaveCount(1);
+  });
+
+  test("a search shows every match where it belongs, pinned fields included", async ({ page }) => {
+    await open(page, "n=40&item=R-04");
+    await panel(page).getByLabel("Search the fields of this initiative").fill("tags");
+    await expect(panel(page).locator('[data-field="tags"]')).toHaveCount(1);
+    await expect(panel(page).locator(".ip-quick-grid")).toHaveCount(0);
   });
 });

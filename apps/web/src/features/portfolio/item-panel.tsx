@@ -8,7 +8,7 @@ import { trackerShareOf } from "./share-state";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { EDITABLE_FIELDS, FIELD_BY_KEY, activityEvents, canUndoActivity, isOpenableUrl, panelSections, trackerIssueLabel, type ActivityEvent, type ActivityRow } from "@pv/domain";
+import { EDITABLE_FIELDS, FIELD_BY_KEY, activitySources, activityEvents, filterActivity, groupActivityByDay, canUndoActivity, isOpenableUrl, panelSections, trackerIssueLabel, type ActivityEvent, type ActivityRow } from "@pv/domain";
 import type { PortfolioController } from "./controller";
 import { DeleteDialog } from "./delete-dialog";
 import { DocumentsTab } from "./documents-tab";
@@ -21,6 +21,10 @@ import type { IssueTreeRow, JiraTreeRow, Lookups } from "./types";
 import { JiraEpicsGrid } from "./jira-epics-grid";
 import { useUserPrefs } from "@/components/user-prefs";
 import { AlignmentTab } from "./alignment-tab";
+import { Overview } from "./overview-tab";
+import { PanelBlock, PanelSection, Tiles } from "./panel-section";
+import { OwnerRow } from "./tracker-parts";
+export { SuggestionBanner, type HealthSuggestion } from "./overview-tab";
 import { StatusPill } from "@/components/status-pill";
 import { toneFor } from "@/components/status-tone";
 import { PANEL_WIDTH_DEFAULT, PANEL_WIDTH_MIN, clampPanelWidth } from "@/lib/user-prefs";
@@ -219,84 +223,10 @@ export function ItemPanel({ controller, lookups, itemId, me, mode, position, onC
         {tab === "overview" && <Overview ctx={ctx} itemId={itemId} />}
         {tab === "spec" && <DocumentsTab itemId={itemId} itemCode={row.item_code} canEdit={controller.canEdit} ctx={ctx} tracker={trackerName} share={trackerShareOf(lookups, itemId, row.home_project, trackerName)} />}
         {tab === "github" && (trackerName === "Jira" ? <JiraTab controller={controller} lookups={lookups} itemId={itemId} /> : <GithubTab controller={controller} lookups={lookups} itemId={itemId} />)}
-        {tab === "alignment" && <AlignmentTab key={itemId} controller={controller} itemId={itemId} />}
+        {tab === "alignment" && <AlignmentTab key={itemId} controller={controller} itemId={itemId} ctx={ctx} />}
         {tab === "activity" && <ActivityTab controller={controller} lookups={lookups} itemId={itemId} me={me} />}
       </div>
     </aside>
-  );
-}
-
-/** Whether a field answers a search: every word is found in its name, key or help text. */
-const fieldMatches = (f: { name: string; key: string; description?: string | null }, q: string) => {
-  const hay = `${f.name} ${f.key} ${f.description ?? ""}`.toLowerCase();
-  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
-};
-
-/** Files and links are added and edited on the Spec tab (issue #325). */
-const MOVED_TO_SPEC = ["screenshots", "artifacts"];
-
-function Overview({ ctx, itemId }: { ctx: FieldCtx; itemId: string }) {
-  const row = ctx.controller.row(itemId)!;
-  const sections = useMemo(() => panelSections(), []);
-  const [query, setQuery] = useState("");
-  const q = query.trim();
-  const shown = useMemo(
-    () => sections.map((s) => ({ ...s, total: s.fields.length, fields: s.fields.filter((f) => f.key !== "health" && !MOVED_TO_SPEC.includes(f.key) && (!q || fieldMatches(f, q))) })).filter((s) => !q || s.fields.length > 0),
-    [sections, q],
-  );
-  const healthShown = !q || fieldMatches(FIELD_BY_KEY.health!, q);
-  const found = shown.reduce((n, s) => n + s.fields.length, 0) + (q && healthShown ? 1 : 0);
-  return (
-    <div className="ip-overview">
-      <div className="ip-search" role="search">
-        <input
-          type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search fields" aria-label="Search the fields of this initiative"
-          onKeyDown={(e) => { if (e.key === "Escape" && query) { setQuery(""); e.stopPropagation(); } }}
-        />
-        {q && <span className="muted ip-search-count" role="status">{found === 0 ? "No field matches." : `${found} ${found === 1 ? "field" : "fields"}`}</span>}
-      </div>
-      {healthShown && <HealthBlock ctx={ctx} itemId={itemId} />}
-      {shown.map((s) => (
-        <details key={`${s.group}-${q ? "q" : "all"}`} className="ip-section" open={q ? true : !s.allLater && ["What", "Who", "Why", "When"].includes(s.group)}>
-          <summary>
-            <h3>{s.group}</h3>
-            <span className="muted">{q ? `${s.fields.length} matching` : s.allLater ? `arrives in phase ${Math.min(...s.fields.map((f) => f.phase))}` : `${s.total} fields`}</span>
-          </summary>
-          <div className="ip-fields">{s.fields.map((f) => <FieldRow key={f.key} f={f} row={row} ctx={ctx} />)}</div>
-        </details>
-      ))}
-    </div>
-  );
-}
-
-/** Health is set by people. The suggestion banner has its place here; suggestions arrive with GitHub sync (phase 3). */
-function HealthBlock({ ctx, itemId }: { ctx: FieldCtx; itemId: string }) {
-  const row = ctx.controller.row(itemId)!;
-  const f = FIELD_BY_KEY.health!;
-  const reviewed = row.last_reviewed_at ? formatField(FIELD_BY_KEY.last_reviewed_at!, row.last_reviewed_at, { today: ctx.controller.todayDate(), people: peopleOf(ctx.lookups), projects: ctx.lookups.projects }) : null;
-  const today = ctx.controller.todayDate().toISOString().slice(0, 10);
-  return (
-    <section className="ip-health" aria-label="Health">
-      <FieldRow f={f} row={row} ctx={ctx} />
-      <div className="ip-review">
-        <button type="button" className="btn" disabled={!ctx.controller.canEdit || row.last_reviewed_at === today} onClick={() => ctx.controller.edit(itemId, "last_reviewed_at", today)}>Mark reviewed</button>
-        <span className="muted">{reviewed ? `Last reviewed ${reviewed}` : "Not reviewed yet"}</span>
-      </div>
-      <SuggestionBanner suggestion={null} />
-    </section>
-  );
-}
-
-export type HealthSuggestion = { health: string; reasons: string[] };
-/** Shows a suggested health with the reasons in words, and Apply and Dismiss. Nothing is suggested before phase 3. */
-export function SuggestionBanner({ suggestion, onApply, onDismiss }: { suggestion: HealthSuggestion | null; onApply?: () => void; onDismiss?: () => void }) {
-  if (!suggestion) return null;
-  return (
-    <div className="ip-suggestion" role="status">
-      <strong>Suggested health: {suggestion.health}</strong>
-      <p>{suggestion.reasons.join(" ")}</p>
-      <button type="button" className="btn" onClick={onApply}>Apply</button> <button type="button" className="btn" onClick={onDismiss}>Dismiss</button>
-    </div>
   );
 }
 
@@ -337,61 +267,73 @@ function JiraTab({ controller, lookups, itemId }: { controller: PortfolioControl
       <div className="ip-empty">
         <h3>Jira</h3>
         {lookups.trackers?.projectTracker[projectId] === "jira" && (
-          <JiraEpicsGrid controller={controller} itemId={itemId} readOnly={readOnlyProject} tree={kids} treeError={kidsError} total={readOnlyProject ? total : null} closed={closed} />
+          <PanelSection title="Jira epics" summary="Keys you list here are checked with Jira">
+            <JiraEpicsGrid controller={controller} itemId={itemId} readOnly={readOnlyProject} tree={kids} treeError={kidsError} total={readOnlyProject ? total : null} closed={closed} hideHeading />
+          </PanelSection>
         )}
         {!readOnlyProject && <p className="muted">No Jira issue is linked to this initiative yet. Press Sync with Jira (in the grid or above) to create one from this initiative after a preview and your confirmation. Epics and tasks are created in Jira, and their status comes back here.</p>}
       </div>
     );
   }
   const mode = chosen?.itemId === itemId ? chosen.mode : link.mode;
+  const epicCount = kids ? kids.filter((k) => k.level === 1).length : null;
+  const childCount = kids ? kids.filter((k) => k.level === 2).length : null;
+  const doneLine = total != null ? `${closed} of ${total} ${total === 1 ? "issue" : "issues"} done` : null;
   return (
     <div className="ip-github">
-      <h3>Jira</h3>
-      <p>
-        {link.url ? <a href={link.url} target="_blank" rel="noreferrer">Issue {link.issueKey}</a> : `Issue ${link.issueKey}`}
-        {link.status ? <> · Jira status: {link.status}{link.category ? ` (${JIRA_CATEGORY[link.category]})` : ""}</> : null}
-        {row?.status ? <> · Build Status: {String(row.status)}</> : null}
-        {link.buildCompletedAt ? ` · Build completed ${trackerDay(link.buildCompletedAt)}${link.buildStartedAt ? ` (started ${trackerDay(link.buildStartedAt)}${link.buildDays != null ? `, ${link.buildDays} days` : ""})` : ""}` : link.buildStartedAt ? ` · Build started ${trackerDay(link.buildStartedAt)}` : ""}
-      </p>
-      {message && <p role="status" className="notice">{message}</p>}
-      <p>
-        <strong>Ownership:</strong> {mode === "push" ? "Product Velocity owns what this initiative is (name and description). Changes go to Jira when you sync and confirm. Status stays Jira's." : "Read only. This initiative follows the issue; nothing is sent to Jira."}{" "}
-        {controller.canEdit && (
-          <button type="button" className="btn" disabled={busy} onClick={() => void changeOwner(mode === "push" ? "follow" : "push")}>{mode === "push" ? "Make read only" : "Take ownership"}</button>
-        )}
-        {undoMode && <> <button type="button" className="btn" disabled={busy} onClick={() => void changeOwner(undoMode, true)}>Undo</button></>}
-      </p>
-      {mode === "push" && <JiraEpicsGrid controller={controller} itemId={itemId} tree={kids} treeError={kidsError} />}
-      <p className="muted">Build Status follows the Jira status category and is read only here. For an issue above Epic (a Jira Initiative) it follows its epics instead, and those epics can be in other Jira projects. Initiative Status is never set from Jira. Epics and tasks live in Jira.</p>
+      <PanelBlock n={1} tone="tint" title="Jira link" note={link.status ? `Jira status: ${link.status}${link.category ? ` (${JIRA_CATEGORY[link.category]})` : ""}` : undefined}>
+        <p>
+          {link.url ? <a href={link.url} target="_blank" rel="noreferrer">Issue {link.issueKey}</a> : `Issue ${link.issueKey}`}
+          {row?.status ? <> · Build Status: {String(row.status)}</> : null}
+          {link.buildCompletedAt ? ` · Build completed ${trackerDay(link.buildCompletedAt)}${link.buildStartedAt ? ` (started ${trackerDay(link.buildStartedAt)}${link.buildDays != null ? `, ${link.buildDays} days` : ""})` : ""}` : link.buildStartedAt ? ` · Build started ${trackerDay(link.buildStartedAt)}` : ""}
+        </p>
+        {message && <p role="status" className="notice">{message}</p>}
+        <OwnerRow
+          tracker="Jira" mode={mode} canEdit={controller.canEdit} busy={busy} undoMode={undoMode} onChange={(m) => void changeOwner(m)} onUndo={(m) => void changeOwner(m, true)}
+          explanation={mode === "push" ? "Product Velocity owns what this initiative is (name and description). Changes go to Jira when you sync and confirm. Status stays Jira's." : "Read only. This initiative follows the issue; nothing is sent to Jira."}
+        />
+      </PanelBlock>
+      <PanelBlock n={2} title="Delivery at a glance" note="Read only, from Jira">
+        <Tiles label="Delivery from Jira" items={[
+          { label: "Epics", value: epicCount ?? "…" },
+          { label: "Child issues", value: childCount ?? "…" },
+          { label: "Issues done", value: total != null ? `${closed} of ${total}` : "—" },
+        ]} />
+        {doneLine && <p className="muted">{doneLine} (counted at the lowest level; a done issue means the build is progressing, not that the initiative is complete).</p>}
+      </PanelBlock>
+      <div className="ip-block-head ip-all-head"><span className="ip-badge" aria-hidden="true">3</span><h3>Details</h3></div>
       {mode === "push" ? (
-        total != null && <p>{closed} of {total} {total === 1 ? "issue" : "issues"} done (counted at the lowest level; a done issue means the build is progressing, not that the initiative is complete).</p>
+        <PanelSection title="Jira epics" summary={epicCount != null ? `${epicCount} ${epicCount === 1 ? "epic" : "epics"} · ${childCount ?? 0} child ${childCount === 1 ? "issue" : "issues"}` : "Loading…"}>
+          <JiraEpicsGrid controller={controller} itemId={itemId} tree={kids} treeError={kidsError} hideHeading hideCounts />
+        </PanelSection>
       ) : (
-        <>
-        <h4>Issues under {link.issueKey}</h4>
-        {total != null && <p>{closed} of {total} {total === 1 ? "issue" : "issues"} done (counted at the lowest level; a done issue means the build is progressing, not that the initiative is complete).</p>}
-        {kidsError && <p role="alert" className="pf-error">Could not load the issues: {kidsError}</p>}
-        {!kidsError && !kids && <p role="status" className="muted">Loading the issues…</p>}
-        {kids && kids.some((k) => k.fromList) && <p className="muted">These issues come from the last list read of the Jira project. The full read of the children of this issue did not complete; press Sync with Jira to try again. Assignees are not shown until it does.</p>}
-        {kids && (
-          <table className="table ip-gh" aria-label={`Issues under ${link.issueKey}`}>
-            <thead><tr>{["Issue", "Title", "Type", "Status", "Assignee"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
-            <tbody>
-              {kids.length === 0 && <tr><td colSpan={5} className="muted">No child issues read yet. Epics, features and tasks are created in Jira as children of this issue; they appear here after the next Sync with Jira and in the daily check.</td></tr>}
-              {kids.map((k) => (
-                <tr key={k.key} className={k.level === 2 ? "ip-gh-task" : "ip-gh-epic"}>
-                  <td className="mono">{k.level === 2 ? "↳ " : ""}{k.url ? <a href={k.url} target="_blank" rel="noreferrer">{k.key}</a> : k.key}</td>
-                  <td>{k.title}</td>
-                  <td>{k.type ?? <span className="muted">—</span>}</td>
-                  <td>{k.status ?? <span className="muted">—</span>}{k.category ? <> <span className="muted">({JIRA_CATEGORY[k.category]})</span></> : null}</td>
-                  <td>{k.assignee ?? <span className="muted">Unassigned</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        </>
+        <PanelSection title={`Issues under ${link.issueKey}`} summary={kids ? `${kids.length} ${kids.length === 1 ? "issue" : "issues"} read` : "Loading…"}>
+          {kidsError && <p role="alert" className="pf-error">Could not load the issues: {kidsError}</p>}
+          {!kidsError && !kids && <p role="status" className="muted">Loading the issues…</p>}
+          {kids && kids.some((k) => k.fromList) && <p className="muted">These issues come from the last list read of the Jira project. The full read of the children of this issue did not complete; press Sync with Jira to try again. Assignees are not shown until it does.</p>}
+          {kids && (
+            <table className="table ip-gh" aria-label={`Issues under ${link.issueKey}`}>
+              <thead><tr>{["Issue", "Title", "Type", "Status", "Assignee"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+              <tbody>
+                {kids.length === 0 && <tr><td colSpan={5} className="muted">No child issues read yet. Epics, features and tasks are created in Jira as children of this issue; they appear here after the next Sync with Jira and in the daily check.</td></tr>}
+                {kids.map((k) => (
+                  <tr key={k.key} className={k.level === 2 ? "ip-gh-task" : "ip-gh-epic"}>
+                    <td className="mono">{k.level === 2 ? "↳ " : ""}{k.url ? <a href={k.url} target="_blank" rel="noreferrer">{k.key}</a> : k.key}</td>
+                    <td>{k.title}</td>
+                    <td>{k.type ?? <span className="muted">—</span>}</td>
+                    <td>{k.status ?? <span className="muted">—</span>}{k.category ? <> <span className="muted">({JIRA_CATEGORY[k.category]})</span></> : null}</td>
+                    <td>{k.assignee ?? <span className="muted">Unassigned</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="muted">Read only: change issues in Jira. This list is read when you press Sync with Jira, and every day.</p>
+        </PanelSection>
       )}
-      <p className="muted">Read only: change issues in Jira. This list is read when you press Sync with Jira, and every day.</p>
+      <PanelSection title="How this works" summary="What stays Jira's">
+        <p className="muted">Build Status follows the Jira status category and is read only here. For an issue above Epic (a Jira Initiative) it follows its epics instead, and those epics can be in other Jira projects. Initiative Status is never set from Jira. Epics and tasks live in Jira.</p>
+      </PanelSection>
     </div>
   );
 }
@@ -459,40 +401,50 @@ function GithubTab({ controller, lookups, itemId }: { controller: PortfolioContr
       <td>{r.createdBy === "app" ? "Product Velocity" : r.createdBy === "claude" ? "Claude" : "Engineer"}</td>
     </tr>
   );
+  const tasksAll = rows.filter((r) => r.level === 2);
   return (
     <div className="ip-github">
-      <h3>GitHub</h3>
-      <p>
-        <a href={link.url ?? undefined} target="_blank" rel="noreferrer">Issue #{link.number}</a> · Breakdown: {status ?? "not started"}
-        {total != null && <> · {closed} of {total} {total === 1 ? "task" : "tasks"} closed{complete ? "" : " (provisional until the breakdown is complete)"}</>}
-        {complete && planned != null && <> · Planned scope {planned}{added ? `, ${added} added since` : ""}</>}
-      </p>
-      {nearLimit && <p role="status" className="notice">A parent issue is close to GitHub&apos;s limit of 100 sub-issues. Group the work under more epics.</p>}
-      {message && <p role="status" className="notice">{message}</p>}
-      <p>
-        <strong>Ownership:</strong> {mode === "push" ? "Product Velocity owns what this initiative is (name, summary, description, hypothesis). Changes go to GitHub when you sync and confirm. Status and progress stay GitHub's." : "Read only. This initiative follows the issue; nothing is sent to GitHub."}{" "}
-        {controller.canEdit && (
-          <button type="button" className="btn" disabled={busy} onClick={() => void changeOwner(mode === "push" ? "follow" : "push")}>{mode === "push" ? "Make read only" : "Take ownership"}</button>
-        )}
-        {undoMode && <> <button type="button" className="btn" disabled={busy} onClick={() => void changeOwner(undoMode, true)}>Undo</button></>}
-      </p>
-      {controller.canEdit && !complete && status !== null && (
+      <PanelBlock n={1} tone="tint" title="GitHub link" note={`Breakdown: ${status ?? "not started"}`}>
         <p>
-          <button type="button" className="btn" onClick={async () => { const r = await controller.completeBreakdown(itemId); setMessage(r.ok ? "Breakdown marked complete. Planned scope is now fixed; later additions count as scope added." : r.error); }}>Mark breakdown complete</button>{" "}
-          <span className="muted">Engineers write the epics and tasks in GitHub; mark it complete when they are done.</span>
+          <a href={link.url ?? undefined} target="_blank" rel="noreferrer">Issue #{link.number}</a>
+          {total != null && <> · {closed} of {total} {total === 1 ? "task" : "tasks"} closed{complete ? "" : " (provisional until the breakdown is complete)"}</>}
+          {complete && planned != null && <> · Planned scope {planned}{added ? `, ${added} added since` : ""}</>}
         </p>
-      )}
-      <table className="table ip-gh" aria-label="Epics and tasks">
-        <thead><tr>{["Issue", "Title", "State", "Assignee", "Created by"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
-        <tbody>
-          {epics.length === 0 && <tr><td colSpan={5} className="muted">No epics yet. Engineers add them as sub-issues of the tracking issue in GitHub.</td></tr>}
-          {epics.map((e) => {
-            const tasks = tasksOf(e);
-            return [line(e), tasks.length > 0 && <tr key={`${e.number}-p`} className="ip-gh-sum"><td /><td colSpan={4} className="muted">{progress(tasks)}</td></tr>, ...tasks.map(line)];
-          })}
-        </tbody>
-      </table>
-      <p className="muted">Read-only: change epics and tasks in GitHub. This list updates when GitHub reports a change, and every day.</p>
+        {nearLimit && <p role="status" className="notice">A parent issue is close to GitHub&apos;s limit of 100 sub-issues. Group the work under more epics.</p>}
+        {message && <p role="status" className="notice">{message}</p>}
+        <OwnerRow
+          tracker="GitHub" mode={mode} canEdit={controller.canEdit} busy={busy} undoMode={undoMode} onChange={(m) => void changeOwner(m)} onUndo={(m) => void changeOwner(m, true)}
+          explanation={mode === "push" ? "Product Velocity owns what this initiative is (name, summary, description, hypothesis). Changes go to GitHub when you sync and confirm. Status and progress stay GitHub's." : "Read only. This initiative follows the issue; nothing is sent to GitHub."}
+        />
+        {controller.canEdit && !complete && status !== null && (
+          <p>
+            <button type="button" className="btn" onClick={async () => { const r = await controller.completeBreakdown(itemId); setMessage(r.ok ? "Breakdown marked complete. Planned scope is now fixed; later additions count as scope added." : r.error); }}>Mark breakdown complete</button>{" "}
+            <span className="muted">Engineers write the epics and tasks in GitHub; mark it complete when they are done.</span>
+          </p>
+        )}
+      </PanelBlock>
+      <PanelBlock n={2} title="Delivery at a glance" note="Read only, from GitHub">
+        <Tiles label="Delivery from GitHub" items={[
+          { label: "Epics", value: epics.length },
+          { label: "Tasks", value: tasksAll.length },
+          { label: "Tasks closed", value: total != null ? `${closed} of ${total}` : progress(tasksAll) },
+          ...(complete && planned != null ? [{ label: "Planned scope", value: planned }] : []),
+        ]} />
+      </PanelBlock>
+      <div className="ip-block-head ip-all-head"><span className="ip-badge" aria-hidden="true">3</span><h3>Details</h3></div>
+      <PanelSection title="Epics and tasks" summary={`${epics.length} ${epics.length === 1 ? "epic" : "epics"} · ${tasksAll.length} ${tasksAll.length === 1 ? "task" : "tasks"}`}>
+        <table className="table ip-gh" aria-label="Epics and tasks">
+          <thead><tr>{["Issue", "Title", "State", "Assignee", "Created by"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+          <tbody>
+            {epics.length === 0 && <tr><td colSpan={5} className="muted">No epics yet. Engineers add them as sub-issues of the tracking issue in GitHub.</td></tr>}
+            {epics.map((e) => {
+              const tasks = tasksOf(e);
+              return [line(e), tasks.length > 0 && <tr key={`${e.number}-p`} className="ip-gh-sum"><td /><td colSpan={4} className="muted">{progress(tasks)}</td></tr>, ...tasks.map(line)];
+            })}
+          </tbody>
+        </table>
+        <p className="muted">Read-only: change epics and tasks in GitHub. This list updates when GitHub reports a change, and every day.</p>
+      </PanelSection>
     </div>
   );
 }
@@ -504,6 +456,8 @@ function ActivityTab({ controller, lookups, itemId, me }: { controller: Portfoli
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [via, setVia] = useState("");
+  const [whoId, setWhoId] = useState("");
   const version = controller.status.version;
   const pending = controller.status.pending;
 
@@ -516,7 +470,7 @@ function ActivityTab({ controller, lookups, itemId, me }: { controller: Portfoli
 
   const events = useMemo(() => (rows ? activityEvents(rows) : []), [rows]);
   const row = controller.row(itemId);
-  const who = (id: string | null) => (id ? lookups.members.find((m) => m.user_id === id)?.email ?? "someone" : "the system");
+  const whoLabel = (id: string | null) => (id ? lookups.members.find((m) => m.user_id === id)?.email ?? "someone" : "the system");
   const fmt = (e: ActivityEvent, v: unknown) => {
     const f = FIELD_BY_KEY[e.field];
     if (v === null || v === undefined || v === "") return "empty";
@@ -524,38 +478,60 @@ function ActivityTab({ controller, lookups, itemId, me }: { controller: Portfoli
   };
   if (error) return <p role="alert" className="pf-error">Could not load the activity: {error}</p>;
   if (!rows) return <p role="status" className="muted">Loading the activity…</p>;
+  const sources = activitySources(events);
+  const people = [...new Set(events.map((e) => e.actorId ?? "system"))];
+  const filtered = filterActivity(events, { via, actorId: whoId });
+  const days = groupActivityByDay(filtered, controller.todayDate());
   return (
     <div className="ip-activity">
-      <h3>Activity</h3>
-      <p className="muted">Every change to this initiative, with who made it and where it came from. You can undo your own changes to a field while the field still has the value you set.</p>
-      {message && <p role="status" className="notice">{message}</p>}
+      <PanelBlock n={1} tone="tint" title="Find a change" note={`${filtered.length} of ${events.length} ${events.length === 1 ? "change" : "changes"}`}>
+        <div className="ip-chips" role="group" aria-label="Where the change came from">
+          <button type="button" className="ip-chip" aria-pressed={via === ""} onClick={() => setVia("")}>All</button>
+          {sources.map((v) => <button key={v} type="button" className="ip-chip" aria-pressed={via === v} onClick={() => setVia(via === v ? "" : v)}>{v}</button>)}
+          <label className="ip-who">
+            <span className="visually-hidden">Who made the change</span>
+            <select value={whoId} onChange={(e) => setWhoId(e.target.value)} aria-label="Who made the change">
+              <option value="">Everyone</option>
+              {people.map((id) => <option key={id} value={id}>{id === "system" ? "The system" : whoLabel(id)}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="muted">Every change to this initiative, with who made it and where it came from. You can undo your own changes to a field while the field still has the value you set.</p>
+        {message && <p role="status" className="notice">{message}</p>}
+      </PanelBlock>
+      <div className="ip-block-head ip-all-head"><span className="ip-badge" aria-hidden="true">2</span><h3>Timeline</h3></div>
       {events.length === 0 && <p className="muted">Nothing has changed yet.</p>}
-      <ol className="ip-log">
-        {events.map((e) => {
-          const undo = canUndoActivity(e, me, row ? (row as Record<string, unknown>)[e.field] : null);
-          return (
-            <li key={`${e.id}`}>
-              <p>
-                <strong>{e.label}</strong>{" "}
-                {e.field === "deleted_at" ? null : e.kind === "changed" ? <>changed from {fmt(e, e.old)} to {fmt(e, e.new)}</> : e.kind === "added" ? <>added {e.detail}</> : <>removed {e.detail}</>}
-              </p>
-              <p className="muted">
-                {who(e.actorId)} · {e.via} · <time dateTime={e.at}>{new Date(e.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
-                {undo.ok && controller.canEdit && (EDITABLE_FIELDS.includes(e.field) || e.field === "effort_by_skill") && (
-                  <>
-                    {" · "}
-                    <button type="button" className="link-button" aria-label={`Undo the change to ${e.label}`} onClick={() => {
-                      const r = controller.restoreValue(itemId, e.field, e.new, e.old);
-                      setMessage(r.ok ? `Put ${e.label} back to ${fmt(e, e.old)}.` : r.error);
-                      setReload((n) => n + 1);
-                    }}>Undo</button>
-                  </>
-                )}
-              </p>
-            </li>
-          );
-        })}
-      </ol>
+      {events.length > 0 && filtered.length === 0 && <p className="muted">No change matches.</p>}
+      {days.map((d) => (
+        <PanelSection key={d.key} title={d.label} summary={[...new Set(d.events.map((e) => e.label))].slice(0, 3).join(", ")} filled={undefined} of={undefined}>
+          <ol className="ip-log">
+            {d.events.map((e) => {
+              const undo = canUndoActivity(e, me, row ? (row as Record<string, unknown>)[e.field] : null);
+              return (
+                <li key={`${e.id}`}>
+                  <p>
+                    <strong>{e.label}</strong>{" "}
+                    {e.field === "deleted_at" ? null : e.kind === "changed" ? <>changed from {fmt(e, e.old)} to {fmt(e, e.new)}</> : e.kind === "added" ? <>added {e.detail}</> : <>removed {e.detail}</>}
+                  </p>
+                  <p className="muted">
+                    {whoLabel(e.actorId)} · {e.via} · <time dateTime={e.at}>{new Date(e.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
+                    {undo.ok && controller.canEdit && (EDITABLE_FIELDS.includes(e.field) || e.field === "effort_by_skill") && (
+                      <>
+                        {" · "}
+                        <button type="button" className="link-button" aria-label={`Undo the change to ${e.label}`} onClick={() => {
+                          const r = controller.restoreValue(itemId, e.field, e.new, e.old);
+                          setMessage(r.ok ? `Put ${e.label} back to ${fmt(e, e.old)}.` : r.error);
+                          setReload((n) => n + 1);
+                        }}>Undo</button>
+                      </>
+                    )}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        </PanelSection>
+      ))}
     </div>
   );
 }

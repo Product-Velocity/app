@@ -17,7 +17,7 @@ const CATEGORY = { new: "to do", indeterminate: "in progress", done: "done" } as
  * On top: add keys, filter by type and status. Check, Copy links and Remove work on the selected rows, or on every row shown when none is selected,
  * and each epic row has its own Check and Remove. Nothing is written to Jira here: Sync with Jira links (or, in a read only project, reads) the epics.
  */
-export function JiraEpicsGrid({ controller, itemId, readOnly = false, tree, treeError, total, closed }: {
+export function JiraEpicsGrid({ controller, itemId, readOnly = false, tree, treeError, total, closed, hideHeading = false, hideCounts = false }: {
   controller: PortfolioController; itemId: string;
   /** The project is read only for Jira (issue #656): the keys are read, never written. */
   readOnly?: boolean;
@@ -25,6 +25,8 @@ export function JiraEpicsGrid({ controller, itemId, readOnly = false, tree, tree
   tree: JiraTreeRow[] | null; treeError?: string | null;
   /** Delivery progress of the initiative (read only projects), counted at the lowest level. */
   total?: number | null; closed?: number;
+  /** The tab already has the heading, or the numbers (tiles) above: leave them out here (issue #794). */
+  hideHeading?: boolean; hideCounts?: boolean;
 }) {
   useStatus(controller);
   const [requests, setRequests] = useState<JiraEpicRequestRow[] | null>(null);
@@ -116,7 +118,7 @@ export function JiraEpicsGrid({ controller, itemId, readOnly = false, tree, tree
 
   return (
     <section className="eg" aria-label="Jira epics of this initiative">
-      <h4>Jira epics{listed > 0 ? ` (${listed} listed)` : ""}</h4>
+      {!hideHeading && <h4>Jira epics{listed > 0 ? ` (${listed} listed)` : ""}</h4>}
       <details className="eg-help">
         <summary>How this works</summary>
         {readOnly
@@ -140,7 +142,7 @@ export function JiraEpicsGrid({ controller, itemId, readOnly = false, tree, tree
       <p role="status" className={message ? "notice" : "visually-hidden"}>{message}</p>
 
       {treeError && <p role="alert" className="pf-error">Could not load the issues: {treeError}</p>}
-      {!treeError && tree && tree.length > 0 && (
+      {!hideCounts && !treeError && tree && tree.length > 0 && (
         <p>
           <strong>{epics.length} {epics.length === 1 ? "epic" : "epics"}</strong> · <strong>{children} child {children === 1 ? "issue" : "issues"}</strong>
           {total != null ? <> · <strong>{closed ?? 0} of {total}</strong> done (counted at the lowest level; a done issue means the build is progressing, not that the initiative is complete)</> : null}
