@@ -11,7 +11,7 @@ import { PanelBlock, PanelSection, useLocalPref } from "./panel-section";
 const MOVED_TO_SPEC = ["screenshots", "artifacts", "documents", "ready_for_build", "ready_for_build_by", "agent_ready"];
 /** Shown on the Jira or GitHub tab, so not repeated here. */
 /** Edited in the top bar of the panel. */
-const MOVED_TO_HEADER = ["initiative_name", "initiative_group"];
+const MOVED_TO_HEADER = ["initiative_name", "theme"];
 const MOVED_TO_TRACKER = ["issues_closed", "issues_total", "planned_scope", "tracker_ownership"];
 /** The few text fields that explain the initiative: shown under Quick edit so they read first. */
 const BRIEF_KEYS = ["hypothesis", "kr_metric", "dependencies_blockers"];

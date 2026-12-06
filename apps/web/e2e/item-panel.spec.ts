@@ -88,7 +88,7 @@ test.describe("opening, closing and moving", () => {
     await expect(panel(page).locator(".ip-rank")).toContainText("globally");
     await title(page).fill("");
     await title(page).press("Enter");
-    await expect(panel(page).getByRole("alert")).toContainText("needs a name");
+    await expect(panel(page).locator(".ip-head").getByRole("alert")).toContainText("needs a name");
   });
 
   test("typing J or K in a field does not move; the panel opens from a shared address", async ({ page }) => {
@@ -113,16 +113,16 @@ test.describe("fields", () => {
     for (const g of ["What", "Who", "Why", "Decision", "When", "Delivery", "Outcomes"]) expect(groups).toContain(g);
     await reveal(page, "Delivery");
     await expect(field(page, "status")).toContainText("From GitHub");
-    await expect(field(page, "status")).toContainText("Change it on the GitHub issue");
+    await expect(field(page, "status").locator(".pf-info")).toHaveAttribute("data-tip", /Change it on the GitHub issue/); // help texts are tooltips
     await reveal(page, "Why");
     await expect(field(page, "value_weighted")).toContainText("Calculated");
-    await expect(field(page, "value_weighted")).toContainText("calculated from other fields");
+    await expect(field(page, "value_weighted").locator(".pf-info")).toHaveAttribute("data-tip", /calculated from other fields/);
     await reveal(page, "Outcomes");
     await expect(field(page, "outcome_verdict")).toContainText("Arrives in phase 7");
-    // every dictionary field is in the Overview except Screenshots and Artifacts, which are on the Spec tab (issue #325). The count follows the dictionary
+    // every dictionary field is in the Overview except the ones that have a better place (issues #325, #794). The count follows the dictionary
     // (docs/reference/item-fields.csv) instead of a number written here, so adding a field does not break this test; a field the panel shows in two places counts once.
     const dictionary = readFileSync("../../docs/reference/item-fields.csv", "utf8").trim().split(/\r?\n/).length - 1;
-    await expect.poll(async () => new Set(await panel(page).locator("[data-field]").evaluateAll((e) => e.map((x) => x.getAttribute("data-field")))).size).toBe(dictionary - 2);
+    await expect.poll(async () => new Set(await panel(page).locator("[data-field]").evaluateAll((e) => e.map((x) => x.getAttribute("data-field")))).size).toBe(dictionary - 12); // not repeated here: Screenshots, Artifacts, Documents and the Ready for Build fields (Spec tab), the issue counts, Planned Scope and Tracker Ownership (Jira and GitHub tabs), the name and the group (top bar)
   });
 
   test("a value typed in the panel appears in the grid at once, and Ctrl+Z undoes it", async ({ page }) => {
@@ -183,7 +183,7 @@ test.describe("fields", () => {
     const name = title(page);
     await name.fill("");
     await name.press("Enter");
-    await expect(panel(page).getByRole("alert")).toContainText("needs a name");
+    await expect(panel(page).locator(".ip-head").getByRole("alert")).toContainText("needs a name");
   });
 
   test("Initiative Group is an open list in the panel: a new name is created, with a look-alike hint", async ({ page }) => {
