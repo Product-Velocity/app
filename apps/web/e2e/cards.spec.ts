@@ -62,7 +62,7 @@ test.describe("the board", () => {
   test("the initiative ID opens the card panel, and the ⋯ menu offers Open, Move… and Copy link", async ({ page }) => {
     await open(page, "n=12&by=moscow");
     await card(page, "item-2").locator(".kc-id").click();
-    await expect(page.getByTestId("item-panel")).toContainText("Initiative number 2");
+    await expect(page.getByTestId("item-panel").getByRole("textbox", { name: "Initiative Name" })).toHaveValue(/Initiative number 2/);
     await page.keyboard.press("Escape");
     await card(page, "item-3").getByRole("button", { name: "Actions for R-03" }).click();
     const menu = page.getByRole("menu", { name: "Actions for R-03" });
