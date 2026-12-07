@@ -4,7 +4,7 @@ import {
   bulkEditReason, isOpenList, OPEN_LIST_FIELDS, openListValues, resolveGroup, canDeleteItem, placeRestored, type Edit, type EditableField, type Entry, type NewItemValues,
 } from "@pv/domain";
 import type { PortfolioDataSource, SaveResult } from "./data-source";
-import { findPerson, parsePersonInput } from "@pv/domain";
+import { findPerson, parsePersonInput, type JiraStatusRecord } from "@pv/domain";
 import type { GridItem, Lookups, LookupPerson, LoadedItem, IssueTreeRow, JiraEpicRequestRow, JiraTreeRow } from "./types";
 import { peopleOf, personName } from "./people";
 
@@ -657,6 +657,13 @@ export class PortfolioController {
   }
   issueTree(itemId: string): Promise<IssueTreeRow[]> { return this.source.loadIssueTree(itemId); }
   jiraTree(itemId: string): Promise<JiraTreeRow[]> { return this.source.loadJiraTree(itemId); }
+  /** Who moved the linked Jira issue, and its children, to which status: Jira's own history, to name the person behind a tracker change in the activity. */
+  async jiraStatusHistory(itemId: string, since: string): Promise<{ records: JiraStatusRecord[]; issueKey: string | null; children: string[] }> {
+    const issueKey = this.lookups.jira?.links[itemId]?.issueKey ?? null;
+    if (!issueKey) return { records: [], issueKey: null, children: [] };
+    const children = (await this.source.loadJiraTree(itemId)).map((r) => r.key);
+    return { records: await this.source.loadJiraStatusChanges([issueKey, ...children], since), issueKey, children };
+  }
   jiraEpicRequests(itemId: string): Promise<JiraEpicRequestRow[]> { return this.source.loadJiraEpicRequests(itemId); }
   /** Ask for epics to go under this initiative's Jira issue at the next confirmed Sync. Nothing is written to Jira. */
   async requestJiraEpics(itemId: string, keys: string[]) {

@@ -1,4 +1,4 @@
-import { applyMove, type CrowdRow, type RankDecision, columnOnItems, emptyRelated, FIELD_BY_KEY, type ActivityRow, type EditableField, type RelatedField, type RelatedValues } from "@pv/domain";
+import { applyMove, type CrowdRow, type RankDecision, columnOnItems, emptyRelated, FIELD_BY_KEY, type ActivityRow, type JiraStatusRecord, type EditableField, type RelatedField, type RelatedValues } from "@pv/domain";
 import type { BatchResult, CreateManyResult, NewItem, PortfolioDataSource, RestoreResult, SaveResult } from "./data-source";
 import type { IssueTreeRow, JiraEpicRequestRow, JiraTreeRow, LoadedItem, LookupPerson, TrashedItem } from "./types";
 
@@ -111,6 +111,9 @@ export class MemoryDataSource implements PortfolioDataSource {
   }
   trees = new Map<string, IssueTreeRow[]>();
   jiraTrees = new Map<string, JiraTreeRow[]>();
+  /** Jira's status history in the test page. */
+  jiraStatusChanges: JiraStatusRecord[] = [];
+  async loadJiraStatusChanges(issueKeys: string[]): Promise<JiraStatusRecord[]> { await this.pause(); return this.jiraStatusChanges.filter((r) => issueKeys.includes(r.issue_key)).map((r) => ({ ...r })); }
   async loadJiraTree(itemId: string): Promise<JiraTreeRow[]> { await this.pause(); return (this.jiraTrees.get(itemId) ?? []).map((r) => ({ ...r })); }
   async loadIssueTree(itemId: string): Promise<IssueTreeRow[]> { await this.pause(); return (this.trees.get(itemId) ?? []).map((r) => ({ ...r })); }
   /** Epic requests per item in the test page (the database refuses a key another initiative wants; the fake does too). */

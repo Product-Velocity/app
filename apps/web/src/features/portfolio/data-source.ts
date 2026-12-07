@@ -1,4 +1,4 @@
-import type { ActivityRow, CrowdRow, RankDecision, EditableField, RelatedField, RelatedValues } from "@pv/domain";
+import type { ActivityRow, JiraStatusRecord, CrowdRow, RankDecision, EditableField, RelatedField, RelatedValues } from "@pv/domain";
 import type { NewItemValues } from "@pv/domain";
 import type { IssueTreeRow, JiraEpicRequestRow, JiraTreeRow, LoadedItem, LookupPerson, TrashedItem } from "./types";
 
@@ -53,6 +53,8 @@ export interface PortfolioDataSource {
   loadIssueTree(itemId: string): Promise<IssueTreeRow[]>;
   /** The children and sub-tasks of the Jira issue the initiative is linked to (empty until the first read, or before the database has the table). */
   loadJiraTree(itemId: string): Promise<JiraTreeRow[]>;
+  /** Jira's own history of status moves for these issues since a time (who moved what). An unreadable table reads as empty. */
+  loadJiraStatusChanges(issueKeys: string[], since: string): Promise<JiraStatusRecord[]>;
   /** The epics asked for under this initiative's Jira issue (all states; empty before the database has the table). */
   loadJiraEpicRequests(itemId: string): Promise<JiraEpicRequestRow[]>;
   /** Asks for epics (Jira keys, any project) to go under this initiative's Jira issue at the next confirmed Sync. Writes nothing to Jira. Returns the keys newly asked for. */

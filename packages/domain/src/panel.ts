@@ -69,6 +69,10 @@ export type ActivityEvent = {
   detail?: string;
 };
 
+/** Fields the system sets on every sync or save. They are real changes, but they are noise next to the one that caused them, so a burst folds them away. */
+export const SYSTEM_FIELDS: ReadonlySet<string> = new Set(["status_changed_at", "last_edited_by", "last_edited_at", "last_synced_at"]);
+const LABEL_OVERRIDE: Readonly<Record<string, string>> = { last_synced_at: "Last synced" };
+
 const HOUSEKEEPING = new Set(["id", "tenant_id", "created_at", "created_by", "created_via", "updated_at", "item_id", "deleted_by"]);
 const RELATED_FIELD: Record<string, (data: Record<string, unknown>) => string> = {
   item_tags: (d) => ({ tag: "tags", target_scope: "target_scope", live_scope: "live_scope", segment: "target_segments" }[String(d.kind)] ?? "tags"),
@@ -101,7 +105,7 @@ export function activityEvents(rows: readonly ActivityRow[]): ActivityEvent[] {
         out.push({ id: r.id, at: r.at, actorId: r.actorId, via: r.via, entity: "items", entityId: r.entityId, kind: "changed", field: key, label: r.new ? "Moved to the Trash" : "Restored from the Trash", old: r.old, new: r.new });
         continue;
       }
-      out.push({ id: r.id, at: r.at, actorId: r.actorId, via: r.via, entity: "items", entityId: r.entityId, kind: "changed", field: key, label: FIELD_BY_KEY[key]?.name ?? r.field, old: r.old, new: r.new });
+      out.push({ id: r.id, at: r.at, actorId: r.actorId, via: r.via, entity: "items", entityId: r.entityId, kind: "changed", field: key, label: FIELD_BY_KEY[key]?.name ?? LABEL_OVERRIDE[r.field] ?? r.field, old: r.old, new: r.new });
     } else if (RELATED_FIELD[r.entity]) {
       const k = `${r.entity}|${r.entityId}|${r.at}`;
       related.set(k, [...(related.get(k) ?? []), r]);
@@ -131,4 +135,23 @@ export function canUndoActivity(e: Pick<ActivityEvent, "kind" | "entity" | "fiel
   const same = (a: unknown, b: unknown) => a === b || (a == null && b == null) || JSON.stringify(a) === JSON.stringify(b);
   if (!same(current, e.new)) return { ok: false, reason: "The value has changed since. Undo the newer change first." };
   return { ok: true };
+}
+
+// ------------------------------------------------------------------ bursts
+/** The changes one save or one sync run made together: same source, same person, within a couple of seconds. The causing changes read first; the system's own housekeeping is folded. */
+export type ActivityBurst = { key: string; at: string; via: string; actorId: string | null; events: ActivityEvent[]; system: ActivityEvent[] };
+const BURST_MS = 2_000;
+export function groupBursts<T extends ActivityEvent>(events: readonly T[]): Array<Omit<ActivityBurst, "events" | "system"> & { events: T[]; system: T[] }> {
+  const groups: T[][] = [];
+  for (const e of events) {
+    const last = groups[groups.length - 1];
+    const head = last?.[0];
+    if (last && head && head.via === e.via && head.actorId === e.actorId && head.entity === "items" && e.entity === "items" && Math.abs(Date.parse(head.at) - Date.parse(e.at)) <= BURST_MS) last.push(e);
+    else groups.push([e]);
+  }
+  return groups.map((g) => {
+    const rest = g.filter((e) => !SYSTEM_FIELDS.has(e.field));
+    const fold = g.length > 1 && rest.length > 0;
+    return { key: String(g[0]!.id), at: g[0]!.at, via: g[0]!.via, actorId: g[0]!.actorId, events: fold ? rest : g, system: fold ? g.filter((e) => SYSTEM_FIELDS.has(e.field)) : [] };
+  });
 }

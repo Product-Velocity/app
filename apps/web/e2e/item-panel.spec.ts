@@ -411,6 +411,28 @@ test.describe("tabs", () => {
   });
 });
 
+test.describe("Activity clarity (issue #794)", () => {
+  test("a sync's change reads first with status pills, and the system's own fields fold away", async ({ page }) => {
+    await open(page, "n=40&item=R-01");
+    await page.evaluate(() => {
+      const src = (window as unknown as { __pv: { source: { activity: Record<string, unknown>[] } } }).__pv.source;
+      const at = new Date().toISOString();
+      const row = (id: number, field: string, o: unknown, n: unknown) => ({ id, at, entity: "items", entityId: "item-1", field, old: o, new: n, actorId: null, via: "system" });
+      src.activity.unshift(row(9001, "last_synced_at", "2026-11-24T20:56:22Z", at), row(9002, "last_edited_by", "u1", null), row(9003, "status_changed_at", "2026-11-24", "2026-12-05"), row(9004, "status", "In progress", "Done"));
+    });
+    await panel(page).getByRole("tab", { name: "Activity" }).click();
+    const log = panel(page).locator(".ip-log");
+    await expect(log).toContainText("Build Status changed from");
+    await expect(log.locator(".pill", { hasText: "Done" }).first()).toBeVisible();
+    await expect(log.locator(".pill", { hasText: "In progress" }).first()).toBeVisible();
+    const more = log.locator("details.ip-burst-more summary");
+    await expect(more).toHaveText("+3 system fields");
+    await more.click();
+    await expect(log).toContainText("Last synced changed from");
+    await expect(log).not.toContainText("last_synced_at");
+  });
+});
+
 test.describe("roles", () => {
   test("view-only roles read everything and can edit nothing", async ({ page }) => {
     await open(page, "n=40&item=R-01&role=viewer");
