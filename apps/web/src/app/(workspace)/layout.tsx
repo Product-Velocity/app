@@ -13,6 +13,7 @@ import { canEditItems } from "@pv/domain";
 import { PlatformBanner } from "@/components/platform-banner";
 import { DemoBanner } from "@/components/demo-banner";
 import { LoadErrorNotice } from "@/components/load-error";
+import { PerfTracker } from "@/components/perf-tracker";
 import { LastLocationTracker, UserPrefsProvider } from "@/components/user-prefs";
 import { followedFromMetadata, lastLocationFromMetadata, panelWidthFromMetadata, textSizeFromMetadata } from "@/lib/user-prefs";
 import { FollowProvider } from "@/features/phone/follow";
@@ -24,23 +25,27 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     requestedUx(),
   ]);
   const staleLogin = !active.platform && loginIsStale(active.lastLoginAt);
-  const [{ data: projects }, platformAdmin, { data: brandData }, brandPlan] = await Promise.all([
+  const adminOpensRequests = active.role === "admin" && !active.platform;
+  // one batch: the header's counts used to be read after this one, one after the other
+  const [{ data: projects }, platformAdmin, { data: brandData }, brandPlan, requestedRes, decisionsRes] = await Promise.all([
     supabase.from("projects").select("id, name").eq("tenant_id", active.tenantId).order("name"),
     isPlatformAdmin(supabase),
     supabase.from("workspace_brand").select("status, use_in_app, primary_color, accent_color, display_name, logo_path, public_token").eq("tenant_id", active.tenantId).maybeSingle(),
     brandUse(supabase, active.tenantId),
+    // admins are alerted in the app when people have asked to join (FR-2.2); the email goes out when the request is made
+    adminOpensRequests
+      ? supabase.from("tenant_members").select("id", { count: "exact", head: true }).eq("tenant_id", active.tenantId).eq("status", "requested")
+      : Promise.resolve(null),
+    // gate requests waiting for a decision: the number on the Decisions tab (fast count on the open-request index)
+    supabase.from("gate_reviews").select("id", { count: "exact", head: true }).eq("tenant_id", active.tenantId).eq("kind", "decision").is("decided_at", null).is("withdrawn_at", null),
     // last login is per account (R-111): opening an account records it, at most once a minute
     staleLogin ? supabase.rpc("touch_membership_login", { p_tenant: active.tenantId }) : Promise.resolve(null),
   ]);
   const brandAllowed = brandPlan.app; // the plan lets this workspace use its brand in the interface
   const brandVars = appBrandVarsFor((brandData as AppBrandRow | null) ?? null, brandAllowed);
   const brandHeader = appBrandHeaderFor((brandData as AppBrandHeaderRow | null) ?? null, brandAllowed, active.tenantName);
-  // admins are alerted in the app when people have asked to join (FR-2.2); the email goes out when the request is made
-  const requested = active.role === "admin" && !active.platform
-    ? (await supabase.from("tenant_members").select("id", { count: "exact", head: true }).eq("tenant_id", active.tenantId).eq("status", "requested")).count ?? 0
-    : 0;
-  // gate requests waiting for a decision: the number on the Decisions tab (fast count on the open-request index)
-  const decisionsWaiting = (await supabase.from("gate_reviews").select("id", { count: "exact", head: true }).eq("tenant_id", active.tenantId).eq("kind", "decision").is("decided_at", null).is("withdrawn_at", null)).count ?? 0;
+  const requested = requestedRes?.count ?? 0;
+  const decisionsWaiting = decisionsRes.count ?? 0;
   const shellStyle: React.CSSProperties = {
     zoom: textSizeFromMetadata(user.user_metadata) / 100,
     ["--text-zoom" as string]: textSizeFromMetadata(user.user_metadata) / 100,
@@ -51,6 +56,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     <SupabaseWorkspaceProvider key={active.tenantId} tenantId={active.tenantId} userId={user.id} projects={(projects ?? []) as { id: string; name: string }[]} canEdit={canEditItems(active.role)} canAdmin={active.role === "admin"} isDemo={active.isDemoAccount}>
     <UserPrefsProvider panelWidth={panelWidthFromMetadata(user.user_metadata)}>
     <FollowProvider initial={followedFromMetadata(user.user_metadata, active.tenantId)} save={saveFollowed}>
+    <PerfTracker />
     <LastLocationTracker initial={lastLocationFromMetadata(user.user_metadata, active.tenantId)} />
     <DatePrefs format={profileFromMetadata(user.user_metadata).dateFormat} />
     <div className="shell" data-ux={uxVersion} style={shellStyle}>

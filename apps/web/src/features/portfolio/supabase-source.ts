@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { epicsStatusOf, FIELDS, crowdFields, latestCrowd, toCrowdRow, toRankDecision, type CrowdRow, type DocKind, type RankDecision, FIELD_BY_KEY, KEY_BY_COLUMN, columnOnItems, emptyRelated, lastSyncedAt, localToday, scheduleVariancePp, syncedWith, trackerOwnership, trackerStatusOf, type SyncLink, type ActivityRow, type JiraStatusRecord, type EditableField, type Link, type RelatedField, type RelatedValues } from "@pv/domain";
 import type { BatchResult, CreateManyResult, NewItem, PortfolioDataSource, RestoreResult, SaveResult } from "./data-source";
+import { perfStep } from "@/lib/perf";
 import { lightTree, type LightIssue } from "@/lib/atlassian/light-tree";
 import type { IssueTreeRow, JiraEpicRequestRow, JiraTreeRow, LoadedItem, LookupPerson, TrashedItem } from "./types";
 
@@ -53,7 +54,30 @@ export class SupabaseDataSource implements PortfolioDataSource {
   }
 
   async loadItems(): Promise<LoadedItem[]> {
-    const rows = await this.fetchAll<Record<string, unknown>>("items", "*", ["stack_rank", "id"], true);
+    // Every table the grid needs is asked for at once: the requests do not depend on each other, only the joining below does.
+    // (They used to run one after another, so the load took the sum of about fourteen round trips instead of the slowest one.)
+    // Each request is timed under a step name for the load-time readout (lib/perf.ts).
+    const projectsRead = perfStep("projects", this.fetchAll<{ id: string; github_board: { title?: unknown } | null }>("projects", "id,github_board"))
+      .then((r) => ({ ok: true as const, rows: r }), (e: unknown) => ({ ok: false as const, error: e }));
+    const [rows, computed, tagRows, attachmentRows, relationRows, teamRows, itemTeamRows, directoryRes, memberRows, githubRows, jiraRows, epicRows, crowdRows] = await Promise.all([
+      perfStep("items", this.fetchAll<Record<string, unknown>>("items", "*", ["stack_rank", "id"], true)),
+      // calculated fields (view items_computed)
+      perfStep("computed", this.fetchAll<Record<string, unknown>>("items_computed", ["id", ...COMPUTED_KEYS].join(","))),
+      // multi-value fields from the related tables, shown as text until the item panel exists
+      perfStep("tags", this.fetchAll<{ item_id: string; kind: string; value: string }>("item_tags", "item_id,kind,value", ["item_id", "value"])),
+      perfStep("attachments", this.fetchAll<{ item_id: string; kind: string; name: string; url: string | null }>("item_attachments", "item_id,kind,name,url")),
+      perfStep("relations", this.fetchAll<{ item_id: string; related_item_id: string; kind: "depends_on" | "related_to" }>("item_relations", "item_id,related_item_id,kind")),
+      perfStep("teams", this.fetchAll<{ id: string; name: string }>("teams", "id,name")),
+      perfStep("item_teams", this.fetchAll<{ item_id: string; team_id: string }>("item_teams", "item_id,team_id")),
+      perfStep("directory", this.client.rpc("tenant_directory", { p_tenant: this.tenantId })),
+      perfStep("members", this.fetchAll<{ user_id: string; github_username: string | null }>("tenant_members", "user_id,github_username")),
+      // Last Synced and Synced With: derived from the GitHub link of each initiative
+      perfStep("github_links", this.fetchAll<{ item_id: string; mode: "push" | "follow"; repo_full_name: string; issue_number: number | null; sync_state: "pending" | "synced" | "error"; last_pushed_at: string | null; gh_synced_at: string | null; project_item_id: string | null; gh_assignees: string[] | null; gh_state: string | null }>("item_github_links", "item_id,mode,repo_full_name,issue_number,sync_state,last_pushed_at,gh_synced_at,project_item_id,gh_assignees,gh_state", ["item_id"])),
+      perfStep("jira_links", this.fetchAll<{ item_id: string; mode: "push" | "follow"; issue_key: string; sync_checked_at: string | null; jira_updated_at: string | null; jira_status: string | null; issue_level: number | null }>("item_jira_links", "item_id,mode,issue_key,sync_checked_at,jira_updated_at,jira_status,issue_level")),
+      perfStep("jira_epics", this.loadJiraEpicStatuses()),
+      // what the crowd said (closed alignment sessions)
+      perfStep("crowd", this.loadCrowd()),
+    ]);
     const items = new Map<string, Record<string, unknown>>();
     const syncMark = new Map<string, string | null>(); // items.last_synced_at: set when GitHub's changes were applied to the item
     for (const r of rows) {
@@ -68,72 +92,64 @@ export class SupabaseDataSource implements PortfolioDataSource {
       items.set(String(r.id), item);
     }
 
-    // calculated fields (view items_computed)
-    const computed = await this.fetchAll<Record<string, unknown>>("items_computed", ["id", ...COMPUTED_KEYS].join(","));
     for (const c of computed) {
       const item = items.get(String(c.id));
       if (!item) continue;
       for (const k of COMPUTED_KEYS) item[k] = c[k] === null || c[k] === undefined ? null : NUMERIC.has(k) ? asNumber(c[k]) : c[k];
     }
 
-    // multi-value fields from the related tables, shown as text until the item panel exists
     const code = (id: unknown) => String((items.get(String(id)) ?? {}).item_code ?? "");
     const add = (map: Map<string, string[]>, id: unknown, text: string) => {
       const k = String(id);
       map.set(k, [...(map.get(k) ?? []), text]);
     };
     const tags = new Map<string, Map<string, string[]>>();
-    for (const t of await this.fetchAll<{ item_id: string; kind: string; value: string }>("item_tags", "item_id,kind,value", ["item_id", "value"])) {
+    for (const t of tagRows) {
       if (!tags.has(t.kind)) tags.set(t.kind, new Map());
       add(tags.get(t.kind)!, t.item_id, t.value);
     }
     const links = new Map<string, string[]>();
     const files = new Map<string, string[]>();
-    for (const a of await this.fetchAll<{ item_id: string; kind: string; name: string; url: string | null }>("item_attachments", "item_id,kind,name,url")) {
+    for (const a of attachmentRows) {
       if (a.kind === "link") add(links, a.item_id, a.name ? `${a.name} (${a.url})` : String(a.url));
       else add(files, a.item_id, a.name);
     }
     const rel = { depends_on: new Map<string, string[]>(), related_to: new Map<string, string[]>() };
-    for (const r of await this.fetchAll<{ item_id: string; related_item_id: string; kind: "depends_on" | "related_to" }>("item_relations", "item_id,related_item_id,kind")) add(rel[r.kind], r.item_id, code(r.related_item_id));
+    for (const r of relationRows) add(rel[r.kind], r.item_id, code(r.related_item_id));
     const teamNames = new Map<string, string>();
-    for (const t of await this.fetchAll<{ id: string; name: string }>("teams", "id,name")) teamNames.set(t.id, t.name);
+    for (const t of teamRows) teamNames.set(t.id, t.name);
     const teams = new Map<string, string[]>();
-    for (const t of await this.fetchAll<{ item_id: string; team_id: string }>("item_teams", "item_id,team_id")) add(teams, t.item_id, teamNames.get(t.team_id) ?? "unknown team");
+    for (const t of itemTeamRows) add(teams, t.item_id, teamNames.get(t.team_id) ?? "unknown team");
 
     // Assignees: the people assigned here (their emails) and the GitHub logins on the issue that nobody is matched to
     const ghLogins = new Map<string, string[]>();
     const emails = new Map<string, string>();
-    const { data: directory } = await this.client.rpc("tenant_directory", { p_tenant: this.tenantId });
-    for (const d of (directory ?? []) as { user_id: string; email: string }[]) emails.set(d.user_id, d.email);
-    const usernames = new Set((await this.fetchAll<{ user_id: string; github_username: string | null }>("tenant_members", "user_id,github_username")).map((m) => m.github_username?.toLowerCase()).filter((u): u is string => !!u));
+    for (const d of (directoryRes.data ?? []) as { user_id: string; email: string }[]) emails.set(d.user_id, d.email);
+    const usernames = new Set(memberRows.map((m) => m.github_username?.toLowerCase()).filter((u): u is string => !!u));
 
-    // Last Synced and Synced With: derived from the GitHub link of each initiative
     const syncLinks = new Map<string, SyncLink>();
     const aboveEpic = new Set<string>();
     const ghState = new Map<string, string | null>(), jiraStatus = new Map<string, string | null>(); // Tracker Status: the tracker's own words
-    for (const l of await this.fetchAll<{ item_id: string; mode: "push" | "follow"; repo_full_name: string; issue_number: number | null; sync_state: "pending" | "synced" | "error"; last_pushed_at: string | null; gh_synced_at: string | null; project_item_id: string | null; gh_assignees: string[] | null; gh_state: string | null }>("item_github_links", "item_id,mode,repo_full_name,issue_number,sync_state,last_pushed_at,gh_synced_at,project_item_id,gh_assignees,gh_state", ["item_id"])) {
+    for (const l of githubRows) {
       if (l.gh_assignees?.length) ghLogins.set(l.item_id, l.gh_assignees);
       ghState.set(l.item_id, l.gh_state);
       syncLinks.set(l.item_id, { mode: l.mode, repo: l.repo_full_name, issueNumber: l.issue_number, syncState: l.sync_state, lastPushedAt: l.last_pushed_at, ghSyncedAt: l.gh_synced_at, hasBoardItem: Boolean(l.project_item_id) });
     }
     // An initiative linked to a Jira issue (and not to GitHub: an initiative has one tracker) shows the Jira key, who owns it and when it was last synced
-    for (const l of await this.fetchAll<{ item_id: string; mode: "push" | "follow"; issue_key: string; sync_checked_at: string | null; jira_updated_at: string | null; jira_status: string | null; issue_level: number | null }>("item_jira_links", "item_id,mode,issue_key,sync_checked_at,jira_updated_at,jira_status,issue_level")) {
+    for (const l of jiraRows) {
       jiraStatus.set(l.item_id, l.jira_status);
       if ((l.issue_level ?? 0) >= 2) aboveEpic.add(l.item_id); // a Jira Initiative: its epics drive the build, so they also drive Tracker Status
       if (!syncLinks.has(l.item_id)) syncLinks.set(l.item_id, { tracker: "jira", issueKey: l.issue_key, mode: l.mode, repo: "", issueNumber: null, syncState: "synced", lastPushedAt: l.sync_checked_at, ghSyncedAt: null, hasBoardItem: false });
     }
     // an initiative of a read-only Jira project has no Jira issue, only the epics read from the ones listed on it (item_jira_tree, level 1): its Tracker Status says how many are done
     const epicCats = new Map<string, ("new" | "indeterminate" | "done" | null)[]>();
-    try {
-      for (let from = 0; ; from += PAGE_SIZE) {
-        const { data, error } = await this.client.from("item_jira_tree").select("item_id, status_category").eq("tenant_id", this.tenantId).eq("level", 1).order("item_id").order("issue_key").range(from, from + PAGE_SIZE - 1);
-        if (error) break; // no table yet, or a failed read: Tracker Status stays as it was
-        for (const r of (data ?? []) as { item_id: string; status_category: string | null }[]) if (!jiraStatus.has(r.item_id) || aboveEpic.has(r.item_id)) epicCats.set(r.item_id, [...(epicCats.get(r.item_id) ?? []), r.status_category === "new" || r.status_category === "indeterminate" || r.status_category === "done" ? r.status_category : null]);
-        if (!data || data.length < PAGE_SIZE) break;
-      }
-    } catch { /* leave Tracker Status as it was */ }
+    for (const r of epicRows) if (!jiraStatus.has(r.item_id) || aboveEpic.has(r.item_id)) epicCats.set(r.item_id, [...(epicCats.get(r.item_id) ?? []), r.status_category === "new" || r.status_category === "indeterminate" || r.status_category === "done" ? r.status_category : null]);
     const boardTitle = new Map<string, string>();
-    if (syncLinks.size > 0) for (const p of await this.fetchAll<{ id: string; github_board: { title?: unknown } | null }>("projects", "id,github_board")) if (typeof p.github_board?.title === "string") boardTitle.set(p.id, p.github_board.title);
+    const projectsDone = await projectsRead; // read in parallel above; a failed read matters only when something is linked, as before
+    if (syncLinks.size > 0) {
+      if (!projectsDone.ok) throw projectsDone.error;
+      for (const p of projectsDone.rows) if (typeof p.github_board?.title === "string") boardTitle.set(p.id, p.github_board.title);
+    }
 
     const today = localToday().toISOString().slice(0, 10);
     for (const [id, item] of items) {
@@ -161,12 +177,26 @@ export class SupabaseDataSource implements PortfolioDataSource {
       item.related_to = (rel.related_to.get(id) ?? []).join("; ") || null;
       item.contributing_teams = (teams.get(id) ?? []).join(", ") || null;
     }
-    // what the crowd said (closed alignment sessions): the latest result of each initiative fills the four Crowd columns
-    for (const [id, r] of latestCrowd(await this.loadCrowd())) {
+    // the latest crowd result of each initiative fills the four Crowd columns
+    for (const [id, r] of latestCrowd(crowdRows)) {
       const item = items.get(id);
       if (item) Object.assign(item, crowdFields(r));
     }
     return [...items.values()] as unknown as LoadedItem[];
+  }
+
+  /** The status category of each epic read from Jira (item_jira_tree, level 1), page by page. A missing table or a failed read keeps what was read so far: Tracker Status then stays as it was. */
+  private async loadJiraEpicStatuses(): Promise<{ item_id: string; status_category: string | null }[]> {
+    const out: { item_id: string; status_category: string | null }[] = [];
+    try {
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await this.client.from("item_jira_tree").select("item_id, status_category").eq("tenant_id", this.tenantId).eq("level", 1).order("item_id").order("issue_key").range(from, from + PAGE_SIZE - 1);
+        if (error) break;
+        out.push(...((data ?? []) as { item_id: string; status_category: string | null }[]));
+        if (!data || data.length < PAGE_SIZE) break;
+      }
+    } catch { /* leave Tracker Status as it was */ }
+    return out;
   }
 
   async addPerson(firstName: string, lastName: string | null, email: string | null): Promise<{ ok: true; person: LookupPerson } | { ok: false; error: string }> {

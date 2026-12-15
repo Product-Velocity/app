@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/browser";
+import { perfLoadReady, perfLoadStart, sendPerfEntry } from "@/lib/perf";
+import { stripAccountPath } from "@/lib/account-path";
 import { PortfolioController } from "./controller";
 import { supabaseJiraNewItems, supabaseNewItems } from "./new-items";
 import { PortfolioGrid } from "./portfolio-grid";
@@ -19,9 +21,14 @@ export function useWorkspaceController(tenantId: string, role: string, lookups: 
 
   useEffect(() => {
     let cancelled = false;
+    const startedAt = perfLoadStart();
     source
       .loadItems()
-      .then((items) => { if (!cancelled) setState({ kind: "ready", controller: new PortfolioController(source, items, lookups, role, undefined, undefined, undefined, userId) }); })
+      .then((items) => {
+        if (cancelled) return;
+        setState({ kind: "ready", controller: new PortfolioController(source, items, lookups, role, undefined, undefined, undefined, userId) });
+        sendPerfEntry(perfLoadReady(stripAccountPath(window.location.pathname).split("/")[1] ?? "other", startedAt, items.length)); // load times: lib/perf.ts
+      })
       .catch((e: Error) => { if (!cancelled) setState({ kind: "error", message: e.message }); });
     return () => { cancelled = true; };
   }, [source, lookups, role, userId, attempt]);
