@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -38,20 +39,30 @@ export async function requestedUx(): Promise<UxVersion> {
   return (await headers()).get(URL_UX_HEADER) === "v1" ? "v1" : "v2";
 }
 
+/**
+ * Who is signed in and whether 2FA is still due. The layout and the page both ask for it on every request, so it is read once per
+ * request (React cache) instead of twice: each read is a round trip to Supabase Auth. Redirects stay in requireUser.
+ */
+const readSession = cache(async () => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return { supabase, user: null, needsMfa: false as const };
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  return { supabase, user: data.user, needsMfa: Boolean(aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") };
+});
+
 /** Signed-in user (validated with Supabase) who has completed 2FA if they enrolled. */
 export async function requireUser(nextPath: string) {
   const ux = await requestedUx();
   const targetNext = nextPath === "/app" && ux === "v1" ? "/v1" : withUxPrefix(nextPath, ux);
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) redirect(signInUrl(targetNext));
-
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
-    redirect(`/mfa?next=${encodeURIComponent(targetNext)}`);
-  }
-  return { supabase, user: data.user };
+  const { supabase, user, needsMfa } = await readSession();
+  if (!user) redirect(signInUrl(targetNext));
+  if (needsMfa) redirect(`/mfa?next=${encodeURIComponent(targetNext)}`);
+  return { supabase, user };
 }
+
+/** The signed-in person's accounts, read once per request (the layout and the page both need them). */
+const readMemberships = cache(async (userId: string) => loadMemberships((await readSession()).supabase, userId));
 
 /** Which account the person is looking at: the address wins over the remembered choice. */
 export async function requestedTenant(): Promise<{ id: string | null; fromUrl: boolean }> {
@@ -68,7 +79,7 @@ export async function requestedTenant(): Promise<{ id: string | null; fromUrl: b
  */
 export async function requireWorkspace(nextPath: string) {
   const { supabase, user } = await requireUser(nextPath);
-  const memberships = await loadMemberships(supabase, user.id);
+  const memberships = await readMemberships(user.id);
   const wanted = await requestedTenant();
 
   let active: ActiveWorkspace | undefined;

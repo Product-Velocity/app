@@ -25,6 +25,32 @@ function fake(responses: { data?: unknown; error?: unknown }[]) {
   } as unknown as SupabaseClient;
   return { client, calls };
 }
+/**
+ * Like fake(), but answers by table or database function name, because loadItems asks for all its tables at once and the order
+ * of those requests is not part of the contract. A list is the pages of one table, in order; the last one repeats.
+ */
+function fakeBy(byName: Record<string, { data?: unknown; error?: unknown } | { data?: unknown; error?: unknown }[]>) {
+  const queues = new Map(Object.entries(byName).map(([k, v]) => [k, Array.isArray(v) ? [...v] : [v]]));
+  const calls: Call[] = [];
+  const make = (name: string, call: Call) => {
+    const proxy: unknown = new Proxy({}, {
+      get(_t, prop) {
+        if (prop === "then") {
+          const q = queues.get(name);
+          const res = (q && q.length > 1 ? q.shift() : q?.[0]) ?? { data: [] };
+          return (resolve: (v: unknown) => void) => resolve({ data: res.data ?? null, error: res.error ?? null });
+        }
+        return (...args: unknown[]) => { call.ops.push([String(prop), args]); return proxy; };
+      },
+    });
+    return proxy;
+  };
+  const client = {
+    from: (table: string) => { const c: Call = { table, ops: [] }; calls.push(c); return make(table, c); },
+    rpc: (name: string, args: unknown) => { const c: Call = { rpc: name, ops: [["args", [args]]] }; calls.push(c); return make(name, c); },
+  } as unknown as SupabaseClient;
+  return { client, calls };
+}
 const has = (c: Call, op: string, ...args: unknown[]) => c.ops.some(([o, a]) => o === op && JSON.stringify(a) === JSON.stringify(args));
 
 const row = (i: number) => ({ id: `i${i}`, tenant_id: "t1", cycle_id: null, item_code: `R-${i}`, initiative_name: "t", stack_rank: i, home_project_id: "p", owner_user_id: null, moscow: null, effort: null, health: null, value_12m: "1200.50", confidence: "High", start_date: null, end_date: null, status: null, delivery_progress_pct: "40.00", kr_target: "7" });
@@ -33,7 +59,7 @@ describe("loadItems", () => {
   it("reads every page, filtered by tenant and cycle, in rank order", async () => {
     const page1 = Array.from({ length: PAGE_SIZE }, (_, i) => row(i + 1));
     const page2 = Array.from({ length: 300 }, (_, i) => row(PAGE_SIZE + i + 1));
-    const { client, calls } = fake([{ data: page1 }, { data: page2 }]);
+    const { client, calls } = fakeBy({ items: [{ data: page1 }, { data: page2 }] });
     const items = await new SupabaseDataSource(client, "t1").loadItems();
     expect(items).toHaveLength(1300);
     const itemCalls = calls.filter((c) => c.table === "items");
@@ -49,23 +75,47 @@ describe("loadItems", () => {
   });
 
   it("also reads the calculated view and every related table, each filtered by tenant", async () => {
-    const { client, calls } = fake([{ data: [row(1)] }]);
+    const { client, calls } = fakeBy({ items: { data: [row(1)] } });
     await new SupabaseDataSource(client, "t1").loadItems();
-    expect(calls.map((c) => c.table ?? `rpc ${c.rpc}`)).toEqual(["items", "items_computed", "item_tags", "item_attachments", "item_relations", "teams", "item_teams", "rpc tenant_directory", "tenant_members", "item_github_links", "item_jira_links", "item_jira_tree", "rpc item_alignment_results"]);
+    // all of them are asked for at once, so the set matters, not the order
+    expect(calls.map((c) => c.table ?? `rpc ${c.rpc}`).sort()).toEqual(["items", "items_computed", "item_tags", "item_attachments", "item_relations", "teams", "item_teams", "rpc tenant_directory", "tenant_members", "item_github_links", "item_jira_links", "item_jira_tree", "projects", "rpc item_alignment_results"].sort());
     for (const c of calls.filter((x) => x.table)) expect(has(c, "eq", "tenant_id", "t1"), String(c.table)).toBe(true);
     expect(calls.find((c) => c.rpc === "tenant_directory")!.ops).toEqual([["args", [{ p_tenant: "t1" }]]]); // the people of this workspace only
   });
 
+  it("asks for all its tables at once, not one after the other (the load takes the slowest request, not the sum)", async () => {
+    let inFlight = 0, peak = 0;
+    const make = () => new Proxy({}, {
+      get(_t, prop) {
+        if (prop === "then") return (resolve: (v: unknown) => void) => { inFlight++; peak = Math.max(peak, inFlight); setTimeout(() => { inFlight--; resolve({ data: [], error: null }); }, 5); };
+        return () => make();
+      },
+    });
+    const client = { from: () => make(), rpc: () => make() } as unknown as SupabaseClient;
+    await new SupabaseDataSource(client, "t1").loadItems();
+    expect(peak).toBeGreaterThanOrEqual(13);
+  });
+
+  it("records how long each request took, under its step name, for the load-time readout", async () => {
+    const { perfLoadStart, perfLoadReady } = await import("@/lib/perf");
+    const started = perfLoadStart();
+    const { client } = fakeBy({ items: { data: [row(1)] } });
+    const items = await new SupabaseDataSource(client, "t1").loadItems();
+    const entry = perfLoadReady("portfolio", started, items.length);
+    expect(Object.keys(entry.steps).sort()).toEqual(["attachments", "computed", "crowd", "directory", "github_links", "item_teams", "items", "jira_epics", "jira_links", "members", "projects", "relations", "tags", "teams"]);
+    expect(entry.items).toBe(1);
+  });
+
   it("names the project field home_project, drops internal columns and shows related values as text", async () => {
-    const { client } = fake([
-      { data: [row(1), row(2)] },
-      { data: [{ id: "i1", value_weighted: "1080.45", time_discovery_days: null, locked_by_source: false }] },
-      { data: [{ item_id: "i1", kind: "tag", value: "b" }, { item_id: "i1", kind: "tag", value: "a" }, { item_id: "i1", kind: "segment", value: "EU" }] },
-      { data: [{ item_id: "i1", kind: "link", name: "PRD", url: "https://x.test" }] },
-      { data: [{ item_id: "i1", related_item_id: "i2", kind: "depends_on" }] },
-      { data: [{ id: "tm", name: "Core" }] },
-      { data: [{ item_id: "i1", team_id: "tm" }] },
-    ]);
+    const { client } = fakeBy({
+      items: { data: [row(1), row(2)] },
+      items_computed: { data: [{ id: "i1", value_weighted: "1080.45", time_discovery_days: null, locked_by_source: false }] },
+      item_tags: { data: [{ item_id: "i1", kind: "tag", value: "b" }, { item_id: "i1", kind: "tag", value: "a" }, { item_id: "i1", kind: "segment", value: "EU" }] },
+      item_attachments: { data: [{ item_id: "i1", kind: "link", name: "PRD", url: "https://x.test" }] },
+      item_relations: { data: [{ item_id: "i1", related_item_id: "i2", kind: "depends_on" }] },
+      teams: { data: [{ id: "tm", name: "Core" }] },
+      item_teams: { data: [{ item_id: "i1", team_id: "tm" }] },
+    });
     const [a, b] = await new SupabaseDataSource(client, "t1").loadItems();
     expect(a).toMatchObject({ home_project: "p", tags: "b, a", target_segments: "EU", artifacts: "PRD (https://x.test)", depends_on: "R-2", contributing_teams: "Core", value_weighted: 1080.45, locked_by_source: false });
     expect(a).not.toHaveProperty("tenant_id");
@@ -78,13 +128,12 @@ describe("loadItems", () => {
 
   it("works out Last Synced and Synced With from the GitHub link, the item's own sync mark and the linked board", async () => {
     const linked = { ...row(1), last_synced_at: "2026-10-27T12:00:00Z" };
-    const { client, calls } = fake([
-      { data: [linked, row(2)] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] },
-      { data: [{ item_id: "i1", mode: "push", repo_full_name: "Acme/App", issue_number: 38, sync_state: "synced", last_pushed_at: "2026-10-27T10:00:00Z", gh_synced_at: "2026-10-27T11:00:00Z", project_item_id: "PVTI_1", gh_state: "open" }] },
-      { data: [{ item_id: "i1", mode: "push", issue_key: "PLAT-1", sync_checked_at: null, jira_updated_at: null, jira_status: "In Review" }, { item_id: "i2", mode: "follow", issue_key: "PLAT-12", sync_checked_at: "2026-11-03T09:00:00Z", jira_updated_at: null, jira_status: "Project Closed" }] },
-      { data: [] }, // item_jira_tree (epics read from Jira)
-      { data: [{ id: "p", github_board: { title: "Product Velocity roadmap" } }] },
-    ]);
+    const { client, calls } = fakeBy({
+      items: { data: [linked, row(2)] },
+      item_github_links: { data: [{ item_id: "i1", mode: "push", repo_full_name: "Acme/App", issue_number: 38, sync_state: "synced", last_pushed_at: "2026-10-27T10:00:00Z", gh_synced_at: "2026-10-27T11:00:00Z", project_item_id: "PVTI_1", gh_state: "open" }] },
+      item_jira_links: { data: [{ item_id: "i1", mode: "push", issue_key: "PLAT-1", sync_checked_at: null, jira_updated_at: null, jira_status: "In Review" }, { item_id: "i2", mode: "follow", issue_key: "PLAT-12", sync_checked_at: "2026-11-03T09:00:00Z", jira_updated_at: null, jira_status: "Project Closed" }] },
+      projects: { data: [{ id: "p", github_board: { title: "Product Velocity roadmap" } }] },
+    });
     const [a, b] = await new SupabaseDataSource(client, "t1").loadItems();
     expect(a).toMatchObject({ last_synced: "2026-10-27T12:00:00Z", synced_with: 'GitHub · Acme/App · board "Product Velocity roadmap"', tracker_ownership: "Product Velocity" });
     // an initiative linked to a Jira issue shows the Jira key, who owns it and the last sync; an initiative has one tracker, so GitHub wins for i1
@@ -97,37 +146,35 @@ describe("loadItems", () => {
   });
 
   it("Tracker Status of an initiative linked ABOVE Epic says what its epics add up to, not its own (empty) Jira status, and never \"Not linked\" (issue 735)", async () => {
-    const { client } = fake([
-      { data: [row(1), row(2)] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] },
-      { data: [] }, // item_github_links
-      { data: [
+    const { client } = fakeBy({
+      items: { data: [row(1), row(2)] },
+      item_jira_links: { data: [
         { item_id: "i1", mode: "push", issue_key: "RR-7", sync_checked_at: null, jira_updated_at: null, jira_status: null, issue_level: 2 }, // a Jira Initiative: its own status is never applied
         { item_id: "i2", mode: "follow", issue_key: "PLAT-12", sync_checked_at: null, jira_updated_at: null, jira_status: "In Review", issue_level: 1 }, // an epic-level link: its own status
       ] },
-      { data: [{ item_id: "i1", status_category: "done" }, { item_id: "i1", status_category: "indeterminate" }, { item_id: "i2", status_category: "done" }] }, // item_jira_tree, level 1
-      { data: [] },
-    ]);
+      item_jira_tree: { data: [{ item_id: "i1", status_category: "done" }, { item_id: "i1", status_category: "indeterminate" }, { item_id: "i2", status_category: "done" }] }, // level 1
+    });
     const [a, b] = await new SupabaseDataSource(client, "t1").loadItems();
     expect(a).toMatchObject({ tracker_status: "1 of 2 epics done", tracker_status_category: "indeterminate" });
     expect(b).toMatchObject({ tracker_status: "In Review", tracker_status_category: null });
   });
 
   it("keeps text values of GitHub-driven columns as text (Delivery Status \"Done\", Tracker State \"Open\"), and still turns numbers into numbers", async () => {
-    const { client } = fake([{ data: [{ ...row(1), gh_project_status: "Done", gh_state: "Open", delivery_progress_pct: "46.00", issues_total: 7 }] }]);
+    const { client } = fakeBy({ items: { data: [{ ...row(1), gh_project_status: "Done", gh_state: "Open", delivery_progress_pct: "46.00", issues_total: 7 }] } });
     const [a] = await new SupabaseDataSource(client, "t1").loadItems();
     expect(a).toMatchObject({ gh_project_status: "Done", gh_state: "Open", delivery_progress_pct: 46, issues_total: 7 });
   });
   it("turns numeric strings into numbers", async () => {
-    const { client } = fake([{ data: [row(1)] }]);
+    const { client } = fakeBy({ items: { data: [row(1)] } });
     const [item] = await new SupabaseDataSource(client, "t1").loadItems();
     expect([item!.value_12m, item!.delivery_progress_pct, item!.kr_target, item!.confidence]).toEqual([1200.5, 40, 7, "High"]);
   });
 
   it("stops after one short page, and fails with a readable message", async () => {
-    const one = fake([{ data: [row(1)] }]);
+    const one = fakeBy({ items: { data: [row(1)] } });
     await new SupabaseDataSource(one.client, "t1").loadItems();
     expect(one.calls.filter((c) => c.table === "items")).toHaveLength(1);
-    const bad = fake([{ error: { code: "42501", message: "denied" } }]);
+    const bad = fakeBy({ items: { error: { code: "42501", message: "denied" } } });
     await expect(new SupabaseDataSource(bad.client, "t1").loadItems()).rejects.toThrow(/permission/);
   });
 });
@@ -257,7 +304,7 @@ describe("Trash", () => {
   });
   it("loadItems remembers who added each item (for who may delete it) and fills the Creator column", async () => {
     const r = { ...row(1), created_by: "u9", deleted_at: null, deleted_by: null };
-    const { client } = fake([{ data: [r] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }]);
+    const { client } = fakeBy({ items: { data: [r] } });
     const items = await new SupabaseDataSource(client, "t1").loadItems();
     expect((items[0] as Record<string, unknown>)._created_by).toBe("u9");
     expect((items[0] as Record<string, unknown>).created_by).toBe("u9");
@@ -304,13 +351,12 @@ describe("list fields of one item", () => {
 
   it("shows the assignees as emails, with the GitHub logins nobody is matched to", async () => {
     const withPeople = { ...row(1), assignee_ids: ["u1", "u2"] };
-    const { client } = fake([
-      { data: [withPeople] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] },
-      { data: [{ user_id: "u1", email: "ana@acme.test" }, { user_id: "u2", email: "ben@acme.test" }] },
-      { data: [{ user_id: "u1", github_username: "Ana-GH" }, { user_id: "u2", github_username: null }] },
-      { data: [{ item_id: "i1", mode: "push", repo_full_name: "Acme/App", issue_number: 1, sync_state: "synced", last_pushed_at: null, gh_synced_at: null, project_item_id: null, gh_assignees: ["ana-gh", "stranger"] }] },
-      { data: [] },
-    ]);
+    const { client } = fakeBy({
+      items: { data: [withPeople] },
+      tenant_directory: { data: [{ user_id: "u1", email: "ana@acme.test" }, { user_id: "u2", email: "ben@acme.test" }] },
+      tenant_members: { data: [{ user_id: "u1", github_username: "Ana-GH" }, { user_id: "u2", github_username: null }] },
+      item_github_links: { data: [{ item_id: "i1", mode: "push", repo_full_name: "Acme/App", issue_number: 1, sync_state: "synced", last_pushed_at: null, gh_synced_at: null, project_item_id: null, gh_assignees: ["ana-gh", "stranger"] }] },
+    });
     const [a] = await new SupabaseDataSource(client, "t1").loadItems();
     expect(a!.assignees).toBe("ana@acme.test, ben@acme.test, @stranger"); // ana-gh is matched to a member, stranger is not
   });
@@ -374,14 +420,13 @@ describe("list fields of one item", () => {
 
 describe("what the crowd said (issue #393)", () => {
   const dbRow = (over: Record<string, unknown>) => ({ item_id: "i1", session_id: "s1", session_name: "Q1", method: "coins", closed_at: "2027-01-10T10:00:00Z", place: 2, tied: false, score: "71.40", of_items: 8, voters: 12, contested: false, high_group: null, low_group: null, spread: null, consensus: "88.00", ...over });
-  const none = { data: [] };
 
   it("fills the four Crowd columns from the latest closed session of each initiative", async () => {
-    const { client, calls } = fake([{ data: [row(1), row(2)] }, none, none, none, none, none, none, none, none, none, none, none, { data: [dbRow({}), dbRow({ session_id: "s0", closed_at: "2026-10-01T10:00:00Z", place: 5, score: "10" })] }]);
+    const { client, calls } = fakeBy({ items: { data: [row(1), row(2)] }, item_alignment_results: { data: [dbRow({}), dbRow({ session_id: "s0", closed_at: "2026-10-01T10:00:00Z", place: 5, score: "10" })] } });
     const items = await new SupabaseDataSource(client, "t1").loadItems();
     expect(items[0]).toMatchObject({ crowd_rank: 2, crowd_score: 71.4, crowd_consensus: 88, crowd_votes: 12 });
     expect(items[1]!.crowd_rank ?? null).toBeNull(); // no result: the view's empty value stays
-    expect(calls.at(-1)).toMatchObject({ rpc: "item_alignment_results", ops: [["args", [{ p_tenant: "t1" }]]] }); // this workspace only, every initiative
+    expect(calls.find((c) => c.rpc === "item_alignment_results")).toMatchObject({ rpc: "item_alignment_results", ops: [["args", [{ p_tenant: "t1" }]]] }); // this workspace only, every initiative
   });
 
   it("loadCrowd asks for one initiative of this workspace and maps the rows", async () => {
