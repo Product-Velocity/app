@@ -1,6 +1,6 @@
 ---
 issue: 808
-status: open
+status: in progress
 logged: 2026-12-26
 title: Sync: one review screen for GitHub, Jira and Confluence, grouped by what will happen
 ---
