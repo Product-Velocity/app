@@ -26,7 +26,7 @@ One window, no numbered steps. It opens on the list and fills in as checks finis
 - One button that says what it will do. Results show on the same rows.
 - Nothing is written to a tracker or to Confluence without this preview and the person's press of the button (rule 3). Each Confluence write keeps its own preview token.
 
-## Proposed changes to earlier decisions (in the mock; say if not wanted)
+## Proposed changes to earlier decisions (in the mock; not confirmed, confirm with Ashu before building slice 2)
 1. An unchosen conflict no longer blocks the button; it stays open for the next sync (`docs/21` section 7 step 5 blocks today).
 2. The one button also writes to Confluence (`docs/decisions/2026-11-26-sync-dialog-confluence-and-outgoing-links.md` gives Confluence its own button).
 
