@@ -71,6 +71,32 @@ export default function PeopleAndAccessHelp() {
         />
       </HelpSection>
 
+      <HelpSection id="strong-sign-in" title="Who needs a strong sign-in">
+        <p>A strong sign-in is a passkey, or an authenticator app that gives a code. Either one is enough.</p>
+        <HelpList
+          items={[
+            "Admins and approvers always need one. They get 14 days after becoming one, and see the date at the top of the app.",
+            "An admin can require it for everybody under Workspace settings, General & access, Sign-in security. Everybody then gets 14 days, and so does anyone who joins later.",
+            "After the 14 days you are asked to add one before you go on. Your account and your work stay as they are.",
+            "Signing in with Google or GitHub is not enough by itself, unless your admin accepts it in the same settings.",
+            "One account opens all your workspaces, so the strictest workspace decides.",
+            "Do you use a passkey without an authenticator app? Make recovery codes under Security, in case you lose the device.",
+          ]}
+        />
+        <HelpWhere>Your account menu, then Security.</HelpWhere>
+      </HelpSection>
+
+      <HelpSection id="stay-signed-in" title="How long you stay signed in">
+        <HelpList
+          items={[
+            "You stay signed in on a browser you use. After 30 days without use, it is signed out.",
+            "A few changes need a sign-in from the last 12 hours: changing a role or the Approver permission, inviting an admin or approver, connecting or disconnecting GitHub, Jira or Confluence, and changing the workspace’s sign-in rules.",
+            "If yours is older, we ask you to confirm it is you: use your passkey, enter the code from your app, or sign in again. You come back to the same page and make the change there.",
+            "Approving a gate never asks for this. AI assistants stay connected until you remove them.",
+          ]}
+        />
+      </HelpSection>
+
       <HelpSection id="quicker-sign-in" title="Signing in quicker with a passkey">
         <p>A passkey lets you sign in with your face, fingerprint or PIN. No password, and no two-factor code.</p>
         <HelpList
@@ -83,11 +109,21 @@ export default function PeopleAndAccessHelp() {
         <HelpWhere>Your account menu, then Security, to add or remove passkeys at any time.</HelpWhere>
       </HelpSection>
 
-      <HelpSection id="locked-out" title="Somebody lost their phone and is locked out">
-        <p>Two-factor sign-in asks for a code from an app on your phone. There are two ways back in when the phone is gone.</p>
+      <HelpSection id="already-an-account" title="You sign up and we say you already have an account">
         <HelpList
           items={[
-            "Use a recovery code: on the page that asks for the code, choose “Use a recovery code”. One code lets you in once. Then set up the app on your new phone; you get new codes with it.",
+            "Your address already has an account, so we email you that instead of a code. No new account is made and the password you typed is not saved.",
+            "Sign in the way you did before, or choose “Email me a sign-in link or code” on the sign-in page.",
+            "We send this email at most once in 12 hours. If nobody you know tried to sign up, you can ignore it.",
+          ]}
+        />
+      </HelpSection>
+
+      <HelpSection id="locked-out" title="Somebody lost their phone or passkey and is locked out">
+        <p>If your account needs an app or a passkey and the device is gone, there are two ways back in.</p>
+        <HelpList
+          items={[
+            "Use a recovery code: on the page that asks for your code or passkey, choose “Use a recovery code”. One code lets you in once. Then add an app or a passkey on your new device and make new codes.",
             "No codes: ask an admin of your workspace. In Members, the Two-factor column has Reset. The admin should call you first, because anybody can write an email in your name.",
             "“Reset by support” means the account also opens something outside this workspace. Then only Product Velocity support can reset it.",
             "A reset signs the person out everywhere, AI assistants included, and we email them about it.",

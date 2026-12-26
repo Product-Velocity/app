@@ -12,10 +12,10 @@ export const SIGN_IN_CHANGES = {
   "passkey-added": "A passkey was added to your account.",
   "passkey-removed": "A passkey was removed from your account.",
   "codes-made": "New recovery codes were made. The old ones no longer work.",
-  "code-used": "A recovery code was used to sign in. Two-factor sign-in is off until you set up an authenticator app again.",
+  "code-used": "A recovery code was used to sign in. Set up an authenticator app or a passkey again.",
   "password-changed": "Your password was changed.",
-  "reset-by-admin": "An admin of your workspace reset your two-factor sign-in. You are signed out everywhere. Sign in and set up your authenticator app again.",
-  "reset-by-staff": "Product Velocity support reset your two-factor sign-in. You are signed out everywhere. Sign in and set up your authenticator app again.",
+  "reset-by-admin": "An admin of your workspace reset how you prove it is you. You are signed out everywhere. Sign in and add an authenticator app or a passkey again.",
+  "reset-by-staff": "Product Velocity support reset how you prove it is you. You are signed out everywhere. Sign in and add an authenticator app or a passkey again.",
 } as const;
 export type SignInChange = keyof typeof SIGN_IN_CHANGES;
 

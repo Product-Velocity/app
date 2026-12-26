@@ -1,12 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/safe-next";
 import { siteUrl } from "@/lib/site-url";
 import { checkPassword } from "@/lib/password";
 import { normalizeEmail } from "@/lib/validation";
 import { afterEmailProof, parseEmailCode } from "@/lib/auth/after-email-proof";
+import { tellExistingAccount } from "@/lib/auth/existing-account";
 import { resolveSignInEmail } from "@/lib/auth/resolve-sign-in-email";
 
 export type AuthState = { error?: string; message?: string } | null;
@@ -107,6 +109,8 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
     options: { emailRedirectTo: await callbackUrl(next) },
   });
   if (error) return { error: "We could not create that account. Try again or sign in." };
+  // Supabase sends nothing to an address that already has an account, so we tell its owner, after this answer has gone out
+  after(() => tellExistingAccount(email, next));
   // identical message whether or not the address already exists
   return { message: "sent" };
 }

@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { saveWorkspace, type WorkspaceState } from "./actions";
 import { DomainChips } from "./domain-chips";
 
-export type WorkspaceValues = { name: string; country: string; currency: string; timeZone: string; domains: string; restrictInvites: boolean; autoJoin: boolean; companyUrl: string };
+export type WorkspaceValues = { name: string; country: string; currency: string; timeZone: string; domains: string; restrictInvites: boolean; autoJoin: boolean; requireStrong: boolean; trustProvider: boolean; companyUrl: string };
 
 /**
  * Settings, Workspace, General & access (issue #784): two titled cards, one Save. Same fields and the same save action as before; only the layout, the domain chips
@@ -71,6 +71,29 @@ export function WorkspaceForm({ values, countries, currencies, timeZones, canEdi
           </label>
           <p id="ws-restrict-help" className="hint">
             Off: you can invite anyone, for example a consultant who works with several companies. On: invitations to addresses outside the domains are refused.
+          </p>
+        </div>
+      </section>
+
+      <section className="card stack" aria-labelledby="ws-signin-title">
+        <h2 id="ws-signin-title">Sign-in security</h2>
+        <p className="muted">Admins and approvers always need a strong sign-in: a passkey, or an authenticator app. They get 14 days to set it up.</p>
+        <div className="al-check-item">
+          <label className="check">
+            <input type="checkbox" name="require_strong" defaultChecked={values.requireStrong} disabled={!canEdit} aria-describedby="ws-strong-help" />
+            {" "}Require it for everybody in this workspace
+          </label>
+          <p id="ws-strong-help" className="hint">
+            On: everybody else gets 14 days too, counted from today or from the day they join, and sees the date in the app. After that they add a passkey or an app before they can go on. Nobody loses their account.
+          </p>
+        </div>
+        <div className="al-check-item">
+          <label className="check">
+            <input type="checkbox" name="trust_provider" defaultChecked={values.trustProvider} disabled={!canEdit} aria-describedby="ws-provider-help" />
+            {" "}Accept Google and GitHub as strong enough
+          </label>
+          <p id="ws-provider-help" className="hint">
+            Switch this on only if your company requires two-factor sign-in in Google or GitHub itself: we cannot see whether it was used. Somebody who is also in a workspace that does not accept it still needs a passkey or an app.
           </p>
         </div>
       </section>

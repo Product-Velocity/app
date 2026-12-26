@@ -34,7 +34,7 @@ export type GridRow = {
   github_username: string | null;
   expires_at: string | null;
   email_status: string | null;
-  /** Two-factor sign-in, for admins: "can-reset" is on and this admin may reset it; "on" is on, but only support may. */
+  /** Two-factor sign-in or a passkey, for admins: "can-reset" is on and this admin may reset it; "on" is on, but only support may. */
   two_factor?: "off" | "on" | "can-reset" | null;
 };
 
@@ -290,7 +290,7 @@ function TwoFactorCell({ r, self, reset }: { r: GridRow; self: boolean; reset: M
   const [note, setNote] = useState("");
   const [pending, startTransition] = useTransition();
   const run = () => {
-    if (!window.confirm(`Reset two-factor sign-in for ${r.email}?\n\nDo this only when you are sure the request comes from them: call them, do not trust an email. It removes their authenticator app and recovery codes and signs them out everywhere. We email them about it.`)) return;
+    if (!window.confirm(`Reset two-factor sign-in for ${r.email}?\n\nDo this only when you are sure the request comes from them: call them, do not trust an email. It removes their authenticator app and recovery codes, lets them add a new passkey or app for 7 days, and signs them out everywhere. We email them about it.`)) return;
     startTransition(async () => {
       const res = await reset(r.member_id!);
       if (!res.ok) { setNote(res.error); return; }

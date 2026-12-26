@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Role } from "@/lib/roles";
-import { needsSecondStep } from "@/lib/auth/second-step";
+import { signInStatus } from "@/lib/auth/second-step";
 
 import { TENANT_COOKIE, URL_TENANT_HEADER, URL_UX_HEADER } from "@/lib/session-keys";
 import { withUxPrefix, type UxVersion } from "@/lib/account-path";
@@ -46,19 +46,26 @@ export async function requestedUx(): Promise<UxVersion> {
  */
 const readSession = cache(async () => {
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return { supabase, user: null, needsMfa: false as const };
-  return { supabase, user: data.user, needsMfa: await needsSecondStep(supabase) };
+  // side by side: both are a round trip, and every page waits for them
+  const [{ data, error }, status] = await Promise.all([supabase.auth.getUser(), signInStatus(supabase)]);
+  if (error || !data.user) return { supabase, user: null, status };
+  return { supabase, user: data.user, status };
 });
 
-/** Signed-in user (validated with Supabase) who has completed 2FA if they enrolled. */
-export async function requireUser(nextPath: string) {
+/** The day this person will need a passkey or an authenticator app, when they have neither yet. */
+export const strongSignInDue = async (): Promise<string | null> => (await readSession()).status.dueAt;
+
+/**
+ * Signed-in user (validated with Supabase) who finished signing in. `whileSettingUp` lets through somebody who still has to add a passkey or an
+ * authenticator app, for the actions that add one; the database answers them nothing else.
+ */
+export async function requireUser(nextPath: string, { whileSettingUp = false } = {}) {
   const ux = await requestedUx();
   const targetNext = nextPath === "/app" && ux === "v1" ? "/v1" : withUxPrefix(nextPath, ux);
-  const { supabase, user, needsMfa } = await readSession();
+  const { supabase, user, status } = await readSession();
   if (!user) redirect(signInUrl(targetNext));
-  if (needsMfa) redirect(`/mfa?next=${encodeURIComponent(targetNext)}`);
-  return { supabase, user };
+  if (status.state !== "ok" && !(whileSettingUp && status.state === "setup")) redirect(`/mfa?next=${encodeURIComponent(targetNext)}`);
+  return { supabase, user, settingUp: status.state === "setup" };
 }
 
 /** The signed-in person's accounts, read once per request (the layout and the page both need them). */

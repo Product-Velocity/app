@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/session";
+import { confirmIfAsked } from "@/lib/auth/recent-sign-in";
 import { parseTenantName } from "@/lib/validation";
 import { parseWorkspaceProfile } from "@/lib/workspace-profile";
 import { projectErrorText } from "@/lib/projects/manage";
@@ -19,9 +20,10 @@ export async function saveWorkspace(_prev: WorkspaceState, form: FormData): Prom
   if ("error" in profile) return { error: profile.error };
   const { data, error } = await supabase
     .from("tenants")
-    .update({ name, country: profile.country, currency: profile.currency, time_zone: profile.timeZone, allowed_email_domains: profile.domains, company_url: profile.companyUrl, restrict_invites_to_domains: form.get("restrict_invites") === "on", auto_join_authorized_domains: form.get("auto_join") === "on" })
+    .update({ name, country: profile.country, currency: profile.currency, time_zone: profile.timeZone, allowed_email_domains: profile.domains, company_url: profile.companyUrl, restrict_invites_to_domains: form.get("restrict_invites") === "on", auto_join_authorized_domains: form.get("auto_join") === "on", require_strong_sign_in: form.get("require_strong") === "on", trust_provider_sign_in: form.get("trust_provider") === "on" })
     .eq("id", active.tenantId)
     .select("id");
+  await confirmIfAsked(error, "/settings/workspace?tab=general");
   if (error?.code === "PV011") return { error: "Free email providers such as gmail.com cannot be authorized domains." };
   if (error?.code === "PV010") return { error: "One of the domains is not valid. Write it like acme.com." };
   if (error || !data?.length) return { error: "We could not save the settings." };
