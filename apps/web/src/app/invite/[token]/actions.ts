@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { rememberTenant } from "@/lib/session";
 import { siteUrl } from "@/lib/site-url";
+import { needsSecondStep } from "@/lib/auth/second-step";
 import { checkPassword } from "@/lib/password";
 import { acceptInviteToken, INVITE_NOT_VALID } from "@/lib/invite-accept";
 import { getInvitePreview } from "./preview";
@@ -53,8 +54,7 @@ export async function signInAndAccept(_prev: AcceptState, form: FormData): Promi
         : "There is no account for this email yet. Choose Create account to set a password.",
     };
   }
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+  if (await needsSecondStep(supabase)) {
     redirect(`/mfa?next=${encodeURIComponent(`/invite/${token}`)}`);
   }
   return accept(supabase, token);

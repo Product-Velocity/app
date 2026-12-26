@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/safe-next";
+import { needsSecondStep } from "@/lib/auth/second-step";
 import { MfaForm } from "./form";
 
 export const metadata = { title: "Two-factor sign-in · Product Velocity" };
@@ -10,8 +11,7 @@ export default async function MfaPage({ searchParams }: { searchParams: Promise<
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (!aal || aal.nextLevel !== "aal2" || aal.currentLevel === "aal2") redirect(next);
+  if (!(await needsSecondStep(supabase))) redirect(next);
 
   return (
     <main className="auth-page">

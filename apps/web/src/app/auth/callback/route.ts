@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { parseCallbackParams } from "@/lib/auth/callback-params";
 import { rememberTenant } from "@/lib/session";
+import { needsSecondStep } from "@/lib/auth/second-step";
 import { acceptInviteToken, inviteTokenFromNext } from "@/lib/invite-accept";
 
 /**
@@ -52,8 +53,7 @@ export async function POST(request: NextRequest) {
   if (!inviteToken) return go(parsed.next);
 
   // two-factor still comes first: the invitation page sends the person to the code step and then back to accept
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") return go(parsed.next);
+  if (await needsSecondStep(supabase)) return go(parsed.next);
 
   const accepted = await acceptInviteToken(supabase, inviteToken);
   if (!accepted.ok) return go(parsed.next); // the invitation page shows why (wrong address, already a member, expired)

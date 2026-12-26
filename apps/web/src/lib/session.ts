@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Role } from "@/lib/roles";
+import { needsSecondStep } from "@/lib/auth/second-step";
 
 import { TENANT_COOKIE, URL_TENANT_HEADER, URL_UX_HEADER } from "@/lib/session-keys";
 import { withUxPrefix, type UxVersion } from "@/lib/account-path";
@@ -47,8 +48,7 @@ const readSession = cache(async () => {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return { supabase, user: null, needsMfa: false as const };
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  return { supabase, user: data.user, needsMfa: Boolean(aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") };
+  return { supabase, user: data.user, needsMfa: await needsSecondStep(supabase) };
 });
 
 /** Signed-in user (validated with Supabase) who has completed 2FA if they enrolled. */
