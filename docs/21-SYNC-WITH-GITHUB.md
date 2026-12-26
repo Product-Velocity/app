@@ -177,11 +177,21 @@ The twin of section 19, with the same section, the same boundaries and the same 
 
 **Rule 6 exception, precisely:** this is the only place Product Velocity writes a status to GitHub (closing an issue). It is one confirmed, per-initiative close of an issue Product Velocity owns, after the initiative was deleted; Initiative Status is untouched, Build Status stays read-only, no field of the initiative is in the payload (rule 2), and there is no delete and no reopen. `close-guard.test.ts` fails if another file can close an issue. Data: `item_github_links.removed_handled_at`, `removed_result` (`closed`, `already_done`, `not_found`), `removed_reason`; function `github_record_removed` (migration `20261103225826_github_close_removed.sql`, service role only, audited). Details, rate-limit and permission handling: `docs/decisions/2026-11-03-github-close-removed.md`.
 
-## The dialog in three stages (issue #352, Ashu 2026-11-06; GitHub and Jira alike)
-The preview, confirm and result steps above are shown as three screens, with "Step n of 3" at the top and **Cancel** on every screen before the writing starts (including while the check is still running; Esc does the same). What the check applied from the tracker stays applied if the person cancels.
-1. **Incoming** ("Updates from the tracker to Product Velocity"): after the new-issues step, the initiatives where something came in (what the tracker owns, already applied) or a text conflict needs a choice, plus any that could not be checked (Try again). **Next** waits for every conflict to have a choice and for the check to finish. Skipped when nothing came in.
-2. **Outgoing** ("Updates from Product Velocity to the tracker"): the initiatives one by one, split by the chips **All**, **To send**, **Nothing to send** and **Deletions**, each with "See what will be written". **Back** returns to step 1 with the choices kept. The button is **Apply and send** / **Apply** / **Done** as before.
-3. **Confirmed**: how many were written, and for each initiative what came in from the tracker, how conflicts were settled (kept Product Velocity / kept the tracker) and what was written to the tracker in words ("Name, Description, Links (2), Documents (2 links), Labels (4)"). The words come from what was sent (`wrote` on the result), never read back from the tracker.
+## The dialog in three stages (issue #352): replaced by one screen
+Replaced on 2026-12-26 by the section "One review screen" below. Where the sections above speak of steps, "Apply and send" or a button that waits for every conflict, that section wins.
 
 ## Tick boxes on what goes out (#808 slice 1, 2026-12-26; GitHub and Jira alike)
 Every row of the Outgoing stage that would send has a tick box, plus one box for all the rows shown. An update starts ticked. A **new issue starts ticked only if the person picked that initiative** (selected rows in the grid, or its item panel); with no rows selected every new issue starts unticked. An unticked initiative is left out of the confirm altogether: nothing is applied or written for it, and the confirmed stage names it. Confluence pages and removed initiatives keep their own tick boxes.
+
+## One review screen (#808 slice 2, 2026-12-26; GitHub, Jira and Confluence)
+- One window, no numbered steps. Groups: **Needs your choice**, **Create in …**, **Updates** (each row says which way it goes), **Could not sync**, **Removed in Product Velocity** (its own button, as before) and **In step** (collapsed). What the tracker owns is already applied and listed under a collapsed line at the top. With more than one platform, chips filter by place.
+- One button says what it will do, for example "Apply: create 1 in GitHub · update 2". It writes the ticked initiatives one at a time, then the ticked Confluence pages, each with the token of its own preview. Results show on the same rows. A tracker change found mid-way stops the run before Confluence.
+- An unchosen conflict does not block the button: **that whole initiative** is left out of the confirm and waits for the next sync (both engines write nothing for an unsettled initiative).
+- Confluence pages are ticked like any other update; the screen shows no commercial-text warning (`docs/decisions/2026-12-26-sync-one-review-screen.md`). The document's own publish dialog is unchanged.
+- The step for new tracker issues still comes first; it moves into this screen with slice 4.
+
+## Faster checking (#808 slice 3, 2026-12-26; GitHub and Jira alike)
+- Every chosen initiative is listed at once, by ID and name, under **Still checking**; it moves to its group when its check is through. Nothing can be applied until all are checked.
+- The check runs in batches of 5, **3 batches side by side** (`POST /api/sync/check`, the same checks and writes as before; a route because Next.js runs a tab's server actions one at a time). A selection that spans GitHub and Jira reads the two side by side.
+- Initiatives edited in Product Velocity since their last send, or never sent, are checked **first**. Every initiative is still checked every time, so there is no separate "check everything" option.
+- The list is not filled from stored tracker state: the webhooks keep issue state, progress and the tracker lists current, but not the descriptions the comparison needs, so an edit made in the tracker is only seen by reading it.

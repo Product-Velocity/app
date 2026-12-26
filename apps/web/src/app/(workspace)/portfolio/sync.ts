@@ -2,7 +2,7 @@
 
 import { requireWorkspace } from "@/lib/session";
 import type { SyncChoice, SyncConfirmResult, SyncPreviewResult } from "@/lib/github/push-types";
-import { routeSync, type BoardResult, type TrackerId, type TrackerOf } from "@/lib/tracker/sync-router";
+import { routeSync, type BoardResult, type KnownItem, type TrackerId, type TrackerOf } from "@/lib/tracker/sync-router";
 import { checkGithubBoard, confirmGithubSync, startGithubSync } from "./github-push";
 import { checkJiraBoard, confirmJiraSync, startJiraSync } from "./jira-sync";
 
@@ -34,4 +34,28 @@ export async function confirmSync(ids: string[], choices: SyncChoice[]): Promise
 export async function syncTrackers(ids: string[]): Promise<TrackerId[]> {
   const of = await trackerOf(ids);
   return [...new Set(ids.map((id) => of.get(id) ?? "github"))];
+}
+
+/**
+ * What Product Velocity already knows about the chosen initiatives, so the Sync screen can list them at once and check the ones edited here
+ * first. Read as the signed-in person (tenant-scoped by row-level security). It only decides the order: every initiative is still checked,
+ * because a text edited in the tracker is only seen by reading the tracker.
+ */
+export async function listSync(ids: string[]): Promise<KnownItem[]> {
+  if (!Array.isArray(ids) || ids.length === 0 || !ids.every((i) => typeof i === "string" && UUID.test(i))) return [];
+  const ctx = await requireWorkspace("/portfolio");
+  const tenant = ctx.active.tenantId;
+  const [items, github, jira] = await Promise.all([
+    ctx.supabase.from("items").select("id, item_code, initiative_name, updated_at").eq("tenant_id", tenant).is("deleted_at", null).in("id", ids),
+    ctx.supabase.from("item_github_links").select("item_id, last_pushed_at").eq("tenant_id", tenant).in("item_id", ids),
+    ctx.supabase.from("item_jira_links").select("item_id, sync_checked_at").eq("tenant_id", tenant).in("item_id", ids),
+  ]);
+  const sent = new Map<string, string | null>([
+    ...((github.data ?? []) as { item_id: string; last_pushed_at: string | null }[]).map((l) => [l.item_id, l.last_pushed_at] as const),
+    ...((jira.data ?? []) as { item_id: string; sync_checked_at: string | null }[]).map((l) => [l.item_id, l.sync_checked_at] as const),
+  ]);
+  return ((items.data ?? []) as { id: string; item_code: string; initiative_name: string; updated_at: string }[]).map((i) => {
+    const at = sent.get(i.id);
+    return { id: i.id, code: i.item_code, name: i.initiative_name, changed: !at || Date.parse(i.updated_at) > Date.parse(at) };
+  });
 }

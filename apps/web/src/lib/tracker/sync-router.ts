@@ -8,7 +8,12 @@ export type TrackerId = "github" | "jira" | "gitlab";
 export type BoardResult = { ok: true; lines: Record<string, ReceivedLine>; failed: boolean } | { ok: false; error: string };
 
 /** What the Sync dialog needs from an engine: check, read the board, confirm. */
+/** An initiative as Product Velocity knows it before any tracker is read. `changed`: edited here since it was last sent (or never sent). */
+export type KnownItem = { id: string; code: string; name: string; changed: boolean };
+
 export type SyncApi = {
+  /** What can be shown at once, and which initiatives to check first. Optional: without it the check runs in the given order. */
+  list?(ids: string[]): Promise<KnownItem[]>;
   start(ids: string[], opts?: { board?: boolean }): Promise<SyncPreviewResult>;
   board(ids: string[]): Promise<BoardResult>;
   confirm(ids: string[], choices: SyncChoice[]): Promise<SyncConfirmResult>;
@@ -46,12 +51,11 @@ export function routeSync(engines: SyncEngines, trackerOf: TrackerOf): SyncApi {
     async start(ids, opts) {
       const p = await plan(ids, engines, trackerOf);
       if ("error" in p) return p.error;
-      const done: Extract<SyncPreviewResult, { ok: true }>[] = [];
-      for (const g of p.parts) {
-        const r = await g.engine.start(g.ids, opts);
-        if (!r.ok) return r;
-        done.push(r);
-      }
+      // the trackers are read side by side; each engine gets only its own initiatives
+      const all = await Promise.all(p.parts.map((g) => g.engine.start(g.ids, opts)));
+      const bad = all.find((r) => !r.ok);
+      if (bad) return bad;
+      const done = all as Extract<SyncPreviewResult, { ok: true }>[];
       if (done.length === 1) return done[0]!;
       const byId = rankOf(ids);
       return { ok: true, account: [...new Set(done.map((d) => d.account))].join(", "), received: done.flatMap((d) => d.received).sort(byId), send: done.flatMap((d) => d.send).sort(byId) };
