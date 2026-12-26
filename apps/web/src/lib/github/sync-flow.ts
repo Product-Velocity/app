@@ -163,6 +163,13 @@ export async function buildSyncPreview(ctx: SyncCtx, ids: string[], opts: { boar
   const send = await planPush(ctx.supabase, ctx.tenantId, ctx.appUrl, ctx.connection, ids, ctx.sc);
   const { compares, error: compareError } = await compareItems(ctx, ids, texts, new Set(send.filter((p) => p.action === "unchanged").map((p) => p.id)));
   if (compareError) for (const r of received) if (r.status === "in_step" || r.status === "received" || r.status === "follows") { r.status = "error"; r.message = compareError; }
+  // what differs, named on the row before anything is opened
+  for (const p of send) {
+    const c = compares.get(p.id);
+    if (!c || p.action !== "update") continue;
+    const changed = [...c.cmp.fields.filter((f) => f.verdict === "send").map((f) => SYNC_FIELD_LABEL[f.field]), ...c.board.filter((b) => b.verdict === "send").map((b) => b.label)];
+    if (changed.length) p.changes = changed;
+  }
   // read apart (migration github_close_removed): without the column nothing was ever closed. A removed initiative whose issue was closed and that was restored since: say so, never reopen
   const closedBefore = await ctx.supabase.from("item_github_links").select("item_id, repo_full_name, issue_number, removed_result").eq("tenant_id", ctx.tenantId).eq("connection_id", ctx.connection.id).not("removed_result", "is", null).in("item_id", ids);
   const closedNote = new Map(((closedBefore.error ? [] : closedBefore.data ?? []) as { item_id: string; repo_full_name: string; issue_number: number | null; removed_result: string | null }[]).map((l) => [l.item_id, restoredAfterCloseNote(`${l.repo_full_name}#${l.issue_number ?? ""}`, l.removed_result)]));

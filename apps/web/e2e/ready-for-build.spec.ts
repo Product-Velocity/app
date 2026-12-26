@@ -8,7 +8,7 @@ test.describe("Sync: Ready for build", () => {
     await page.goto("/dev/sync?scenario=githubready");
     await page.getByRole("button", { name: "Open sync" }).click();
     const dialog = page.getByRole("dialog", { name: /Sync(ed)? with delivery platforms/ });
-    const list = dialog.getByRole("list", { name: "Updates going out" });
+    const list = dialog.getByRole("list", { name: "Changes to send" });
     const r1 = list.getByRole("listitem").filter({ hasText: "R-1" });
     await expect(r1.getByText("Ready for build:")).toBeVisible();
     await expect(r1.getByText(/Set Status to Ready/)).toBeVisible();

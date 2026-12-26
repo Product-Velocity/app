@@ -314,7 +314,7 @@ export async function evaluate(l: Loaded, picks: Partial<Record<TextField, "pv" 
     }
   }
   const readyView = ready && (ready.state === "set" || ready.state === "blocked") ? { ready: { text: ready.text, will: ready.state === "set" } } : readyNote ? { ready: { text: readyNote, will: false } } : {};
-  const card = { id: l.item.id, tracker: "jira" as const, code, name: l.item.initiative_name, project, repo: key, action: plan.action, title: String(plan.fields.summary ?? l.item.initiative_name), labels: (plan.fields.labels as string[] | undefined) ?? [], block: adfToText(plan.fields.description ?? markdownToAdf("")), issueNumber: null, issueUrl: url, ...(l.link ? { issueLabel: l.link.issue_key } : {}), ...(plan.notes.length ? { notes: plan.notes } : {}), ...readyView, ...(statusSync ? { statusSync } : {}), ...epicsView };
+  const card = { id: l.item.id, ...(plan.action === "update" && wroteJira(plan.fields).length ? { changes: wroteJira(plan.fields) } : {}), tracker: "jira" as const, code, name: l.item.initiative_name, project, repo: key, action: plan.action, title: String(plan.fields.summary ?? l.item.initiative_name), labels: (plan.fields.labels as string[] | undefined) ?? [], block: adfToText(plan.fields.description ?? markdownToAdf("")), issueNumber: null, issueUrl: url, ...(l.link ? { issueLabel: l.link.issue_key } : {}), ...(plan.notes.length ? { notes: plan.notes } : {}), ...readyView, ...(statusSync ? { statusSync } : {}), ...epicsView };
   return { kind: "ok", plan, conflicts, jiraHashes, selectHashes, card, ...(statusTarget ? { statusTarget } : {}), ...(ready ? { ready } : {}), ...(epics ? { epics } : {}) };
 }
 /** What the preview shows for the send half of one initiative. */

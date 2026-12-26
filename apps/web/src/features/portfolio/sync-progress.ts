@@ -118,3 +118,25 @@ export async function writeAll(o: { todo: readonly string[]; codeOf: (id: string
 
 /** Whether a row that would send starts ticked (#808): an update does; a NEW issue only when the person picked that initiative themselves. */
 export const tickedAtFirst = (action: string | undefined, picked: boolean): boolean => action !== "create" || picked;
+
+/** The counts of the summary line at the top of the Sync screen, in the order of its sections. */
+export type SummaryKey = "choice" | "create" | "pages" | "update" | "new" | "problem" | "instep";
+export function summaryText(key: SummaryKey, n: number, where: string): string {
+  switch (key) {
+    case "choice": return `${n} ${n === 1 ? "needs" : "need"} your choice`;
+    case "create": return `${n} new in ${where}`;
+    case "pages": return `${n} new in Confluence`;
+    case "update": return `${n} to update`;
+    case "new": return `${n} not yet in Product Velocity`;
+    case "problem": return `${n} can’t sync`;
+    case "instep": return `${n} no updates`;
+  }
+}
+
+/** The title of the changes section: where they go. */
+export function changesTitle(out: readonly string[], inbound: boolean): string {
+  const to = [...new Set(out)].join(" and ");
+  if (inbound) return to ? `Changes going to ${to} and into Product Velocity` : "Changes coming into Product Velocity";
+  return `Changes going to ${to || "the tracker"}`;
+}
+

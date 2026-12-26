@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanItem, PushItemResult, ReceiveItem } from "@/lib/github/push-types";
-import { applyBoardLines, boardCandidates, chunk, CHECK_CHUNK, dropWritten, failedCard, checkOrder, groupOf, inParallel, mergeChecked, unsentResult, replaceResults, writeAll, writingLabel, type WrittenOne } from "./sync-progress";
+import { applyBoardLines, boardCandidates, changesTitle, summaryText, chunk, CHECK_CHUNK, dropWritten, failedCard, checkOrder, groupOf, inParallel, mergeChecked, unsentResult, replaceResults, writeAll, writingLabel, type WrittenOne } from "./sync-progress";
 
 const card = (id: string, status: ReceiveItem["status"] = "in_step"): ReceiveItem => ({ id, code: id.toUpperCase(), name: id, status, received: [], issueNumber: 1, issueUrl: null });
 const plan = (id: string): PlanItem => ({ id, action: "unchanged" }) as PlanItem;
@@ -145,5 +145,18 @@ describe("faster checking (#808)", () => {
     });
     expect(most).toBe(3);
     expect(done.sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+});
+
+describe("the words of the summary line and the changes section (#808)", () => {
+  it("counts in words, with the place where it is new", () => {
+    expect(summaryText("create", 2, "GitHub")).toBe("2 new in GitHub");
+    expect(summaryText("choice", 1, "")).toBe("1 needs your choice");
+    expect(summaryText("instep", 14, "")).toBe("14 no updates");
+  });
+  it("says where the changes go, and when they come in", () => {
+    expect(changesTitle(["GitHub", "Jira", "GitHub"], false)).toBe("Changes going to GitHub and Jira");
+    expect(changesTitle([], true)).toBe("Changes coming into Product Velocity");
+    expect(changesTitle(["Confluence"], true)).toBe("Changes going to Confluence and into Product Velocity");
   });
 });

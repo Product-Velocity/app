@@ -204,3 +204,10 @@ Every row of the Outgoing stage that would send has a tick box, plus one box for
 - **Epics** without an initiative are a second view of the same list, one per tracker.
 - **Confluence requests** (publish a document, import a page) are rows, unticked, previewed through the same routes and confirm tokens as the document's own dialog. A publish request that names no space or parent page cannot be ticked; choose it in the document's menu.
 - **Rules for future arrivals** (GitHub) are in Settings, Integrations, GitHub. Jira has none yet (#820).
+
+## Words and progress on the screen (#829, 2026-12-26; GitHub, Jira and Confluence)
+
+- A summary line counts each section; pressing a count shows that section alone.
+- Sections say what happens and where: **Needs your choice**, **New in GitHub / Jira** (will be created), **New in Confluence**, **Changes going to …** (and into Product Velocity, when a Confluence page is read back), **New to Product Velocity**, **Can’t sync**, **No updates** (before: "In step").
+- An update row names what changes ("Changes: Title, Description"). For GitHub the names come from the text and board comparison; other differences read "links, labels or other details". For Jira they are the fields that will be sent.
+- Progress uses the brand book's Rank loader with words and a count, for checking and for writing.

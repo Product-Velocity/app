@@ -8,12 +8,12 @@ test.describe("Sync with Jira: received, to send, conflicts, writing", () => {
     await page.getByRole("button", { name: "Open sync" }).click();
     const dialog = page.getByRole("dialog", { name: /Sync(ed)? with delivery platforms/ });
     // one screen: what came in from Jira is already applied, the conflict waits for a choice, the rest is grouped by what will happen
-    await expect(dialog.getByText(/Already updated here from Jira: 1 initiative/)).toBeVisible();
-    await dialog.getByText(/Already updated here from Jira/).click();
+    await expect(dialog.getByText(/Already brought into Product Velocity from Jira: 1 initiative/)).toBeVisible();
+    await dialog.getByText(/Already brought into Product Velocity from Jira/).click();
     await expect(dialog.getByText("Build Status: Not started → In progress")).toBeVisible();
     await expect(dialog.getByText("Jira status: To Do → In Review")).toBeVisible();
     await expect(dialog.getByText("Initiative Status is never set from Jira")).toBeVisible();
-    await expect(dialog.getByRole("region", { name: "Could not sync" }).getByText("Issue not found")).toBeVisible(); // the issue Jira did not return is reported, nothing changed
+    await expect(dialog.getByRole("region", { name: "Can’t sync" }).getByText("Issue not found")).toBeVisible(); // the issue Jira did not return is reported, nothing changed
     const choice = dialog.getByRole("region", { name: "Needs your choice" });
     await expect(choice.getByRole("link", { name: "issue PLAT-13" })).toHaveAttribute("href", "https://acme.example/browse/PLAT-13");
     await expect(choice.getByText("Will update issue PLAT-13 in Jira")).toBeVisible();
