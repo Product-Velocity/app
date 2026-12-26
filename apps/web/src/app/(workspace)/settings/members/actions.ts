@@ -12,6 +12,7 @@ import { emailInvitation } from "@/lib/email/send-invitation";
 import { sendLogged } from "@/lib/email/send";
 import { loadEmailOverride } from "@/lib/email/override";
 import { buildAccessApprovedEmail } from "@/lib/email/access";
+import { tellSignInChange } from "@/lib/auth/sign-in-change";
 import { statusAfterSignup, type MemberStatus } from "@pv/domain";
 
 export type InviteState = { error?: string; link?: string; email?: string; emailed?: boolean; emailNote?: string } | null;
@@ -182,6 +183,24 @@ export async function updateMember(memberId: string, role: string, isApprover: b
   if (error || !data?.length) return { ok: false, error: "Could not save." };
   revalidatePath(PATH);
   return { ok: true };
+}
+
+const RESET_ERROR: Record<string, string> = {
+  PV041: "Two-factor sign-in is already off for this person.",
+  PV042: "You cannot reset your own. Use a recovery code, or ask another admin.",
+  PV043: "This account is not only yours to reset. Ask Product Velocity support to do it.",
+};
+
+/** Takes two-factor off a member who lost their phone (Ashu, 2026-12-26). The database allows it only for somebody who belongs to this workspace alone. */
+export async function resetTwoFactor(memberId: string): Promise<{ ok: true; emailed: boolean } | { ok: false; error: string }> {
+  const { supabase, active } = await requireWorkspace(PATH);
+  if (active.role !== "admin" || active.platform) return { ok: false, error: "Only admins can reset two-factor sign-in." };
+  const { data, error } = await supabase.rpc("reset_member_two_factor", { p_member: memberId });
+  const who = (Array.isArray(data) ? data[0] : data) as { email: string; first_name: string } | undefined;
+  if (error || !who) return { ok: false, error: RESET_ERROR[error?.code ?? ""] ?? "Could not reset it. Please try again." };
+  const emailed = await tellSignInChange({ email: who.email, name: who.first_name }, "reset-by-admin");
+  revalidatePath(PATH);
+  return { ok: true, emailed };
 }
 
 export type StatusResult = { key: string; email: string | null; ok: boolean; reason?: string; emailed?: boolean };

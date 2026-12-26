@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { checkPassword } from "@/lib/password";
+import { tellMe } from "@/lib/auth/sign-in-change";
 
 export type ResetState = { error?: string } | null;
 
@@ -24,5 +25,6 @@ export async function setNewPassword(_prev: ResetState, form: FormData): Promise
   }
   // anyone who held an older session (for example someone who guessed the old password) is signed out
   await supabase.auth.signOut({ scope: "others" });
+  await tellMe(user, "password-changed");
   redirect("/app");
 }

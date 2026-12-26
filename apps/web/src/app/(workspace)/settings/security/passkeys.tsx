@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { passkeyChanged } from "./actions";
 import { createPasskeyClient, passkeyErrorText, forgetPasskeyHere, passkeysSupported, recordPasskeyError, rememberPasskeyHere, passkeyDiagnostics, withPlatformPasskeys } from "@/lib/supabase/passkey";
 
 type Passkey = { id: string; friendly_name?: string | null; created_at: string; last_used_at?: string | null; unconfirmed?: boolean };
@@ -37,6 +38,7 @@ export function Passkeys() {
     setDetails(passkeyDiagnostics());
     if (error) { setMessage({ kind: "error", text: passkeyErrorText(error as { code?: string; name?: string }) }); return; }
     rememberPasskeyHere();
+    void passkeyChanged("added").catch(() => undefined); // the email never holds up the page
     const ok = added?.id ? await confirm(added.id) : false;
     setMessage({ kind: "ok", text: ok ? "Passkey added." : "Passkey added. It still asks for the two-factor code: sign in with a passkey you already use, or with the code, then press Confirm." });
     await load();
@@ -57,7 +59,7 @@ export function Passkeys() {
   const remove = async (p: Passkey) => {
     if (!client || !window.confirm(`Remove the passkey "${p.friendly_name ?? "Passkey"}"? You can still sign in another way.`)) return;
     const { error } = await client.auth.passkey.delete({ passkeyId: p.id });
-    if (error) setMessage({ kind: "error", text: "The passkey could not be removed." }); else { setMessage({ kind: "ok", text: "Passkey removed." }); if ((list?.length ?? 0) <= 1) forgetPasskeyHere(); await load(); }
+    if (error) setMessage({ kind: "error", text: "The passkey could not be removed." }); else { void passkeyChanged("removed").catch(() => undefined); setMessage({ kind: "ok", text: "Passkey removed." }); if ((list?.length ?? 0) <= 1) forgetPasskeyHere(); await load(); }
   };
 
   if (supported === false) return <p className="muted">This browser cannot use passkeys.</p>;

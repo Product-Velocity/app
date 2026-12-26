@@ -13,6 +13,7 @@ export type MemberActions = {
   changeMemberStatus: (memberIds: string[], invitationIds: string[], status: string) => Promise<StatusOutcome>;
   updateMember: (memberId: string, role: string, isApprover: boolean) => Promise<SaveResult>;
   setMemberGithubUsername: (userId: string, username: string) => Promise<SaveResult>;
+  resetTwoFactor: (memberId: string) => Promise<{ ok: true; emailed: boolean } | { ok: false; error: string }>;
 };
 
 export type GridRow = {
@@ -33,6 +34,8 @@ export type GridRow = {
   github_username: string | null;
   expires_at: string | null;
   email_status: string | null;
+  /** Two-factor sign-in, for admins: "can-reset" is on and this admin may reset it; "on" is on, but only support may. */
+  two_factor?: "off" | "on" | "can-reset" | null;
 };
 
 const rowKey = (r: GridRow) => (r.member_id ?? r.invitation_id) as string;
@@ -189,12 +192,13 @@ export function MembersGrid(props: {
               <th scope="col">Created</th>
               <th scope="col">Last login</th>
               <th scope="col">GitHub username</th>
+              {props.isAdmin && <th scope="col">Two-factor</th>}
               {props.isAdmin && <th scope="col"><span className="visually-hidden">Invitation actions</span></th>}
             </tr>
           </thead>
           <tbody>
             {shown.length === 0 && (
-              <tr><td colSpan={11} className="muted">{rows.length === 0 ? "No members yet." : "No members match."}</td></tr>
+              <tr><td colSpan={12} className="muted">{rows.length === 0 ? "No members yet." : "No members match."}</td></tr>
             )}
             {shown.map((r) => (
               <GridRowView key={`${rowKey(r)}:${r.role}:${r.is_approver}`} r={r} {...props} selected={selected.has(rowKey(r))} selectable={selectable(r)} onToggle={() => toggle(rowKey(r))} onStatus={(s) => applyStatus([r], s)} />
@@ -275,8 +279,32 @@ function GridRowView(props: {
           <GithubName userId={r.user_id} current={r.github_username ?? ""} label={r.email} save={props.actions.setMemberGithubUsername} />
         ) : r.github_username ? `@${r.github_username}` : <span className="muted">none</span>}
       </td>
+      {isAdmin && <td>{invited || r.is_service_account || !r.two_factor ? <span className="muted">—</span> : <TwoFactorCell r={r} self={self} reset={props.actions.resetTwoFactor} />}</td>}
       {isAdmin && <td>{invited && r.invitation_id ? (props.renderResend ?? ((id) => <ResendControls id={id} emailEnabled={props.emailEnabled} />))(r.invitation_id) : null}</td>}
     </tr>
+  );
+}
+
+function TwoFactorCell({ r, self, reset }: { r: GridRow; self: boolean; reset: MemberActions["resetTwoFactor"] }) {
+  const [state, setState] = useState(r.two_factor);
+  const [note, setNote] = useState("");
+  const [pending, startTransition] = useTransition();
+  const run = () => {
+    if (!window.confirm(`Reset two-factor sign-in for ${r.email}?\n\nDo this only when you are sure the request comes from them: call them, do not trust an email. It removes their authenticator app and recovery codes and signs them out everywhere. We email them about it.`)) return;
+    startTransition(async () => {
+      const res = await reset(r.member_id!);
+      if (!res.ok) { setNote(res.error); return; }
+      setState("off");
+      setNote(res.emailed ? "(just reset; we emailed them)" : "(just reset; the email did not go out, so tell them yourself)");
+    });
+  };
+  return (
+    <>
+      {state === "off" ? <span className="muted">Off</span> : "On"}
+      {state === "can-reset" && <button type="button" className="bulk-link" disabled={pending} onClick={run} aria-label={`Reset two-factor sign-in for ${r.email}`}> {pending ? "Resetting…" : "Reset"}</button>}
+      {state === "on" && !self && <span className="muted" title="This account also opens something outside this workspace, so only Product Velocity support can reset it."> Reset by support</span>}
+      <span role="status" className="muted" aria-live="polite"> {note}</span>
+    </>
   );
 }
 

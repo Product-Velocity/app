@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/safe-next";
+import { recoveryCodeHash } from "@/lib/auth/recovery-codes";
+import { tellMe } from "@/lib/auth/sign-in-change";
 
 export type MfaState = { error?: string } | null;
 
@@ -22,4 +24,24 @@ export async function verifyMfa(_prev: MfaState, form: FormData): Promise<MfaSta
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
   if (error) return { error: "That code is not correct. Try the newest code." };
   redirect(next);
+}
+
+/**
+ * The way in without the authenticator app. The database checks the code, spends the set and takes the lost app off in one step; the person then
+ * sets up a new one on the Security page. Every other device is signed out: whoever holds the lost phone may be signed in there.
+ */
+export async function submitRecoveryCode(_prev: MfaState, form: FormData): Promise<MfaState> {
+  const hash = recoveryCodeHash(String(form.get("recovery_code") ?? ""));
+  if (!hash) return { error: "A recovery code has 16 letters and digits, like ABCD-EFGH-2345-6789." };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) redirect("/sign-in");
+  const { data: result, error } = await supabase.rpc("use_recovery_code", { p_hash: hash });
+  if (error) return { error: "We could not check that code. Please try again." };
+  if (result === "locked") return { error: "Too many wrong codes. Wait 15 minutes, then try again." };
+  if (result !== "ok") return { error: "That code is not correct, or it was used or replaced. Try another one." };
+  await supabase.auth.signOut({ scope: "others" });
+  await supabase.auth.refreshSession(); // the signed-in session forgets the removed app
+  await tellMe(data.user, "code-used");
+  redirect("/settings/security?status=recovered");
 }

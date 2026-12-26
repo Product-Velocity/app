@@ -8,7 +8,7 @@ import { formatWhen } from "@/lib/audit-log";
 import { LinkNotice } from "@/app/(workspace)/settings/members/forms";
 import { companyHost, memberMoves, safeUrl, trackerText, isPaused, type AccountRow, type MemberRow } from "./accounts-model";
 import { deleteAccount, enterAccount, loadClaudeLimit, setAccountLevel, setClaudeItemsLimit, setPlan, setSuspended, type ClaudeLimit } from "./actions";
-import { cancelInvitation, changePersonRole, changePersonStatus, inviteMember, loadAccountMembers, renewInvitation, type InviteResult } from "./members-actions";
+import { cancelInvitation, changePersonRole, changePersonStatus, inviteMember, loadAccountMembers, renewInvitation, resetPersonTwoFactor, type InviteResult } from "./members-actions";
 
 const when = (iso: string | null, none = "—") => (iso ? formatWhen(iso, "UTC", false) : none);
 const num = (n: number) => n.toLocaleString("en-GB");
@@ -144,6 +144,13 @@ function Members({ account: a, emailEnabled, fixture }: { account: AccountRow; e
     setBusy(null);
     if (r.ok) { setNote(done); setReload((n) => n + 1); } else setError(r.error);
   };
+  const resetTwoFactor = async (key: string, who: string) => {
+    if (!window.confirm(`Reset two-factor sign-in for ${who}?\n\nDo this only when you are sure the request comes from them. It applies to every workspace they are in, removes their authenticator app and recovery codes and signs them out everywhere. We email them about it.`)) return;
+    setBusy(key); setNote(null); setError(null);
+    const r = await resetPersonTwoFactor(key);
+    setBusy(null);
+    if (r.ok) { setNote(`${who}: two-factor sign-in is reset. ${r.emailed ? "We emailed them." : "The email did not go out, so tell them yourself."}`); setReload((n) => n + 1); } else setError(r.error);
+  };
   const send = async (delivery: "email" | "link") => {
     setBusy("invite"); setNote(null); setError(null); setLink(null);
     const r = await inviteMember(a.tenant_id, email, role, delivery);
@@ -194,9 +201,9 @@ function Members({ account: a, emailEnabled, fixture }: { account: AccountRow; e
                           <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void renew(key, "link")} title="Makes a new link and stops the old one">New link</button>
                           <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void run(key, () => cancelInvitation(key), "Invitation cancelled.")}>Cancel</button>
                         </>
-                      ) : memberMoves(m).map((mv) => (
+                      ) : <>{m.two_factor && <button type="button" className="btn btn-sm" disabled={busy !== null} aria-label={`Reset two-factor sign-in for ${m.email}`} onClick={() => void resetTwoFactor(key, m.email)}>Reset two-factor</button>}{memberMoves(m).map((mv) => (
                         <button key={mv.status} type="button" className="btn btn-sm" disabled={busy !== null} aria-label={`${mv.label} ${m.email}`} onClick={() => void run(key, () => changePersonStatus(key, mv.status), `${m.email}: ${mv.label.toLowerCase()} done.`)}>{mv.label}</button>
-                      ))}
+                      ))}</>}
                     </td>
                   </tr>
                 );

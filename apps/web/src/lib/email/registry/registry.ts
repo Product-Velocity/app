@@ -8,7 +8,7 @@ import { renderMacros, sampleValues, type MacroName, type MacroValues } from "./
  */
 export type EmailKey =
   | "auth.confirm-signup" | "auth.confirm-work-email" | "auth.sign-in-link" | "auth.reset-password" | "auth.reauthentication" | "auth.invite" | "auth.email-change"
-  | "app.invitation" | "app.new-workspace" | "app.welcome-personal" | "app.followup-personal" | "app.access-request" | "app.domain-join" | "app.access-approved" | "app.link-code" | "site.early-access" | "site.contact"
+  | "app.invitation" | "app.new-workspace" | "app.welcome-personal" | "app.followup-personal" | "app.access-request" | "app.domain-join" | "app.access-approved" | "app.link-code" | "app.sign-in-change" | "site.early-access" | "site.contact"
   | "alignment.invitation" | "alignment.reminder" | "alignment.new-link";
 
 export type EmailTemplate = {
@@ -351,6 +351,23 @@ export const EMAIL_TEMPLATES: readonly EmailTemplate[] = [
     body: "Hi {{firstname}},\n\nEnter this code on the Account page of {{product}} to add this address to your account. It works for {{expires}}.",
     button: null,
     note: "If you did not ask for this, ignore this email: nothing is added without the code.",
+  },
+  {
+    key: "app.sign-in-change",
+    name: "Sign-in method changed",
+    trigger: "An authenticator app, passkey, password or set of recovery codes changes, a recovery code is used, or two-factor is reset",
+    recipient: "The person whose account it is",
+    path: "tellSignInChange (lib/auth/sign-in-change.ts)",
+    confirmFirst: false,
+    limits: "One per change; the Resend account limits apply",
+    alwaysOn: true,
+    macros: ["firstname", "change", "link", "product"],
+    subject: "Your {{product}} sign-in changed",
+    preheader: "{{change}}",
+    heading: "Your sign-in changed",
+    body: "Hi {{firstname}},\n\n{{change}}\n\nIf this was you, or you asked for it, there is nothing to do.",
+    button: "Check your security settings",
+    note: "If this was not you, change your password now, sign out of all devices on the Account page, and reply to this email.",
   },
   {
     key: "alignment.invitation",

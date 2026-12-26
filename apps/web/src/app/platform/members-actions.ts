@@ -7,6 +7,7 @@ import { parseRole } from "@/lib/roles";
 import { siteUrl } from "@/lib/site-url";
 import { emailConfigured } from "@/lib/email/resend";
 import { emailInvitation } from "@/lib/email/send-invitation";
+import { tellSignInChange } from "@/lib/auth/sign-in-change";
 import { memberErrorText, type MemberRow } from "./accounts-model";
 
 // The narrow exception to "platform admins never change members" (Ashu, 2026-11-22, docs/decisions/2026-11-22-platform-accounts-console.md):
@@ -24,7 +25,9 @@ export async function loadAccountMembers(tenant: string): Promise<MembersResult>
   if (!UUID.test(tenant)) return { ok: false, error: "That account does not exist." };
   const { data, error } = await supabase.rpc("platform_account_members", { p_tenant: tenant });
   if (error) return { ok: false, error: memberErrorText(error.code) };
-  return { ok: true, rows: (data ?? []) as MemberRow[] };
+  const { data: strong } = await supabase.rpc("platform_members_two_factor", { p_tenant: tenant });
+  const on = new Set(((strong ?? []) as { member_id: string }[]).map((s) => s.member_id));
+  return { ok: true, rows: ((data ?? []) as MemberRow[]).map((r) => ({ ...r, two_factor: r.member_id !== null && on.has(r.member_id) })) };
 }
 
 const inviterLabel = (u: { email?: string | null; user_metadata?: Record<string, unknown> }) =>
@@ -102,4 +105,16 @@ export async function changePersonRole(memberId: string, role: string): Promise<
   if (error) return { ok: false, error: memberErrorText(error.code) };
   revalidatePath("/platform");
   return { ok: true };
+}
+
+/** For somebody who lost their phone and belongs to more than one workspace, which no single workspace admin may reset (Ashu, 2026-12-26). They are told by email. */
+export async function resetPersonTwoFactor(memberId: string): Promise<{ ok: true; emailed: boolean } | { ok: false; error: string }> {
+  const { supabase } = await requirePlatformAdmin("/platform");
+  if (!UUID.test(memberId)) return { ok: false, error: "That person no longer exists." };
+  const { data, error } = await supabase.rpc("platform_reset_two_factor", { p_member: memberId });
+  const who = (Array.isArray(data) ? data[0] : data) as { email: string; first_name: string } | undefined;
+  if (error || !who) return { ok: false, error: memberErrorText(error?.code) };
+  const emailed = await tellSignInChange({ email: who.email, name: who.first_name }, "reset-by-staff");
+  revalidatePath("/platform");
+  return { ok: true, emailed };
 }

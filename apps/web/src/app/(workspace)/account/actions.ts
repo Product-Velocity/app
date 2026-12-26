@@ -11,6 +11,7 @@ import { loadMemberships, requireUser, requireWorkspace } from "@/lib/session";
 import { siteUrl } from "@/lib/site-url";
 import { supabaseEnv } from "@/lib/supabase/env";
 import { emailConfigured } from "@/lib/email/resend";
+import { tellMe } from "@/lib/auth/sign-in-change";
 import { sendLogged } from "@/lib/email/send";
 import { loadEmailOverride } from "@/lib/email/override";
 import { buildLinkCodeEmail } from "@/lib/email/access";
@@ -89,6 +90,7 @@ export async function changePassword(_prev: FormState, form: FormData): Promise<
   if (why) return { error: why };
   const { error } = await supabase.auth.updateUser({ password: next });
   if (error) return { error: "We could not change your password. Please try again." };
+  await tellMe(user, "password-changed");
   return { ok: "Password changed." };
 }
 

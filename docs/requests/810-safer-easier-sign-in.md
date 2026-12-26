@@ -8,8 +8,8 @@ Ashu, 2026-12-26: "how would you further improve the user login and authenticati
 
 Slices, one PR each (details in the issue):
 1. Two-factor enforced by the database; a trusted passkey needs no code. Done (PR 813).
-2. Joining a company: no DNS record (Ashu, 2026-12-26: "Do not implement DNS record proving. Implement also an email to the company workspace new self-register where the user gets an email with link/code to confirm ownership of the email address"). The newcomer confirms the address with a link or code; a listed domain works only while an admin has an address there. **This PR.**
-3. Recovery codes, admin reset, emails when a sign-in method changes.
+2. Joining a company: no DNS record (Ashu, 2026-12-26: "Do not implement DNS record proving. Implement also an email to the company workspace new self-register where the user gets an email with link/code to confirm ownership of the email address"). The newcomer confirms the address with a link or code; a listed domain works only while an admin has an address there. Done (PR 815).
+3. Recovery codes, admin reset (Ashu, 2026-12-26: "ok, do the admin reset that way": an admin only for people in that workspace alone, staff for the rest), emails when a sign-in method changes. **This PR.**
 4. Easier sign-in: passkey prompt, page order, code in the sign-in email.
 5. Require it: staff at once, admins and approvers with 14 days, a workspace setting for the rest.
 6. Session limits, bot check, Microsoft sign-in (partly waits for Ashu: Supabase Pro, Microsoft app registration, bot-check key).

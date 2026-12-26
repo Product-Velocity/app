@@ -1072,6 +1072,7 @@ kbd { font-family: var(--font-mono); font-size: 12px; background: var(--grey-3);
 .members-table .row-selected { background: var(--blue-tint-2); }
 .members-table td { vertical-align: middle; }
 .members-table select { min-width: 120px; }
+.members-table .btn { white-space: nowrap; }
 .notice-error { background: #fdf0ef; border-color: #f0c4c0; }
 .status-text { font-weight: 500; }
 .status-requested { color: #8a5a00; }

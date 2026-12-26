@@ -1,15 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/session";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadMemberships, requireUser } from "@/lib/session";
+import { newRecoveryCodes, recoveryCodeHash } from "@/lib/auth/recovery-codes";
+import { tellMe } from "@/lib/auth/sign-in-change";
 
 export type EnrollStart = { factorId: string; qr: string; secret: string } | { error: string };
 export type Result = { ok: true } | { ok: false; error: string };
+/** `codes` is shown once and kept nowhere; null when the app was added but the codes could not be saved. */
+export type EnrollResult = { ok: true; codes: string[] | null } | { ok: false; error: string };
 
 const PATH = "/settings/security";
 
 export async function startEnrollment(): Promise<EnrollStart> {
-  const { supabase } = await requireUser(PATH);
+  const { supabase, user } = await requireUser(PATH);
+  // everybody shares the demo account: an app on it would lock the next visitor out
+  if ((await loadMemberships(supabase, user.id)).some((m) => m.isDemoAccount)) return { error: "The demo account cannot change how it signs in." };
   // drop abandoned, never-verified attempts so they do not pile up
   const { data: factors } = await supabase.auth.mfa.listFactors();
   for (const f of factors?.all ?? []) {
@@ -20,8 +27,15 @@ export async function startEnrollment(): Promise<EnrollStart> {
   return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
 }
 
-export async function confirmEnrollment(factorId: string, code: string): Promise<Result> {
-  const { supabase } = await requireUser(PATH);
+/** A new set replaces the old one. Only the hashes leave this function for the database. */
+async function saveNewCodes(supabase: Pick<SupabaseClient, "rpc">): Promise<string[] | null> {
+  const codes = newRecoveryCodes();
+  const { error } = await supabase.rpc("set_recovery_codes", { p_hashes: codes.map((c) => recoveryCodeHash(c)) });
+  return error ? null : codes;
+}
+
+export async function confirmEnrollment(factorId: string, code: string): Promise<EnrollResult> {
+  const { supabase, user } = await requireUser(PATH);
   const clean = code.replace(/\s+/g, "");
   if (!/^\d{6}$/.test(clean)) return { ok: false, error: "Enter the 6-digit code." };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: clean });
@@ -33,14 +47,33 @@ export async function confirmEnrollment(factorId: string, code: string): Promise
     await supabase.auth.mfa.unenroll({ factorId });
     return { ok: false, error: "This sign-in cannot add an app. Sign out, sign in with your passkey, and set it up again." };
   }
+  const codes = await saveNewCodes(supabase);
+  await tellMe(user, "app-added");
+  revalidatePath(PATH);
+  return { ok: true, codes };
+}
+
+export async function makeRecoveryCodes(): Promise<EnrollResult> {
+  const { supabase, user } = await requireUser(PATH);
+  const codes = await saveNewCodes(supabase);
+  if (!codes) return { ok: false, error: "The codes could not be made. Your old codes still work. Please try again." };
+  await tellMe(user, "codes-made");
+  revalidatePath(PATH);
+  return { ok: true, codes };
+}
+
+export async function removeFactor(factorId: string): Promise<Result> {
+  const { supabase, user } = await requireUser(PATH);
+  const { error } = await supabase.auth.mfa.unenroll({ factorId });
+  // Supabase lets only a session that entered the code remove the app; a passkey sign-in does not count for it
+  if (error) return { ok: false, error: "This sign-in cannot turn it off. Sign out, sign in with your password or an email link and the code from your app, then try again." };
+  await tellMe(user, "app-removed");
   revalidatePath(PATH);
   return { ok: true };
 }
 
-export async function removeFactor(form: FormData): Promise<void> {
-  const { supabase } = await requireUser(PATH);
-  const factorId = form.get("factorId");
-  if (typeof factorId !== "string") return;
-  await supabase.auth.mfa.unenroll({ factorId });
-  revalidatePath(PATH);
+/** Passkeys are added and removed by the browser itself; it then calls this, so the person is told by email. */
+export async function passkeyChanged(change: "added" | "removed"): Promise<void> {
+  const { user } = await requireUser(PATH);
+  if (change === "added" || change === "removed") await tellMe(user, `passkey-${change}`);
 }

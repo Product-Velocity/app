@@ -15,10 +15,10 @@ const person = (i: number, o: Partial<GridRow>): GridRow => ({
 });
 
 const ROWS: GridRow[] = [
-  person(0, { member_id: "m0", user_id: "me", email: "ashu@meridian.test", name: "Ashu Mathura", first_name: "Ashu", last_name: "Mathura", role: "admin", is_approver: true }),
-  person(1, { email: "lena@meridian.test", name: "Lena Ortiz", first_name: "Lena", last_name: "Ortiz", role: "creator" }),
-  person(2, { email: "omar@meridian.test", name: "Omar Haddad", first_name: "Omar", last_name: "Haddad", role: "creator", is_approver: true }),
-  person(3, { status: "paused" }),
+  person(0, { member_id: "m0", user_id: "me", email: "ashu@meridian.test", name: "Ashu Mathura", first_name: "Ashu", last_name: "Mathura", role: "admin", is_approver: true, two_factor: "on" }),
+  person(1, { email: "lena@meridian.test", name: "Lena Ortiz", first_name: "Lena", last_name: "Ortiz", role: "creator", two_factor: "can-reset" }),
+  person(2, { email: "omar@meridian.test", name: "Omar Haddad", first_name: "Omar", last_name: "Haddad", role: "creator", is_approver: true, two_factor: "on" }),
+  person(3, { status: "paused", two_factor: "off" }),
   person(4, { status: "revoked", last_login_at: null }),
   ...[5, 6, 7, 8].map((i) => person(i, { status: "requested", last_login_at: null, created_at: day(1) })),
   { ...person(9, {}), member_id: null, user_id: null, invitation_id: "inv1", email: "new.hire@meridian.test", status: "invited", last_login_at: null, expires_at: day(-5), email_status: "sent" },
@@ -49,6 +49,7 @@ export function HarnessMembers({ admin }: { admin: boolean }) {
       return memberId === "m2" ? { ok: false as const, error: "A workspace must keep at least one admin." } : { ok: true as const };
     },
     async setMemberGithubUsername() { return { ok: true as const }; },
+    async resetTwoFactor(memberId) { state.current.calls.push({ resetTwoFactor: memberId }); return { ok: true as const, emailed: true }; },
   };
   useEffect(() => { (window as unknown as { __pv: unknown }).__pv = state.current; }, [state]);
   const store = useMemo(() => Object.assign(new MemoryWorkspaceStore({ scopes: [] }), { projects: harnessLookups.projects }), []);
