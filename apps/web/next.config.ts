@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_RELEASES: recentReleases,
   },
   transpilePackages: ["@pv/domain", "@pv/github"],
+  // not bundled for the server: exceljs brings in unzipper, which names an optional AWS library that is not installed and is only loaded if called
+  serverExternalPackages: ["exceljs"],
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
