@@ -6,6 +6,7 @@ vi.mock("next/navigation", () => ({ redirect: (to: string) => redirect(to) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: email ? { email } : null } }) } }) }));
 vi.mock("@/components/auth-shell", () => ({ AuthShell: () => null }));
 vi.mock("@/components/auth-providers", () => ({ AuthProviders: () => null }));
+vi.mock("@/components/passkey-sign-in", () => ({ PasskeySignIn: () => null }));
 vi.mock("./sign-in-form", () => ({ PasswordForm: () => null }));
 
 import SignInPage from "./page";

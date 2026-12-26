@@ -103,7 +103,7 @@ h2 { font-size: 14px; font-weight: 600; margin: 24px 0 8px; }
 .auth-form .field { gap: 6px; }
 .auth-form .field label { font-size: 13px; font-weight: 600; }
 .auth-form .hint { font-size: 13px; line-height: 20px; color: var(--ink-muted); }
-.auth-form input:not([type="checkbox"]):not([type="hidden"]) { height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #8a919e; border-radius: var(--radius-sm); }
+.auth-form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { height: 44px; padding: 0 12px; font-size: 15px; border: 1px solid #8a919e; border-radius: var(--radius-sm); }
 .auth-form input::placeholder { color: var(--ink-subtle); }
 .auth-form input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
 .auth-form input[readonly] { background: var(--surface-muted); color: #374151; }
@@ -196,6 +196,9 @@ a.btn { display: inline-flex; align-items: center; color: inherit; text-decorati
 .page-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .page-head h1 { margin: 0 10px 0 0; }
 .chip { padding: 3px 10px; border: 1px solid var(--grey-1); border-radius: 6px; background: var(--bg); font-size: 12.5px; }
+.last-used { margin-left: 8px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 500; }
+.passkey-prompt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.passkey-prompt-actions { display: flex; gap: 8px; }
 .notice-box { padding: 9px 14px; background: var(--blue-tint-2); border: 1px solid var(--blue-tint-1); border-radius: 8px; margin: 0 0 12px; }
 
 .grid-card { background: var(--bg); border: 1px solid var(--grey-1); border-radius: 8px; }
@@ -1438,6 +1441,7 @@ button.share-chip { cursor: pointer; }
   body { font-size: 14px; }
   input, select, textarea { font-size: 16px; }
   .btn, button, .menu-link, .more-row, .phone-tab { min-height: 44px; }
+  .auth-form .pw-toggle { top: 0; }
   .bar-icon-btn { width: 44px; }
   .content { padding: 12px 12px calc(84px + env(safe-area-inset-bottom)); }
   .phone-only { display: grid; }

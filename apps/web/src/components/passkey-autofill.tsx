@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { tryMethod } from "@/lib/auth/device-memory";
 import { autofillSupported, createPasskeyClient, rememberPasskeyHere, runPasskeyAutofill } from "@/lib/supabase/passkey";
 
 /**
@@ -13,7 +14,7 @@ export function PasskeyAutofill({ next }: { next: string }) {
     void (async () => {
       if (!(await autofillSupported()) || off) return;
       if (await runPasskeyAutofill(createPasskeyClient())) {
-        rememberPasskeyHere();
+        rememberPasskeyHere(); tryMethod("passkey");
         // a full load, so the server reads the new session (and asks for the two-factor code when that is on)
         window.location.assign(next);
       }
