@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loadMemberships, requireUser } from "@/lib/session";
-import { myAccessStates, syncDomainAccess } from "@/lib/access-requests";
+import { companyWorkspaces, myAccessStates, syncDomainAccess } from "@/lib/access-requests";
 import { domainOfEmail, isFreeMailDomain } from "@pv/domain";
 import { countryOptions, currencyOptions, timeZoneOptions } from "@/lib/workspace-profile";
 import { CreateTenantForm } from "./form";
@@ -17,7 +18,10 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     const asked = user.email ? await syncDomainAccess(supabase, user.email) : [];
     if (asked.some((a) => a.joined)) redirect("/portfolio"); // joined as a Viewer through the authorized domain (issue #673)
     if (asked.length > 0 || (await myAccessStates(supabase)).length > 0) redirect("/access-requested");
+    // signed in with Google or GitHub: the work address is confirmed through our own email before anybody joins a company (issue #810)
+    if ((await companyWorkspaces(supabase)).length > 0) redirect("/join");
   }
+  const company = wantsNew === "1" ? await companyWorkspaces(supabase) : [];
   const domain = user.email ? domainOfEmail(user.email) : null;
   const suggested = domain && !isFreeMailDomain(domain) ? domain : "";
   return (
@@ -26,6 +30,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       title={wantsNew === "1" ? "Create a new account" : "Create your workspace"}
       intro="You will be its first admin. Next we ask two quick things about you, then you land on your roadmap. If someone already invited you, open the invitation link they sent instead."
     >
+      {company.length > 0 && <p className="notice">Your company already uses Product Velocity: <strong>{company.map((c) => c.tenantName).join(", ")}</strong>. <Link href="/join">Join it instead</Link></p>}
       <CreateTenantForm suggestedDomain={suggested} countries={countryOptions()} currencies={currencyOptions()} timeZones={timeZoneOptions()} />
     </Wizard>
   );

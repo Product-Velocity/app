@@ -1,7 +1,6 @@
-import { planAuthEmail, verifyHookSignature } from "@/lib/email/auth-hook";
+import { planAuthEmail, templateForPayload, verifyHookSignature } from "@/lib/email/auth-hook";
 import { sendLogged } from "@/lib/email/send";
 import { loadEmailOverride } from "@/lib/email/override";
-import { templateForAction } from "@/lib/email/registry/registry";
 
 /**
  * Supabase "Send Email" hook (issue #370). Verifies the signature before reading the body (401, nothing sent otherwise), renders the
@@ -17,7 +16,7 @@ export async function POST(request: Request) {
   if (!ok) return new Response("bad signature", { status: 401 });
   let payload;
   try { payload = JSON.parse(raw); } catch { return new Response("bad json", { status: 400 }); }
-  const template = templateForAction(String(payload?.email_data?.email_action_type ?? ""));
+  const template = templateForPayload(payload, appUrl);
   // the published wording, or the code default when the store cannot be read (never blocks the email)
   const override = template ? await loadEmailOverride(template.key) : null;
   const plan = planAuthEmail(payload, appUrl, override);

@@ -45,6 +45,7 @@ export default function PeopleAndAccessHelp() {
       </HelpSection>
 
       <HelpSection id="states" title="How a person moves">
+        <p>Colleagues can also join by themselves. Whoever signs up with an address at one of the workspace&rsquo;s email domains gets an email with a link and a code, confirms the address, and joins as a Viewer, or waits for an admin if the workspace is set that way. A domain works only while an active admin has a confirmed address there.</p>
         <HelpTable caption="The states of a person, and what moves them on" table={PEOPLE_STATES} />
         <p>Inviting never changes anyone&rsquo;s role by accident: an invitation to someone who is already a member is refused, and an invitation always wins over joining by company domain.</p>
       </HelpSection>

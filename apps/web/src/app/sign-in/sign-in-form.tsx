@@ -5,7 +5,7 @@ import { canSubmitNewPassword, NewPasswordFields, PasswordField } from "@/compon
 import { LinkSent } from "@/components/link-sent";
 import { PasskeyAutofill } from "@/components/passkey-autofill";
 import { PasskeySignIn } from "@/components/passkey-sign-in";
-import { sendSignInLink, signInWithPassword, signUp, type AuthState, type LinkState } from "./actions";
+import { resendSignUp, sendSignInLink, signInWithPassword, signUp, type AuthState, type LinkState } from "./actions";
 
 /**
  * `mode` comes from the page URL so sign-in and create-account are separate
@@ -21,6 +21,7 @@ export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "
   );
 
   const [linkState, linkAction, linkPending] = useActionState<LinkState, FormData>(sendSignInLink, null);
+  const [resend, resendAction, resending] = useActionState<LinkState, FormData>(resendSignUp, null);
   const [dismissed, setDismissed] = useState(false);
 
   const canSubmit = mode === "sign-in" ? password.length > 0 : canSubmitNewPassword(password, email);
@@ -41,8 +42,34 @@ export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "
           </>
         }
         pending={linkPending}
+        codeNext={next}
         onBack={() => setDismissed(true)}
         backLabel="Use a different email or sign in with a password"
+      />
+    );
+  }
+
+  if (mode === "sign-up" && state?.message) {
+    // the same screen whether or not the address already has an account
+    return (
+      <LinkSent
+        key={resend?.nonce ?? 0}
+        title="Confirm your email"
+        email={email}
+        lead={<>We sent a link and a code to <strong>{email}</strong>, unless it already has an account.</>}
+        lifetime="60 minutes"
+        resendAction={resendAction}
+        resendFields={
+          <>
+            <input type="hidden" name="email" value={email} />
+            <input type="hidden" name="next" value={next} />
+          </>
+        }
+        pending={resending}
+        codeNext={next}
+        extra={<p className="hint">If your company already uses Product Velocity, confirming your work address is what lets you join its workspace.</p>}
+        onBack={() => window.location.assign(`/sign-in?next=${encodeURIComponent(next)}`)}
+        backLabel="Already have an account? Sign in"
       />
     );
   }
@@ -88,11 +115,6 @@ export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "
           {state.error}
         </p>
       )}
-      {state?.message && (
-        <p role="status" className="success">
-          {state.message}
-        </p>
-      )}
       <button className="btn btn-primary" type="submit" disabled={pending || !canSubmit}>
         {pending ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
       </button>
@@ -119,7 +141,7 @@ export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "
       )}
       {mode === "sign-in" && <PasskeyAutofill next={next} />}
       {mode === "sign-in" && <PasskeySignIn next={next} />}
-      {mode === "sign-up" && <p className="hint">We email you a link to confirm your address.</p>}
+      {mode === "sign-up" && <p className="hint">We email you a link and a code to confirm your address.</p>}
       {/* plain link on purpose: a full page load gives password managers a fresh, correct form */}
       <a className="link-button" href={otherHref}>
         {mode === "sign-in" ? "New here? Create an account" : "Have an account? Sign in"}

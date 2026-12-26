@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, createUser, errorCode, twoTenantFixture, type TestDb } from "./helpers";
+import { createTestDb, createUser, errorCode, twoTenantFixture, verifiedAddress, type TestDb } from "./helpers";
 
 // Issue #219 (R-111) phase 0: audit entries carry the actor's name, email and role as they were at the time; batches share an id;
 // last login is per membership; invitations can be restricted to authorized domains. Two tenants everywhere (rule 1).
@@ -132,6 +132,7 @@ describe("restrict invites to authorized domains (section 4.4)", () => {
 
   it("is off by default: an off-domain consultant can be invited", async () => {
     await db.admin.query("update public.tenants set allowed_email_domains = array['acme.test'] where id = $1", [f.tenantA]);
+    await verifiedAddress(db, f.alice, "alice@acme.test");
     await expect(invite(f.alice, f.tenantA, "consultant@elsewhere.test")).resolves.toBeDefined();
   });
 

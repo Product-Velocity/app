@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, createUser, errorCode, twoTenantFixture, type TestDb } from "./helpers";
+import { createTestDb, createUser, errorCode, twoTenantFixture, verifiedAddress, type TestDb } from "./helpers";
 
 // Issue #673: a confirmed email at an authorized domain joins as an active Viewer (per-workspace switch, default on). Two tenants (rule 1).
 let db: TestDb;
@@ -15,6 +15,8 @@ beforeAll(async () => {
   db = await createTestDb();
   f = await twoTenantFixture(db);
   await db.admin.query("update public.tenants set allowed_email_domains = array['acme.test'] where id = $1", [f.tenantA]);
+  await verifiedAddress(db, f.alice, "alice@acme.test");
+  await verifiedAddress(db, f.bob, "bob@beta.test");
   await db.admin.query("update public.tenants set allowed_email_domains = array['beta.test'], auto_join_authorized_domains = false where id = $1", [f.tenantB]);
 });
 afterAll(async () => { await db.close(); });
@@ -106,9 +108,88 @@ describe("a pending invitation wins over auto-join (issue #689)", () => {
   it("an invitation to one workspace does not stop auto-join into another", async () => {
     const id = await createUser(db, "other@acme.test");
     await db.admin.query("update public.tenants set allowed_email_domains = array['acme.test'] where id = $1", [f.tenantB]);
+    await verifiedAddress(db, f.bob, "bob@acme.test");
     await db.asUser(f.bob, (q) => q("insert into public.invitations (tenant_id, email, role, is_approver, token_hash) values ($1, 'other@acme.test', 'admin', false, $2)", [f.tenantB, sha("tok-other-689")]), { commit: true });
     expect(await join(id)).toEqual([{ tenant_id: f.tenantA, tenant_name: expect.any(String), created: true, joined: true }]);
     expect(await member(f.tenantB, id)).toBeUndefined();
     await db.admin.query("update public.tenants set allowed_email_domains = array['beta.test'] where id = $1", [f.tenantB]);
+  });
+});
+
+describe("who a listed domain lets in (issue #810)", () => {
+  type Offer = { tenant_id: string; tenant_name: string; joins_at_once: boolean; needs_code: boolean };
+  const offers = (user: string, claims?: Record<string, unknown>) =>
+    db.asUser(user, async (q) => (await q("select * from public.company_workspaces()")).rows as Offer[], { claims });
+  const list = (tenant: string, domains: string[]) => db.admin.query("update public.tenants set allowed_email_domains = $2 where id = $1", [tenant, domains]);
+  const works = async (user: string, tenant: string) =>
+    db.asUser(user, async (q) => (await q("select * from public.workspace_domain_states($1)", [tenant])).rows);
+
+  it("a domain no active admin has an address at lets nobody in, and the settings say so", async () => {
+    await list(f.tenantB, ["beta.test", "victim.test"]);
+    const id = await createUser(db, "staff@victim.test");
+    expect(await offers(id)).toEqual([]);
+    expect(await join(id)).toEqual([]);
+    expect(await works(f.bob, f.tenantB)).toEqual([{ domain: "beta.test", works: true }, { domain: "victim.test", works: false }]);
+    await rpc(id, "select * from public.link_email_start($1, $2)", ["second@victim.test", sha("123456")]);
+    expect((await rpc<{ ok: boolean; tenant_id: string | null }>(id, "select * from public.link_email_verify($1, $2)", ["second@victim.test", "123456"]))[0]).toMatchObject({ ok: true, tenant_id: null });
+    expect(await member(f.tenantB, id)).toBeUndefined();
+    await list(f.tenantB, ["beta.test"]);
+  });
+
+  it("a viewer's address, an unconfirmed admin address or a paused admin does not make a domain work", async () => {
+    await list(f.tenantB, ["gamma.test"]);
+    const id = await createUser(db, "new@gamma.test");
+    const viewer = await createUser(db, "viewer@gamma.test");
+    await db.admin.query("insert into public.tenant_members (tenant_id, user_id, role, status) values ($1, $2, 'viewer', 'active')", [f.tenantB, viewer]);
+    expect(await join(id)).toEqual([]);
+    const admin = await createUser(db, "admin@gamma.test", { confirmed: false });
+    await db.admin.query("insert into public.tenant_members (tenant_id, user_id, role, status) values ($1, $2, 'admin', 'active')", [f.tenantB, admin]);
+    expect(await join(id)).toEqual([]);
+    await db.admin.query("update auth.users set email_confirmed_at = now() where id = $1", [admin]);
+    await db.admin.query("update public.tenant_members set status = 'paused' where tenant_id = $1 and user_id = $2", [f.tenantB, admin]);
+    expect(await join(id)).toEqual([]);
+    await db.admin.query("update public.tenant_members set status = 'active' where tenant_id = $1 and user_id = $2", [f.tenantB, admin]);
+    expect((await join(id))[0]).toMatchObject({ tenant_id: f.tenantB, joined: false });
+    await list(f.tenantB, ["beta.test"]);
+  });
+
+  it("somebody who signed up with Google or GitHub confirms the address through our email first", async () => {
+    for (const provider of ["google", "github"] as const) {
+      const id = await createUser(db, `${provider}@acme.test`, { provider });
+      expect(await join(id)).toEqual([]);
+      expect(await offers(id)).toEqual([{ tenant_id: f.tenantA, tenant_name: expect.any(String), joins_at_once: true, needs_code: true }]);
+      const oauth = { amr: [{ method: "oauth", timestamp: 1 }] };
+      expect((await offers(id, oauth))[0]!.needs_code).toBe(true);
+      const claims = { amr: [{ method: "otp", timestamp: 1 }] };
+      expect((await offers(id, claims))[0]!.needs_code).toBe(false);
+      const rows = await db.asUser(id, async (q) => (await q("select * from public.request_access_by_domain()")).rows, { commit: true, claims });
+      expect(rows[0]).toMatchObject({ tenant_id: f.tenantA, joined: true });
+      expect(await offers(id, claims)).toEqual([]);
+    }
+  });
+
+  it("offers nothing to an unconfirmed address, a stranger, an invited, waiting or revoked person, or for a paused account", async () => {
+    expect(await offers(await createUser(db, "u@acme.test", { confirmed: false }))).toEqual([]);
+    expect(await offers(await createUser(db, "u@elsewhere.test"))).toEqual([]);
+    const waiting = await createUser(db, "w@beta.test");
+    await join(waiting);
+    expect(await offers(waiting)).toEqual([]);
+    await db.admin.query("update public.tenant_members set status = 'revoked' where user_id = $1", [waiting]);
+    expect(await offers(waiting)).toEqual([]);
+    const invited = await createUser(db, "i@acme.test");
+    await db.asUser(f.alice, (q) => q("insert into public.invitations (tenant_id, email, role, is_approver, token_hash) values ($1, 'i@acme.test', 'creator', false, $2)", [f.tenantA, sha("tok-810")]), { commit: true });
+    expect(await offers(invited)).toEqual([]);
+    const late = await createUser(db, "p@acme.test");
+    await db.admin.query("update public.tenants set suspended_at = now() where id = $1", [f.tenantA]);
+    expect(await offers(late)).toEqual([]);
+    expect(await join(late)).toEqual([]);
+    await db.admin.query("update public.tenants set suspended_at = null where id = $1", [f.tenantA]);
+    expect(await offers(late)).toHaveLength(1);
+  });
+
+  it("only an admin of the workspace sees which domains work", async () => {
+    expect(await works(f.alice, f.tenantA)).toEqual([{ domain: "acme.test", works: true }]);
+    expect(await works(f.carol, f.tenantA)).toEqual([]);
+    expect(await works(f.bob, f.tenantA)).toEqual([]);
   });
 });

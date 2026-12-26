@@ -10,7 +10,7 @@ export type WorkspaceValues = { name: string; country: string; currency: string;
  * Settings, Workspace, General & access (issue #784): two titled cards, one Save. Same fields and the same save action as before; only the layout, the domain chips
  * and the "Unsaved changes / Saved" line are new.
  */
-export function WorkspaceForm({ values, countries, currencies, timeZones, canEdit }: { values: WorkspaceValues; countries: string[]; currencies: string[]; timeZones: string[]; canEdit: boolean }) {
+export function WorkspaceForm({ values, countries, currencies, timeZones, canEdit, domainStates }: { values: WorkspaceValues; countries: string[]; currencies: string[]; timeZones: string[]; canEdit: boolean; domainStates: Record<string, boolean> }) {
   const [state, action, pending] = useActionState<WorkspaceState, FormData>(saveWorkspace, null);
   // an edit is "unsaved" only until the next save result arrives: remember which result was current when the person edited
   const [editedOn, setEditedOn] = useState<{ on: WorkspaceState } | null>(null);
@@ -53,14 +53,14 @@ export function WorkspaceForm({ values, countries, currencies, timeZones, canEdi
 
       <section className="card stack" aria-labelledby="ws-domains-title">
         <h2 id="ws-domains-title">Domain &amp; sign-up rules</h2>
-        <DomainChips initial={initialDomains} disabled={!canEdit} onChange={touch} />
+        <DomainChips initial={initialDomains} states={domainStates} disabled={!canEdit} onChange={touch} />
         <div className="al-check-item">
           <label className="check">
             <input type="checkbox" name="auto_join" defaultChecked={values.autoJoin} disabled={!canEdit} aria-describedby="ws-autojoin-help" />
             {" "}People at authorized domains join automatically as Viewer
           </label>
           <p id="ws-autojoin-help" className="hint">
-            On: someone who signs up with a confirmed address at one of the domains gets in as a Viewer straight away, and your admins are emailed to set other rights in Members.
+            On: someone who confirms an address at one of the domains, with a link or code we email them, gets in as a Viewer straight away, and your admins are emailed to set other rights in Members.
             Off: they appear in Members as Requested Access and get nothing until you approve them (your admins are emailed then too).
           </p>
         </div>

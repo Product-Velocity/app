@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signInWithOtp = vi.fn();
+const verifyOtp = vi.fn();
+const signUpFn = vi.fn();
+const after = vi.fn();
 const rpc = vi.fn();
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { signInWithOtp } }) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { signInWithOtp, verifyOtp, signUp: signUpFn } }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 vi.mock("@/lib/site-url", () => ({ siteUrl: async () => "https://app.example" }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn((to: string) => { throw new Error(`redirect:${to}`); }) }));
+vi.mock("@/lib/auth/after-email-proof", async (orig) => ({ ...(await orig<typeof import("@/lib/auth/after-email-proof")>()), afterEmailProof: (_s: unknown, next: string) => after(next) }));
+vi.mock("@/lib/session", () => ({ rememberTenant: vi.fn() }));
 
-import { sendSignInLink } from "./actions";
+import { sendSignInLink, signInWithCode, signUp } from "./actions";
 
 const form = (email: string, next = "/") => {
   const f = new FormData();
@@ -65,5 +70,50 @@ describe("sendSignInLink (emailed one-time link)", () => {
     expect(signInWithOtp.mock.calls[0]![0].options.emailRedirectTo).toBe(
       "https://app.example/auth/callback?next=%2Fapp",
     );
+  });
+});
+
+describe("signInWithCode (the code from the email)", () => {
+  const codeForm = (email: string, code: string, next = "/join") => { const f = form(email, next); f.set("code", code); return f; };
+  beforeEach(() => {
+    verifyOtp.mockReset();
+    after.mockReset();
+    after.mockImplementation(async (next: string) => next);
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: null });
+  });
+
+  it("checks the code for that address and goes on; spaces and dashes are fine", async () => {
+    verifyOtp.mockResolvedValue({ error: null });
+    await expect(signInWithCode(null, codeForm("Ada@Example.com", "123 4-56"))).rejects.toThrow("redirect:/join");
+    expect(verifyOtp).toHaveBeenCalledWith({ email: "ada@example.com", token: "123456", type: "email" });
+  });
+
+  it("never leaves our own site", async () => {
+    verifyOtp.mockResolvedValue({ error: null });
+    await expect(signInWithCode(null, codeForm("a@b.test", "123456", "https://evil.test/x"))).rejects.toThrow(/^redirect:\/(?!\/)/);
+  });
+
+  it("asks nothing of the server for something that is not a code", async () => {
+    for (const bad of ["", "12345", "abcdef", "12345678901"]) expect((await signInWithCode(null, codeForm("a@b.test", bad)))?.error).toContain("Enter the code");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("gives one answer for a wrong, expired or unknown code, and signs nobody in", async () => {
+    verifyOtp.mockResolvedValue({ error: { status: 403, message: "Token has expired or is invalid" } });
+    expect((await signInWithCode(null, codeForm("a@b.test", "000000")))?.error).toContain("That code is not right");
+    expect(after).not.toHaveBeenCalled();
+  });
+});
+
+describe("signUp", () => {
+  it("answers the same for a new and an existing address", async () => {
+    const f = form("new@example.com");
+    f.set("password", "Correct-horse-battery-9");
+    signUpFn.mockResolvedValue({ error: null, data: { user: { identities: [] } } });
+    const a = await signUp(null, f);
+    signUpFn.mockResolvedValue({ error: null, data: { user: { identities: [{}] } } });
+    expect(await signUp(null, f)).toEqual(a);
+    expect(a).toEqual({ message: "sent" });
   });
 });

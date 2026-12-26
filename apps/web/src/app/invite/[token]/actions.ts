@@ -82,7 +82,7 @@ export async function signUpForInvite(_prev: AcceptState, form: FormData): Promi
   return { message: "sent" };
 }
 
-/** Result of "Resend link" on the check-your-email screen (same shape as the sign-in link's). */
+/** Result of "Resend email" on the check-your-email screen (same shape as the sign-in link's). */
 export async function resendInviteConfirmation(
   _prev: import("@/app/sign-in/actions").LinkState,
   form: FormData,

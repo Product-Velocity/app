@@ -6,6 +6,7 @@ import { safeNext } from "@/lib/auth/safe-next";
 import { siteUrl } from "@/lib/site-url";
 import { checkPassword } from "@/lib/password";
 import { normalizeEmail } from "@/lib/validation";
+import { afterEmailProof, parseEmailCode } from "@/lib/auth/after-email-proof";
 import { resolveSignInEmail } from "@/lib/auth/resolve-sign-in-email";
 
 export type AuthState = { error?: string; message?: string } | null;
@@ -60,6 +61,37 @@ export async function sendSignInLink(_prev: LinkState, form: FormData): Promise<
   return { sent: true, email, nonce: Date.now() };
 }
 
+/**
+ * The code from a sign-up, sign-in or confirm-your-address email, typed in instead of using the link. It is the same one-time token: using one ends
+ * the other. One answer for a wrong, used or expired code and for an address without an account.
+ */
+export async function signInWithCode(_prev: AuthState, form: FormData): Promise<AuthState> {
+  const email = normalizeEmail(form.get("email"));
+  const code = parseEmailCode(form.get("code"));
+  const next = safeNext(form.get("next") as string | null);
+  if (!email || !code) return { error: "Enter the code from the email. It has at least 6 digits." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email: await resolveSignInEmail(email), token: code, type: "email" });
+  if (error) {
+    return { error: error.status === 429 ? "Too many tries. Wait a few minutes, or use the link in the email." : "That code is not right, or it was used or has expired. Check the newest email, or resend it." };
+  }
+  redirect(await afterEmailProof(supabase, next));
+}
+
+/** "Resend" on the check-your-email screen after creating an account. Same answer whatever happened. */
+export async function resendSignUp(_prev: LinkState, form: FormData): Promise<LinkState> {
+  const email = normalizeEmail(form.get("email"));
+  const next = safeNext(form.get("next") as string | null);
+  if (!email) return { sent: false, email: "", nonce: Date.now(), error: "Enter your email address first." };
+  try {
+    const supabase = await createClient();
+    await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: await callbackUrl(next) } });
+  } catch {
+    // same answer on any failure
+  }
+  return { sent: true, email, nonce: Date.now() };
+}
+
 export async function signUp(_prev: AuthState, form: FormData): Promise<AuthState> {
   const email = normalizeEmail(form.get("email"));
   const password = form.get("password");
@@ -76,7 +108,7 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   });
   if (error) return { error: "We could not create that account. Try again or sign in." };
   // identical message whether or not the address already exists
-  return { message: "Check your email and follow the link to confirm your address, then sign in." };
+  return { message: "sent" };
 }
 
 export async function signInWithProvider(form: FormData): Promise<void> {
