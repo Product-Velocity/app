@@ -236,7 +236,12 @@ export async function seedWorkspace(db: TestDb, tenantId: string) {
     await db.admin.query("insert into public.item_document_pages (tenant_id, item_id, document_id, site_id, space_key, page_id, page_url, sync_mode, published_version) values ($1, $2, $3, 'seed-site', 'SEED', '4711', 'https://seed.example.test/wiki/pages/4711', 'once', 1)", [tenantId, items[0], seedDoc]);
   }
   if ((await db.admin.query("select to_regclass('public.workspace_documents') as t")).rows[0].t) {
-    await db.admin.query("insert into public.workspace_documents (tenant_id, kind, title, body) values ($1, 'strategy', 'Strategy', '# Strategy')", [tenantId]);
+    const wsDoc = (await db.admin.query("insert into public.workspace_documents (tenant_id, kind, title, body) values ($1, 'strategy', 'Strategy', '# Strategy') returning id", [tenantId])).rows[0].id as string;
+    if ((await db.admin.query("select to_regclass('public.workspace_document_pages') as t")).rows[0].t) {
+      await db.admin.query("insert into public.workspace_document_pages (tenant_id, document_id, site_id, space_key, page_id, page_url, sync_mode, published_version) values ($1, $2, 'seed-site', 'SEED', '4712', 'https://seed.example.test/wiki/pages/4712', 'once', 1)", [tenantId, wsDoc]);
+      await db.admin.query("insert into public.workspace_document_publish_requests (tenant_id, document_id, note) values ($1, $2, 'seed')", [tenantId, wsDoc]);
+      await db.admin.query("insert into public.workspace_confluence_read_requests (tenant_id, kind, document_id, note) values ($1, 'refresh', $2, 'seed')", [tenantId, wsDoc]);
+    }
   }
   // some tests build the schema only up to an earlier migration, before the company profile existed
   if ((await db.admin.query("select to_regclass('public.company_profiles') as t")).rows[0].t) {
