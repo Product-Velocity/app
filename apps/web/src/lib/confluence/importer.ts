@@ -45,6 +45,8 @@ export type ImportDeps = {
   siteUrl: string | null;
   /** How many documents the initiative already has (the limit is per initiative). */
   documentCount: number;
+  /** The kinds this document can be: an initiative's by default, the workspace's own for a company document (issue #804). */
+  kinds?: readonly string[];
   hash: (s: string) => string;
   now: () => string;
   store: {
@@ -61,7 +63,7 @@ export type ImportDone = { ok: true; documentId: string; message: string; page: 
 
 export async function previewImport(d: ImportDeps, input: ImportInput): Promise<ImportPreview | Fail> {
   const kind = (input.kind ?? "other") as DocKind;
-  if (!(DOC_KINDS as readonly string[]).includes(kind)) return { ok: false, kind: "invalid", message: "Choose what kind of document this is." };
+  if (!(d.kinds ?? DOC_KINDS).includes(kind)) return { ok: false, kind: "invalid", message: "Choose what kind of document this is." };
   if (d.documentCount >= MAX_DOCS_PER_ITEM) return { ok: false, kind: "invalid", message: `An initiative can hold at most ${MAX_DOCS_PER_ITEM} documents.` };
   const r = await readPageByUrl(d.call, d.siteUrl, input.pageUrl);
   if (!r.ok) return r;

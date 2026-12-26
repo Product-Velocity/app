@@ -640,6 +640,36 @@ const probes: Probe[] = [
     ],
   },
   {
+    table: "workspace_document_pages",
+    tenantColumn: "tenant_id",
+    attacks: (v, a) => [
+      { sql: "update public.workspace_document_pages set sync_mode = 'sync' where tenant_id = $1", params: [v.tenantId] },
+      { sql: "delete from public.workspace_document_pages where tenant_id = $1", params: [v.tenantId] },
+      { sql: "insert into public.workspace_document_pages (tenant_id, document_id, site_id, space_key, page_id, page_url, sync_mode, published_version) select $1, id, 's', 'K', '1', 'https://x.test', 'once', 1 from public.workspace_documents where tenant_id = $1", params: [v.tenantId] },
+      { sql: "update public.workspace_document_pages set tenant_id = $1 where tenant_id = $2", params: [v.tenantId, a.tenantId] },
+    ],
+  },
+  {
+    table: "workspace_document_publish_requests",
+    tenantColumn: "tenant_id",
+    attacks: (v, a) => [
+      { sql: "update public.workspace_document_publish_requests set note = 'pwned' where tenant_id = $1", params: [v.tenantId] },
+      { sql: "delete from public.workspace_document_publish_requests where tenant_id = $1", params: [v.tenantId] },
+      { sql: "insert into public.workspace_document_publish_requests (tenant_id, document_id, sync_mode) select $1, id, 'sync' from public.workspace_documents where tenant_id = $1", params: [v.tenantId] },
+      { sql: "update public.workspace_document_publish_requests set tenant_id = $1 where tenant_id = $2", params: [v.tenantId, a.tenantId] },
+    ],
+  },
+  {
+    table: "workspace_confluence_read_requests",
+    tenantColumn: "tenant_id",
+    attacks: (v, a) => [
+      { sql: "update public.workspace_confluence_read_requests set note = 'pwned' where tenant_id = $1", params: [v.tenantId] },
+      { sql: "delete from public.workspace_confluence_read_requests where tenant_id = $1", params: [v.tenantId] },
+      { sql: "insert into public.workspace_confluence_read_requests (tenant_id, kind, document_id) select $1, 'refresh', id from public.workspace_documents where tenant_id = $1", params: [v.tenantId] },
+      { sql: "update public.workspace_confluence_read_requests set tenant_id = $1 where tenant_id = $2", params: [v.tenantId, a.tenantId] },
+    ],
+  },
+  {
     table: "workspace_documents",
     tenantColumn: "tenant_id",
     attacks: (v, a) => [

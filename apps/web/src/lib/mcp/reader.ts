@@ -9,6 +9,7 @@ import { supabaseFileStore, type FileStore } from "@/lib/files/store";
 import { buildContext, type BrandData, type CompanyProfileData, type DocInfo, type GatePackData, type FileInfo, type ItemDetail, type McpReader, type Member, type OutcomeReviewInfo, type OutcomeReviewsInfo, type ViewInfo, type WorkspaceContext } from "./read-model";
 import { readPageById, readPageByUrl } from "@/lib/confluence/importer";
 import { confluenceRequest, confluenceSiteFor } from "@/lib/confluence/server";
+import { CONFLUENCE_TABLES, type DocScope } from "@/lib/confluence/scope";
 import { ToolInputError } from "./tool-error";
 import type { ApplyResult, McpDocuments, McpBrand, McpEpics, McpFiles, McpOutcomes, McpProfile, McpPublishRequests, McpReadRequests, McpWriter, PendingRow, UndoResult } from "./write-model";
 
@@ -91,25 +92,30 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
   const wsInfo = (d: Omit<DocRow, "item_id">, withBody = false): DocInfo => ({ ...docInfo({ ...d, item_id: "" }, "", withBody), scope: "workspace" });
   /** Adds where each initiative document lives in Confluence and any open request to publish it. A failure here (for example before the tables exist) leaves the documents as they are. */
   const withPublication = async (list: DocInfo[]): Promise<DocInfo[]> => {
-    const ids = list.filter((d) => d.scope !== "workspace").map((d) => d.id);
-    if (ids.length === 0) return list;
-    const [pages, reqs] = await Promise.all([
-      supabase.from("item_document_pages").select("document_id, source, sync_direction, page_url, page_title, space_key, sync_mode, published_version, unlinked_at").eq("tenant_id", tenant.id).in("document_id", ids).order("created_at"),
-      supabase.from("item_document_publish_requests").select("document_id, space_key, parent_url, page_title, sync_mode, note, ai_model, created_via").eq("tenant_id", tenant.id).in("document_id", ids),
-    ]);
-    if (pages.error || reqs.error) return list;
+    const load = async (scope: DocScope) => {
+      const ids = list.filter((d) => (d.scope === "workspace") === (scope === "workspace")).map((d) => d.id);
+      if (ids.length === 0) return { pages: [] as unknown[], reqs: [] as unknown[] };
+      const t = CONFLUENCE_TABLES[scope];
+      const [pages, reqs] = await Promise.all([
+        supabase.from(t.pages).select("document_id, source, sync_direction, page_url, page_title, space_key, sync_mode, published_version, unlinked_at").eq("tenant_id", tenant.id).in("document_id", ids).order("created_at"),
+        supabase.from(t.publishRequests).select("document_id, space_key, parent_url, page_title, sync_mode, note, ai_model, created_via").eq("tenant_id", tenant.id).in("document_id", ids),
+      ]);
+      return pages.error || reqs.error ? null : { pages: (pages.data ?? []) as unknown[], reqs: (reqs.data ?? []) as unknown[] };
+    };
+    const [own, ws] = await Promise.all([load("item"), load("workspace")]);
+    if (!own || !ws) return list;
     const page = new Map<string, NonNullable<DocInfo["confluence"]>>();
     const version = new Map(list.map((d) => [d.id, d.version]));
-    for (const p of (pages.data ?? []) as { document_id: string; source: "pv" | "external"; sync_direction?: "from_confluence" | "to_confluence" | "both"; page_url: string; page_title: string; space_key: string; sync_mode: "once" | "sync"; published_version: number; unlinked_at: string | null }[]) {
+    for (const p of [...own.pages, ...ws.pages] as { document_id: string; source: "pv" | "external"; sync_direction?: "from_confluence" | "to_confluence" | "both"; page_url: string; page_title: string; space_key: string; sync_mode: "once" | "sync"; published_version: number; unlinked_at: string | null }[]) {
       const direction = p.sync_direction ?? (p.source === "external" ? "from_confluence" : "to_confluence");
       const linked = p.unlinked_at === null;
       page.set(p.document_id, { source: p.source, direction, page_url: p.page_url, page_title: p.page_title, space_key: p.space_key, mode: p.sync_mode, linked, published_version: p.published_version, out_of_date: direction !== "from_confluence" && linked && p.published_version < (version.get(p.document_id) ?? 0) });
     }
     const req = new Map<string, NonNullable<DocInfo["publish_request"]>>();
-    for (const r of (reqs.data ?? []) as { document_id: string; space_key: string | null; parent_url: string | null; page_title: string | null; sync_mode: "once" | "sync"; note: string | null; ai_model: string | null; created_via: string }[]) {
+    for (const r of [...own.reqs, ...ws.reqs] as { document_id: string; space_key: string | null; parent_url: string | null; page_title: string | null; sync_mode: "once" | "sync"; note: string | null; ai_model: string | null; created_via: string }[]) {
       req.set(r.document_id, { mode: r.sync_mode, space_key: r.space_key, parent_url: r.parent_url, title: r.page_title, note: r.note, requested_by: r.created_via === "MCP" ? "Claude" : "a person", ai_model: r.ai_model });
     }
-    return list.map((d) => (d.scope === "workspace" ? d : { ...d, confluence: page.get(d.id) ?? null, publish_request: req.get(d.id) ?? null }));
+    return list.map((d) => ({ ...d, confluence: page.get(d.id) ?? null, publish_request: req.get(d.id) ?? null }));
   };
   const loadDoc = async (id: string, withBody: boolean): Promise<DocInfo | null> => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
@@ -122,7 +128,7 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
     }
     const ws = await supabase.from("workspace_documents").select(WS_DOC_COLS).eq("tenant_id", tenant.id).eq("id", id).maybeSingle();
     if (ws.error) throw new Error("documents");
-    return ws.data ? wsInfo(ws.data as Omit<DocRow, "item_id">, withBody) : null;
+    return ws.data ? (await withPublication([wsInfo(ws.data as Omit<DocRow, "item_id">, withBody)]))[0]! : null;
   };
 
   const PROFILE_COLS = "status, version, ai_draft, researched_at, confirmed_at, updated_at, sections";
@@ -305,7 +311,7 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
     async documents(ref) {
       if (ref === null) {
         const list = must(await supabase.from("workspace_documents").select(WS_DOC_COLS).eq("tenant_id", tenant.id).order("updated_at", { ascending: false }).limit(200), "documents") as Omit<DocRow, "item_id">[];
-        return list.map((d) => wsInfo(d));
+        return withPublication(list.map((d) => wsInfo(d)));
       }
       const row = await findRow(ref);
       if (!row) return null;
@@ -324,8 +330,8 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
       let read;
       if ("document" in ref) {
         if (!/^[0-9a-f-]{36}$/i.test(ref.document)) return { ok: false, message: `No document "${ref.document}" in this workspace, or you cannot read it. list_documents shows the ids.` };
-        const { data } = await supabase.from("item_document_pages").select("page_id").eq("tenant_id", tenant.id).eq("document_id", ref.document).order("created_at", { ascending: false }).limit(1);
-        const row = ((data ?? []) as { page_id: string }[])[0];
+        const latest = async (table: string) => (((await supabase.from(table).select("page_id").eq("tenant_id", tenant.id).eq("document_id", ref.document).order("created_at", { ascending: false }).limit(1)).data ?? []) as { page_id: string }[])[0];
+        const row = (await latest(CONFLUENCE_TABLES.item.pages)) ?? (await latest(CONFLUENCE_TABLES.workspace.pages));
         if (!row) return { ok: false, message: "That document is not linked to a Confluence page, or you cannot read it." };
         read = await readPageById(call, site.siteUrl, row.page_id);
       } else {
@@ -429,46 +435,57 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
     if (e.code === "23505") throw new ToolInputError("A company profile already exists. Read it with get_company_profile and update it with its version.");
     return refusal(e);
   };
+  // an initiative's documents and the workspace's own keep their requests in their own tables (issue #804)
+  const scopeOf = (itemId: string | null) => (itemId ? "item" : "workspace") as DocScope;
+  const own = (itemId: string | null) => (itemId ? { item_id: itemId } : {});
+  /** Inserts the request, or replaces the open one that `find` returns. */
+  const keep = async (table: string, find: PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>, cols: Record<string, unknown>, row: Record<string, unknown>) => {
+    const cur = await find;
+    if (cur.error) return refusal(cur.error);
+    const { error } = cur.data
+      ? await supabase.from(table).update(cols).eq("tenant_id", tenant.id).eq("id", (cur.data as { id: string }).id)
+      : await supabase.from(table).insert({ tenant_id: tenant.id, ...row, ...cols });
+    if (error) return refusal(error);
+  };
   const publishRequests: McpPublishRequests = {
     async set(doc, r) {
-      const cols = { space_key: r.spaceKey, parent_url: r.parentUrl, page_title: r.title, sync_mode: r.mode, note: r.note, ai_model: r.aiModel };
-      const cur = await supabase.from("item_document_publish_requests").select("id").eq("tenant_id", tenant.id).eq("document_id", doc.id).maybeSingle();
-      if (cur.error) return refusal(cur.error);
-      const { error } = cur.data
-        ? await supabase.from("item_document_publish_requests").update(cols).eq("tenant_id", tenant.id).eq("id", (cur.data as { id: string }).id)
-        : await supabase.from("item_document_publish_requests").insert({ tenant_id: tenant.id, item_id: doc.itemId, document_id: doc.id, ...cols });
-      if (error) return refusal(error);
+      const t = CONFLUENCE_TABLES[scopeOf(doc.itemId)].publishRequests;
+      await keep(t, supabase.from(t).select("id").eq("tenant_id", tenant.id).eq("document_id", doc.id).maybeSingle(),
+        { space_key: r.spaceKey, parent_url: r.parentUrl, page_title: r.title, sync_mode: r.mode, note: r.note, ai_model: r.aiModel }, { ...own(doc.itemId), document_id: doc.id });
     },
     async withdraw(documentId) {
-      const { data, error } = await supabase.from("item_document_publish_requests").delete().eq("tenant_id", tenant.id).eq("document_id", documentId).select("id");
-      if (error) return refusal(error);
-      return (data ?? []).length > 0;
+      let removed = 0;
+      for (const scope of ["item", "workspace"] as const) {
+        const { data, error } = await supabase.from(CONFLUENCE_TABLES[scope].publishRequests).delete().eq("tenant_id", tenant.id).eq("document_id", documentId).select("id");
+        if (error) return refusal(error);
+        removed += (data ?? []).length;
+      }
+      return removed > 0;
     },
   };
   const readRequests: McpReadRequests = {
     async setImport(itemId, r) {
-      const cols = { doc_kind: r.docKind, sync_mode: r.mode, sync_direction: r.direction, note: r.note, ai_model: r.aiModel };
-      const cur = await supabase.from("item_confluence_read_requests").select("id").eq("tenant_id", tenant.id).eq("item_id", itemId).eq("kind", "import").eq("page_url", r.pageUrl).maybeSingle();
-      if (cur.error) return refusal(cur.error);
-      const { error } = cur.data
-        ? await supabase.from("item_confluence_read_requests").update(cols).eq("tenant_id", tenant.id).eq("id", (cur.data as { id: string }).id)
-        : await supabase.from("item_confluence_read_requests").insert({ tenant_id: tenant.id, item_id: itemId, kind: "import", page_url: r.pageUrl, ...cols });
-      if (error) return refusal(error);
+      const t = CONFLUENCE_TABLES[scopeOf(itemId)].readRequests;
+      const q = supabase.from(t).select("id").eq("tenant_id", tenant.id).eq("kind", "import").eq("page_url", r.pageUrl);
+      await keep(t, (itemId ? q.eq("item_id", itemId) : q).maybeSingle(),
+        { doc_kind: r.docKind, sync_mode: r.mode, sync_direction: r.direction, note: r.note, ai_model: r.aiModel }, { ...own(itemId), kind: "import", page_url: r.pageUrl });
     },
     async setRefresh(doc, r) {
-      const cols = { note: r.note, ai_model: r.aiModel };
-      const cur = await supabase.from("item_confluence_read_requests").select("id").eq("tenant_id", tenant.id).eq("kind", "refresh").eq("document_id", doc.id).maybeSingle();
-      if (cur.error) return refusal(cur.error);
-      const { error } = cur.data
-        ? await supabase.from("item_confluence_read_requests").update(cols).eq("tenant_id", tenant.id).eq("id", (cur.data as { id: string }).id)
-        : await supabase.from("item_confluence_read_requests").insert({ tenant_id: tenant.id, item_id: doc.itemId, kind: "refresh", document_id: doc.id, ...cols });
-      if (error) return refusal(error);
+      const t = CONFLUENCE_TABLES[scopeOf(doc.itemId)].readRequests;
+      await keep(t, supabase.from(t).select("id").eq("tenant_id", tenant.id).eq("kind", "refresh").eq("document_id", doc.id).maybeSingle(),
+        { note: r.note, ai_model: r.aiModel }, { ...own(doc.itemId), kind: "refresh", document_id: doc.id });
     },
     async withdraw(target) {
-      const q = supabase.from("item_confluence_read_requests").delete().eq("tenant_id", tenant.id);
-      const { data, error } = await ("documentId" in target ? q.eq("kind", "refresh").eq("document_id", target.documentId) : q.eq("kind", "import").eq("item_id", target.itemId).eq("page_url", target.pageUrl)).select("id");
-      if (error) return refusal(error);
-      return (data ?? []).length > 0;
+      const scopes: DocScope[] = "documentId" in target ? ["item", "workspace"] : [scopeOf(target.itemId)];
+      let removed = 0;
+      for (const scope of scopes) {
+        const q = supabase.from(CONFLUENCE_TABLES[scope].readRequests).delete().eq("tenant_id", tenant.id);
+        const narrowed = "documentId" in target ? q.eq("kind", "refresh").eq("document_id", target.documentId) : target.itemId ? q.eq("kind", "import").eq("item_id", target.itemId).eq("page_url", target.pageUrl) : q.eq("kind", "import").eq("page_url", target.pageUrl);
+        const { data, error } = await narrowed.select("id");
+        if (error) return refusal(error);
+        removed += (data ?? []).length;
+      }
+      return removed > 0;
     },
   };
   const profile: McpProfile = {
