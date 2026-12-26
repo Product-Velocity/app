@@ -3,7 +3,7 @@
 // it never reaches GitHub, and only the chosen solution is registered in Product Velocity (Ashu, 2026-10-28).
 
 import { PROFILE_USE_RULE } from "./company-profile";
-import { ALIGN_RULE, CONTEXT_RESEARCH_RULE, LIGHT_EVIDENCE_RULE, PRIOR_KNOWLEDGE_RULE, TEAM_RULE } from "./flow-rules";
+import { ALIGN_RULE, CONTEXT_RESEARCH_RULE, CUSTOMER_LIST_RULE, LIGHT_EVIDENCE_RULE, PRIOR_KNOWLEDGE_RULE, TEAM_RULE } from "./flow-rules";
 import { FIELD_BY_KEY } from "./registry";
 
 export type DiscoverySection = { id: string; title: string; covers: string };
@@ -34,6 +34,7 @@ export const DISCOVERY_RULES = [
   CONTEXT_RESEARCH_RULE,
   TEAM_RULE,
   LIGHT_EVIDENCE_RULE,
+  CUSTOMER_LIST_RULE,
   "Show before you write. Run create_items with dry_run first, show it, create after the person agrees.",
   "The discovery is a document: create_document with kind discovery (status draft). It holds commercial figures, stays in Product Velocity and never reaches GitHub. Write headings exactly as \"## 1. Objective and key results\" so they can be found.",
   "Only the chosen solution becomes an initiative. The other solutions stay in the document: do not create one initiative per solution. One initiative holds the document: named \"Discovery: <topic>\" until a solution is chosen, or named after the chosen solution when the person has already chosen. Its Initiative Phase is Discover.",
@@ -45,7 +46,8 @@ export const DISCOVERY_RULES = [
 
 /** A compact block added to the server instructions (always on). The full template is in the pv-discovery prompt. */
 export function discoveryInstructions(alreadyStated: readonly string[] = []): string {
-  const own = DISCOVERY_RULES.filter((r) => !alreadyStated.includes(r));
+  // the customer list rule is in the pv-discovery prompt only: these instructions load at every connection
+  const own = DISCOVERY_RULES.filter((r) => !alreadyStated.includes(r) && r !== CUSTOMER_LIST_RULE);
   return [
     "When asked to write a discovery (the step before a PRD)" + (own.length < DISCOVERY_RULES.length ? ", the same align-first and prior-knowledge rules apply, plus:" : ":"),
     ...own.map((r, i) => `${i + 1}. ${r}`),

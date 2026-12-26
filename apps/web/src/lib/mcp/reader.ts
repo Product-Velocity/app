@@ -328,11 +328,13 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
       if (!site) return { ok: false, message: "Confluence is not connected for this workspace. A workspace admin can connect it under Settings, Integrations, Confluence." };
       const call = confluenceRequest(site.connectionId, site.siteId);
       let read;
+      let kept: number | null = null;
       if ("document" in ref) {
         if (!/^[0-9a-f-]{36}$/i.test(ref.document)) return { ok: false, message: `No document "${ref.document}" in this workspace, or you cannot read it. list_documents shows the ids.` };
-        const latest = async (table: string) => (((await supabase.from(table).select("page_id").eq("tenant_id", tenant.id).eq("document_id", ref.document).order("created_at", { ascending: false }).limit(1)).data ?? []) as { page_id: string }[])[0];
+        const latest = async (table: string) => (((await supabase.from(table).select("page_id, remote_version").eq("tenant_id", tenant.id).eq("document_id", ref.document).order("created_at", { ascending: false }).limit(1)).data ?? []) as { page_id: string; remote_version: number | null }[])[0];
         const row = (await latest(CONFLUENCE_TABLES.item.pages)) ?? (await latest(CONFLUENCE_TABLES.workspace.pages));
         if (!row) return { ok: false, message: "That document is not linked to a Confluence page, or you cannot read it." };
+        kept = row.remote_version;
         read = await readPageById(call, site.siteUrl, row.page_id);
       } else {
         const item = await findRow(ref.item);
@@ -344,7 +346,7 @@ export function makeReader(supabase: SupabaseClient, tenant: { id: string; name:
       if (!read.ok) return { ok: false, message: read.message };
       const MAX = 40_000;
       const p = read.page;
-      return { ok: true, page: { title: p.title, version: p.version, url: p.url, text: p.markdown.slice(0, MAX), characters: p.characters, truncated: p.markdown.length > MAX, not_carried_over: p.lost } };
+      return { ok: true, page: { title: p.title, version: p.version, url: p.url, text: p.markdown.slice(0, MAX), characters: p.characters, truncated: p.markdown.length > MAX, not_carried_over: p.lost, ...(kept === null ? {} : { newer_than_document: p.version > kept }) } };
     },
   };
 

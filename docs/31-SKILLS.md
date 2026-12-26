@@ -48,7 +48,7 @@ Decision: `docs/decisions/2026-11-24-one-skill-name-style.md`. Source of truth: 
 | Guided (beginner, end to end) | `pv-company`, `pv-discovery`, `pv-prd`, `pv-prioritise`, `pv-gate`, `pv-weekly`, `pv-outcome` |
 | Building blocks (one job, runnable alone) | `pv-hypothesis`, `pv-metrics`, `pv-assumptions`, `pv-premortem`, `pv-split`, `pv-stories`, `pv-opportunity-tree`, `pv-impact-map`, `pv-readiness`, `pv-gtm`, `pv-release-notes`, `pv-stakeholders`, `pv-one-pager` |
 | Company knowledge (sub-skills of `pv-company`) | `pv-personas`, `pv-compete`, `pv-market`, `pv-vision`, `pv-strategy`, `pv-northstar`, `pv-canvas` |
-| Advanced (stand-alone) | `pv-business-case`, `pv-pr-faq`, `pv-prototype`, `pv-experiment`, `pv-sunset`, `pv-quarter` |
+| Advanced (stand-alone) | `pv-business-case`, `pv-pr-faq`, `pv-prototype`, `pv-experiment`, `pv-sunset`, `pv-quarter`, `pv-adoption` |
 | Router | `pv-which`, `pv-help` |
 The issue's heading says "three kinds" but lists five groups; the five are built.
 

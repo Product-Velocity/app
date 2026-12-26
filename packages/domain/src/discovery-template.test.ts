@@ -60,6 +60,7 @@ describe("the write_discovery prompt and instructions", () => {
   it("is part of the always-on server instructions, next to the PRD flow", () => {
     const i = serverInstructions();
     expect(i).toContain(discoveryInstructions([ALIGN_RULE, PROFILE_USE_RULE, PRIOR_KNOWLEDGE_RULE, CONTEXT_RESEARCH_RULE, TEAM_RULE]));
+    expect(discoveryPrompt({}).text).toContain("Customer names.");
     expect(i).toMatch(/When asked to write a discovery/);
     expect(i).toMatch(/At a glance/);
   });

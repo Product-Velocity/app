@@ -15,11 +15,11 @@ export const MAX_DOCS_PER_ITEM = 20;
 export const MAX_AI_MODEL = 80;
 
 /** Documents that belong to the workspace, not to one initiative (issue #565, slice 3): the kinds of the workspace_documents table. */
-export const WORKSPACE_DOC_KINDS = ["vision", "strategy", "north_star", "competitive", "personas", "weekly_update", "release_notes", "quarter_plan", "impact_map", "market_sizing", "canvas", "prioritisation", "other"] as const;
+export const WORKSPACE_DOC_KINDS = ["vision", "strategy", "north_star", "competitive", "personas", "weekly_update", "release_notes", "quarter_plan", "impact_map", "market_sizing", "canvas", "prioritisation", "customer_list", "adoption_matrix", "other"] as const;
 export type WorkspaceDocKind = (typeof WORKSPACE_DOC_KINDS)[number];
 export const WORKSPACE_DOC_KIND_LABEL: Record<WorkspaceDocKind, string> = {
   vision: "Product vision", strategy: "Product strategy", north_star: "North star metric", competitive: "Competitive analysis", personas: "Personas",
-  weekly_update: "Weekly update", release_notes: "Release notes", quarter_plan: "Quarter plan", impact_map: "Impact map", market_sizing: "Market sizing", canvas: "Canvas", prioritisation: "Prioritisation", other: "Other",
+  weekly_update: "Weekly update", release_notes: "Release notes", quarter_plan: "Quarter plan", impact_map: "Impact map", market_sizing: "Market sizing", canvas: "Canvas", prioritisation: "Prioritisation", customer_list: "Customer list", adoption_matrix: "Adoption matrix", other: "Other",
 };
 /** The label of any kind, of an initiative document or a workspace document. */
 export const docKindLabel = (kind: string): string =>

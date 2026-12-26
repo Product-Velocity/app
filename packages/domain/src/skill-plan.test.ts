@@ -16,7 +16,7 @@ describe("skill tiers and plans (issue #643)", () => {
     expect(inTier("guided")).toEqual(["pv-company", "pv-discovery", "pv-gate", "pv-outcome", "pv-prd", "pv-prioritise", "pv-weekly"]);
     expect(inTier("block")).toEqual(["pv-assumptions", "pv-gtm", "pv-hypothesis", "pv-impact-map", "pv-metrics", "pv-one-pager", "pv-opportunity-tree", "pv-premortem", "pv-readiness", "pv-release-notes", "pv-split", "pv-stakeholders", "pv-stories"]);
     expect(inTier("company")).toEqual(["pv-canvas", "pv-compete", "pv-market", "pv-northstar", "pv-personas", "pv-strategy", "pv-vision"]);
-    expect(inTier("advanced")).toEqual(["pv-business-case", "pv-experiment", "pv-pr-faq", "pv-prototype", "pv-quarter", "pv-sunset"]);
+    expect(inTier("advanced")).toEqual(["pv-adoption", "pv-business-case", "pv-experiment", "pv-pr-faq", "pv-prototype", "pv-quarter", "pv-sunset"]);
     expect(inTier("router")).toEqual(["pv-help", "pv-which"]);
     expect(SKILL_TIERS).toHaveLength(5);
   });

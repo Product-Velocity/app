@@ -22,6 +22,7 @@ Product Velocity is this team's roadmap and stack rank. You reach it through the
 - `/pv-premortem`: Pre-mortem
 - `/pv-one-pager`: One-pager
 - `/pv-metrics`: Success metrics
+- `/pv-adoption`: Adoption matrix
 - `/pv-gtm`: Go-to-market plan
 - `/pv-experiment`: Experiment design
 - `/pv-stories`: Story map and user stories

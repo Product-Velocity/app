@@ -74,7 +74,7 @@ export const SKILL_PLANS: Readonly<Record<string, SkillPlan>> = {
   "pv-personas": { tier: "company" }, "pv-compete": { tier: "company" }, "pv-market": { tier: "company" }, "pv-vision": { tier: "company" },
   "pv-strategy": { tier: "company" }, "pv-northstar": { tier: "company" }, "pv-canvas": { tier: "company" },
   // advanced
-  "pv-business-case": { tier: "advanced" }, "pv-pr-faq": { tier: "advanced" }, "pv-prototype": { tier: "advanced" }, "pv-experiment": { tier: "advanced" },
+  "pv-adoption": { tier: "advanced" }, "pv-business-case": { tier: "advanced" }, "pv-pr-faq": { tier: "advanced" }, "pv-prototype": { tier: "advanced" }, "pv-experiment": { tier: "advanced" },
   "pv-sunset": { tier: "advanced" }, "pv-quarter": { tier: "advanced" },
   // router
   "pv-which": { tier: "router" }, "pv-help": { tier: "router" },

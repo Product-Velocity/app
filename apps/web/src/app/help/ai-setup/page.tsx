@@ -29,6 +29,7 @@ export default function AiSetupHelp() {
       <SetupFigure />
       <p>Use this address in any assistant that supports connectors:</p>
       <ConnectorUrlBox url={CONNECTOR_URL} />
+      <p>Once connected, an assistant can also read your company’s Customer list and Adoption matrix documents, if you keep them, and use the same customer names everywhere.</p>
       {ORDER.map((k) => {
         const g = AGENT_GUIDES[k];
         return (

@@ -1,6 +1,7 @@
 // The PV skills, one spec each (issue #565, docs/31-SKILLS.md). Wording is ours. Add a skill here and it is served as a prompt and by
 // get_playbook, listed by pv-help and checked by skills.test.ts.
 
+import { CUSTOMER_LIST_RULE } from "./flow-rules";
 import { SKILL_DEPTH } from "./skills-depth";
 import { skillHelp, skillPrompt, type SkillSpec } from "./skills";
 import { SKILL_PLANS } from "./skill-plan";
@@ -135,6 +136,39 @@ const BASE_SKILLS: readonly SkillSpec[] = [
     decidedBy: "the person who decides that it worked, when the key result is read out",
   },
   {
+    command: "pv-adoption",
+    title: "Adoption matrix",
+    summary: "which customers use what, the upsell and cross-sell gaps, where the matrix disagrees with the initiative plans, and additions to agree",
+    stage: "run",
+    target: "none",
+    focus: true,
+    output: "advice",
+    profile: ["products", "personas", "glossary"],
+    reads: [
+      "list_documents with no item, then get_document for the Customer list (kind customer_list) and the Adoption matrix (kind adoption_matrix). For each one linked to a Confluence page, read_confluence_page with the document, and say when the page is newer than the copy (newer_than_document).",
+      "search_items for the initiatives behind the matrix columns: fields g2m_quarter, planning_status, status, target_segments, target_customers, customers_live; at most fifty, narrowed to the ones the person names.",
+    ],
+    questions: [
+      { id: "focus", ask: "Which products or features, or which group of customers, should I look at? (All of them by default.)" },
+      { id: "new", ask: "Is there anything I should add: new customers, new adoption dates or plans? Tell me and say where it comes from." },
+    ],
+    sections: [
+      { id: "1", title: "Where we stand", covers: "Per product or feature: how many customers are live, planned, targeted, piloting or declined, by the company's own groupings. Counted from the matrix only." },
+      { id: "2", title: "Upsell and cross-sell gaps", covers: "Blank cells where the customer's group usually uses the column: customer, product, and why it looks like a gap. A blank means not set, not \"no\"." },
+      { id: "3", title: "Disagreements with the plan", covers: "Cells that do not fit the initiatives (planned in a quarter before the initiative is planned, live before it shipped, a declined customer named as a target), each with the initiative code." },
+      { id: "4", title: "Proposed additions", covers: "A table: customer, column, proposed cell, source. Only blank cells and new rows or columns; a filled cell that looks wrong is listed here as a question, not changed." },
+    ],
+    doc: { kind: "adoption_matrix", titlePrefix: "Adoption matrix: " },
+    fields: [],
+    rules: [
+      CUSTOMER_LIST_RULE,
+      "The matrix is one table: customers as rows, products or features as columns, as its headers say. A cell is \"Live <date>\", \"Planned <quarter>\", \"Target\", \"Piloting\", \"Declined: <reason>\", \"n/a\" or blank (not set). Nothing is invented: no date, quarter or reason the person or a source did not give.",
+      "Never overwrite a filled cell. Write only what the person agreed to, with update_document, into blank cells or new rows and columns, keeping every other cell and row exactly as it is. If there is no matrix yet, offer to create one from the customer list with create_document and no item.",
+      "Do not set Target Customers, Customers Live or % Adoption on initiatives; a person types those.",
+    ],
+    decidedBy: "the person who owns the customer relationships",
+  },
+  {
     command: "pv-gtm",
     title: "Go-to-market plan",
     summary: "who it is for, what we tell them, whether each team is ready, what enablement is needed, and a go or hold checkpoint",
@@ -166,6 +200,7 @@ const BASE_SKILLS: readonly SkillSpec[] = [
     rules: [
       "Values for Product Velocity: audience and the lists target_scope and target_segments (comma-separated, customer-safe wording) use the allowed values or the person's own words; gtm_enablement_notes is a short plain summary of section 4 (it can hold internal detail and never reaches GitHub).",
       "No claim about a competitor, a partner or a customer that you did not read in the profile or from the person. No customer names in customer-facing wording.",
+      CUSTOMER_LIST_RULE,
     ],
     decidedBy: "the person who makes the go call, at the go or hold checkpoint",
   },
