@@ -1,0 +1,44 @@
+---
+issue: 808
+status: open
+logged: 2026-12-26
+title: Sync: one review screen for GitHub, Jira and Confluence, grouped by what will happen
+---
+From Ashu (2026-12-26): the Jira, Confluence and GitHub sync works well but is confusing, the read and write steps seem off, and there are many steps. It should show: items in Product Velocity that need creating in X, items in X that need creating in Product Velocity, and items with updates on either side that need syncing, where X is Jira, Confluence or GitHub. Faster too, merging steps where possible.
+
+Also from Ashu, same conversation: the commercial-text warning is not a concern because everything is internal. **In this new screen there is no commercial-text warning**, and a Confluence page is ticked like any other update. This changes the 2026-11-26 decision for the Sync window only; rule 2 (commercial fields never enter a tracker payload) is unchanged, and the warning in the document's own publish dialog is not touched by this request.
+
+Clickable mock (private to Ashu, example data): https://claude.ai/artifact/JFHkzjrdwx8tZSHyg9XtyP
+
+## The screen
+One window, no numbered steps. It opens on the list and fills in as checks finish.
+
+| Group | What is in it | Ticked at first |
+|---|---|---|
+| Needs your choice | Changed on both sides (tracker field or Confluence document) | No choice made |
+| Create in GitHub, Jira or Confluence | Initiatives with no issue yet; documents asked to be published | Only rows the person selected before pressing Sync |
+| Create in Product Velocity | New issues from all connected projects; pages asked to be imported | No |
+| Updates | One row per item, with the direction in words and an arrow | Yes |
+| Removed in Product Velocity | As today (label and close) | As today |
+
+- One line above the list says what was already applied here because the tracker owns it, with "show". "In step (n)" is collapsed at the bottom.
+- The place (GitHub, Jira, Confluence) is a label on each row and a filter, not a separate section or step.
+- One button that says what it will do. Results show on the same rows.
+- Nothing is written to a tracker or to Confluence without this preview and the person's press of the button (rule 3). Each Confluence write keeps its own preview token.
+
+## Proposed changes to earlier decisions (in the mock; say if not wanted)
+1. An unchosen conflict no longer blocks the button; it stays open for the next sync (`docs/21` section 7 step 5 blocks today).
+2. The one button also writes to Confluence (`docs/decisions/2026-11-26-sync-dialog-confluence-and-outgoing-links.md` gives Confluence its own button).
+
+## Faster
+- Check initiatives in parallel (today batches of five, one after another).
+- Show the list at once from what Product Velocity already knows, then refresh rows. **Check first** that webhooks keep enough of it current.
+- Changed items first, with "check everything" as an option.
+
+## Slices
+1. Tick boxes on outgoing rows; a create is unticked unless the person selected that row. Today the outgoing list has no tick boxes and, with no rows selected, Sync takes every visible row (found by reading the code).
+2. The one screen and one button.
+3. Faster checking.
+4. Incoming issues, Epics and Confluence creates open in this screen; ignore rules move to Settings.
+
+Parity: GitHub and Jira together. Confluence rows reuse the states of the per-document panel (#803).
