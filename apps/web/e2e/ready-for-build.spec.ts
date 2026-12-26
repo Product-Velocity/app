@@ -18,7 +18,7 @@ test.describe("Sync: Ready for build", () => {
     const axe = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(axe.violations).toEqual([]);
     await page.screenshot({ path: "test-results/ready-github-preview.png" });
-    await dialog.getByRole("button", { name: "Apply and send" }).click();
+    await dialog.getByRole("button", { name: /^Apply/ }).click();
     await expect(dialog.getByText(/Title, Board Status: Ready/)).toBeVisible();
     await expect(dialog.getByText("Status set to Ready on the board.")).toBeVisible();
   });
@@ -28,8 +28,7 @@ test.describe("Sync: Ready for build", () => {
     await page.getByRole("button", { name: "Open sync" }).click();
     const dialog = page.getByRole("dialog", { name: /Sync(ed)? with delivery platforms/ });
     await dialog.getByRole("radio", { name: "Keep Product Velocity" }).check(); // the description conflict of the shared Jira scenario
-    await dialog.getByRole("button", { name: /^Next: what goes to Jira/ }).click();
-    const r2 = dialog.getByRole("list", { name: "Updates going out" }).getByRole("listitem").filter({ hasText: "R-2" });
+    const r2 = dialog.getByRole("region", { name: "Needs your choice" }).locator('[data-item="R-2"]');
     await expect(r2.getByText("Ready for build:")).toBeVisible();
     await expect(r2.getByText(/Move to To do/)).toBeVisible();
     await expect(r2.getByText(/GitHub/)).toHaveCount(0);
@@ -37,7 +36,7 @@ test.describe("Sync: Ready for build", () => {
     const axe = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(axe.violations).toEqual([]);
     await page.screenshot({ path: "test-results/ready-jira-preview.png" });
-    await dialog.getByRole("button", { name: "Apply and send" }).dispatchEvent("click"); // the test page reloads itself when the writing ends
+    await dialog.getByRole("button", { name: /^Apply/ }).dispatchEvent("click"); // the test page reloads itself when the writing ends
     await expect(dialog.getByText(/Name, Status: To do/)).toBeVisible();
     await expect(dialog.getByText("Moved to To do.")).toBeVisible();
   });

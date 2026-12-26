@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 const open = async (page: Page, scenario: string) => {
   await page.goto(`/dev/sync?scenario=${scenario}`);
   await page.getByRole("button", { name: "Open sync" }).click();
-  await expect(page.getByRole("button", { name: "Apply and send" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^Apply/ })).toBeEnabled();
 };
 const dialog = (page: Page) => page.getByRole("dialog", { name: /Sync with delivery platforms|Synced with delivery platforms/ });
 
@@ -17,17 +17,17 @@ test.describe("Sync with GitHub: writing progress", () => {
       (window as unknown as { __seen: Set<string> }).__seen = seen;
       new MutationObserver(() => { for (const el of document.querySelectorAll('[role="status"]')) { const m = /Writing \d\/\d/.exec(el.textContent ?? ""); if (m) seen.add(m[0]); } }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
-    await page.getByRole("button", { name: "Apply and send" }).click();
+    await page.getByRole("button", { name: /^Apply/ }).click();
     await expect(dialog(page).getByRole("heading", { name: "Synced with delivery platforms" })).toBeVisible();
     expect(await page.evaluate(() => [...(window as unknown as { __seen: Set<string> }).__seen])).toEqual(["Writing 0/3", "Writing 1/3", "Writing 2/3"]); // after the last one the list of results takes over
-    await expect(dialog(page).getByRole("list", { name: "Results" }).getByRole("listitem")).toHaveCount(3);
+    await expect(dialog(page).locator("[data-result]")).toHaveCount(3); // the results are on the same rows
     await expect(dialog(page).getByText("Updated")).toHaveCount(3);
     await page.screenshot({ path: "test-results/sync-writing-done.png" });
   });
 
   test("a failed initiative is reported on its own and sent again with Try again; the others are untouched", async ({ page }) => {
     await open(page, "fail");
-    await page.getByRole("button", { name: "Apply and send" }).click();
+    await page.getByRole("button", { name: /^Apply/ }).click();
     await expect(dialog(page).getByRole("heading", { name: "Synced with delivery platforms" })).toBeVisible();
     await expect(dialog(page).getByText("Updated")).toHaveCount(2);
     await expect(dialog(page).getByText("GitHub refused the update")).toBeVisible();
@@ -38,19 +38,19 @@ test.describe("Sync with GitHub: writing progress", () => {
 
   test("when GitHub changed for one, the writing stops there and the rest wait in the preview", async ({ page }) => {
     await open(page, "stale");
-    await page.getByRole("button", { name: "Apply and send" }).click();
+    await page.getByRole("button", { name: /^Apply/ }).click();
     await expect(dialog(page).getByText("GitHub changed after you looked")).toBeVisible();
     await expect(dialog(page).getByText(/Already written: R-1/)).toBeVisible();
     await expect(dialog(page).getByRole("list", { name: "Updates going out" }).getByRole("listitem")).toHaveCount(2); // R-2 and R-3 are still open; R-1 is written
     await expect(page.getByTestId("calls")).toHaveText(/^R-1,R-2$/);
-    await page.getByRole("button", { name: "Apply and send" }).click();
+    await page.getByRole("button", { name: /^Apply/ }).click();
     await expect(dialog(page).getByRole("heading", { name: "Synced with delivery platforms" })).toBeVisible();
     await expect(dialog(page).getByText("Updated")).toHaveCount(3);
   });
 
   test("when the connection is lost the rest are reported as not sent", async ({ page }) => {
     await open(page, "lost");
-    await page.getByRole("button", { name: "Apply and send" }).click();
+    await page.getByRole("button", { name: /^Apply/ }).click();
     await expect(dialog(page).getByRole("heading", { name: "Synced with delivery platforms" })).toBeVisible();
     await expect(dialog(page).getByText("Not sent: the connection was lost")).toBeVisible();
     await expect(dialog(page).getByText("Updated")).toHaveCount(1);
@@ -75,7 +75,7 @@ test.describe("Sync with GitHub: new issues first", () => {
     await expect(dlg.getByRole("status").filter({ hasText: "Pulled 1 issue" })).toContainText("nothing was written to GitHub");
     await dlg.getByRole("button", { name: "Continue to sync" }).click();
     await expect(page.getByRole("dialog", { name: "Sync with delivery platforms" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Apply and send" })).toBeEnabled(); // the check ran underneath, so the preview is ready
+    await expect(page.getByRole("button", { name: /^Apply/ })).toBeEnabled(); // the check ran underneath, so the preview is ready
   });
 
   test("accessibility: the new issues step has no WCAG A/AA violations", async ({ page }) => {
@@ -88,7 +88,7 @@ test.describe("Sync with GitHub: new issues first", () => {
   test("with nothing new it goes straight to the preview", async ({ page }) => {
     await openNew(page, "0");
     await expect(page.getByRole("dialog", { name: "Sync with delivery platforms" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Apply and send" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Apply/ })).toBeEnabled();
     await expect(page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" })).toHaveCount(0);
   });
 
@@ -162,7 +162,6 @@ test.describe("Sync dialog: Cancel on the first screen", () => {
     await page.goto("/dev/sync?scenario=slow");
     await page.getByRole("button", { name: "Open sync" }).click();
     await expect(dialog(page).getByText(/Checking GitHub/)).toBeVisible();
-    await expect(dialog(page).getByRole("listitem").filter({ hasText: /^1\. Incoming changes/ })).toHaveAttribute("aria-current", "step");
     await dialog(page).getByRole("button", { name: "Cancel" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByTestId("calls")).toHaveText("");
@@ -199,7 +198,7 @@ test("a new issue is ticked only for an initiative the person picked, and only t
   await expect(dialog.getByRole("checkbox", { name: "Send R-2 Initiative 2" })).not.toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "Send R-3 Initiative 3" })).toBeChecked();
   await dialog.getByRole("checkbox", { name: "Send R-3 Initiative 3" }).uncheck();
-  await dialog.getByRole("button", { name: "Apply and send" }).click();
+  await dialog.getByRole("button", { name: /^Apply/ }).click();
   await expect(dialog.getByText("Left out because they were not ticked: R-2, R-3.")).toBeVisible();
   await expect(page.getByTestId("calls")).toHaveText("R-1");
 });
