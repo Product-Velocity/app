@@ -24,8 +24,8 @@ export default async function WorkspaceSettingsPage({ searchParams }: { searchPa
       </div>
     );
   }
-  const { data } = await supabase.from("tenants").select("name, plan, country, currency, time_zone, allowed_email_domains, restrict_invites_to_domains, auto_join_authorized_domains, company_url").eq("id", active.tenantId).single();
-  const t = data as { name: string; plan: string | null; country: string | null; currency: string | null; time_zone: string | null; allowed_email_domains: string[]; restrict_invites_to_domains: boolean; auto_join_authorized_domains: boolean; company_url: string | null } | null;
+  const { data } = await supabase.from("tenants").select("name, plan, country, currency, time_zone, allowed_email_domains, restrict_invites_to_domains, auto_join_authorized_domains, require_strong_sign_in, trust_provider_sign_in, company_url").eq("id", active.tenantId).single();
+  const t = data as { name: string; plan: string | null; country: string | null; currency: string | null; time_zone: string | null; allowed_email_domains: string[]; restrict_invites_to_domains: boolean; auto_join_authorized_domains: boolean; require_strong_sign_in: boolean; trust_provider_sign_in: boolean; company_url: string | null } | null;
   // Projects (issue #526): admins rename and delete; the counts name what a delete would remove (the Trash is read through its own function)
   let projectRows: ProjectRow[] = [];
   if (tab === "projects" && active.role === "admin" && !active.platform) {
@@ -67,7 +67,7 @@ export default async function WorkspaceSettingsPage({ searchParams }: { searchPa
             countries={countryOptions()}
             currencies={currencyOptions()}
             timeZones={timeZoneOptions()}
-            values={{ name: t?.name ?? active.tenantName, country: t?.country ?? "", currency: t?.currency ?? "", timeZone: t?.time_zone ?? "", domains: (t?.allowed_email_domains ?? []).join(", "), restrictInvites: t?.restrict_invites_to_domains ?? false, autoJoin: t?.auto_join_authorized_domains ?? true, companyUrl: t?.company_url ?? "" }}
+            values={{ name: t?.name ?? active.tenantName, country: t?.country ?? "", currency: t?.currency ?? "", timeZone: t?.time_zone ?? "", domains: (t?.allowed_email_domains ?? []).join(", "), restrictInvites: t?.restrict_invites_to_domains ?? false, autoJoin: t?.auto_join_authorized_domains ?? true, requireStrong: t?.require_strong_sign_in ?? false, trustProvider: t?.trust_provider_sign_in ?? false, companyUrl: t?.company_url ?? "" }}
           />
         </>
       )}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { withUxPrefix } from "@/lib/account-path";
 import { appBrandHeaderFor, appBrandVarsFor, type AppBrandHeaderRow, type AppBrandRow } from "@/lib/brand/app-brand";
 import { brandUse } from "@/lib/entitlements";
-import { isPlatformAdmin, loginIsStale, requestedUx, requireWorkspace } from "@/lib/session";
+import { isPlatformAdmin, loginIsStale, requestedUx, requireWorkspace, strongSignInDue } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/roles";
 import { DatePrefs } from "@/components/date-prefs";
 import { profileFromMetadata } from "@/lib/account";
@@ -12,6 +12,7 @@ import { SupabaseWorkspaceProvider } from "@/features/workspace/provider";
 import { canEditItems } from "@pv/domain";
 import { PlatformBanner } from "@/components/platform-banner";
 import { DemoBanner } from "@/components/demo-banner";
+import { StrongSignInNotice } from "@/components/strong-sign-in-notice";
 import { PasskeyPrompt } from "@/components/passkey-prompt";
 import { signedInRecently } from "@/lib/account";
 import { LoadErrorNotice } from "@/components/load-error";
@@ -53,6 +54,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     ["--text-zoom" as string]: textSizeFromMetadata(user.user_metadata) / 100,
     ...brandVars,
   };
+  const strongDue = active.isDemoAccount ? null : await strongSignInDue(); // already read with the session
   return (
     <UxVersionProvider version={uxVersion}>
     <SupabaseWorkspaceProvider key={active.tenantId} tenantId={active.tenantId} userId={user.id} projects={(projects ?? []) as { id: string; name: string }[]} canEdit={canEditItems(active.role)} canAdmin={active.role === "admin"} isDemo={active.isDemoAccount}>
@@ -81,7 +83,8 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       <LoadErrorNotice />
       {active.platform && <PlatformBanner platform={active.platform} accountName={active.tenantName} />}
       {active.isDemoAccount && <DemoBanner />}
-      {!active.platform && !active.isDemoAccount && <PasskeyPrompt fresh={signedInRecently(user.last_sign_in_at)} />}
+      {strongDue && <StrongSignInNotice dueAt={strongDue} ux={uxVersion} />}
+      {!strongDue && !active.platform && !active.isDemoAccount && <PasskeyPrompt fresh={signedInRecently(user.last_sign_in_at)} />}
       {requested > 0 && (
         <div className="notice-box" role="status">
           <Link href={withUxPrefix("/settings/members?status=requested", uxVersion)}>

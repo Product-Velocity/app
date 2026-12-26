@@ -7,8 +7,9 @@ import { addPasskeyHere, createPasskeyClient, passkeyErrorText, forgetPasskeyHer
 type Passkey = { id: string; friendly_name?: string | null; created_at: string; last_used_at?: string | null; unconfirmed?: boolean };
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-/** The person's passkeys: add one (this device or a security key), rename, remove. Uses the signed-in session. */
-export function Passkeys() {
+/** The person's passkeys: add one (this device or a security key), rename, remove. Uses the signed-in session.
+ * `addedHref`: where to go once one is added, for the page that asks for a first one. */
+export function Passkeys({ addedHref }: { addedHref?: string } = {}) {
   const [client] = useState(() => (typeof window === "undefined" ? null : createPasskeyClient()));
   const [supported, setSupported] = useState<boolean | null>(null);
   const [list, setList] = useState<Passkey[] | null>(null);
@@ -37,6 +38,7 @@ export function Passkeys() {
     setDetails(passkeyDiagnostics());
     if (error) { setMessage({ kind: "error", text: passkeyErrorText(error) }); return; }
     void passkeyChanged("added").catch(() => undefined); // the email never holds up the page
+    if (addedHref) { window.location.assign(addedHref); return; }
     setMessage({ kind: "ok", text: ok ? "Passkey added." : "Passkey added. It still asks for the two-factor code: sign in with a passkey you already use, or with the code, then press Confirm." });
     await load();
   };

@@ -7,7 +7,7 @@ type Started = { factorId: string; qr: string; secret: string };
 type Message = { kind: "error" | "ok"; text: string };
 
 /** The authenticator app and its recovery codes. One component for on and off, so the new codes stay on screen when the page turns "on". */
-export function TwoFactor({ factors, codesLeft }: { factors: { id: string; name: string }[]; codesLeft: number | null }) {
+export function TwoFactor({ factors, codesLeft, hasPasskey = false }: { factors: { id: string; name: string }[]; codesLeft: number | null; /** a passkey can have recovery codes too, when there is no app */ hasPasskey?: boolean }) {
   const [started, setStarted] = useState<Started | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
@@ -46,7 +46,7 @@ export function TwoFactor({ factors, codesLeft }: { factors: { id: string; name:
       {on ? (
         <p role="status"><strong>On.</strong> You will be asked for a code from your authenticator app when you sign in, except with a passkey, which already proves it is you.</p>
       ) : (
-        <p><strong>Off.</strong> Two-factor sign-in is optional. It adds a code from your phone when you sign in with a password, an email link, Google or GitHub. A passkey needs no code.</p>
+        <p><strong>Off.</strong> An authenticator app adds a code from your phone when you sign in with a password, an email link, Google or GitHub. A passkey needs no code.</p>
       )}
 
       {!on && !started && <div><button className="btn btn-primary" type="button" disabled={pending} onClick={start}>Set up authenticator app</button></div>}
@@ -67,12 +67,12 @@ export function TwoFactor({ factors, codesLeft }: { factors: { id: string; name:
       {message && <p role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "error" : "success"}>{message.text}</p>}
       {codes && <NewCodes codes={codes} onDone={() => setCodes(null)} />}
 
-      {on && !codes && (
+      {(on || hasPasskey) && !started && !codes && (
         <>
           {codesLeft === null ? null : codesLeft > 0 ? (
-            <p><strong>Recovery codes: {codesLeft} saved.</strong> If you lose your phone, one of them lets you back in.</p>
+            <p><strong>Recovery codes: {codesLeft} saved.</strong> If you lose your {on ? "phone" : "passkey"}, one of them lets you back in.</p>
           ) : (
-            <p className="notice"><strong>You have no recovery codes.</strong> Without them, losing your phone means asking an admin to let you back in.</p>
+            <p className="notice"><strong>You have no recovery codes.</strong> Without them, losing your {on ? "phone" : "passkey"} can mean asking an admin to let you back in.</p>
           )}
           <div className="row-actions">
             <button className={codesLeft === 0 ? "btn btn-primary" : "btn"} type="button" disabled={pending} onClick={newCodes}>{codesLeft === 0 ? "Make recovery codes" : "Make new recovery codes"}</button>{" "}
@@ -88,10 +88,10 @@ function NewCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   const text = codes.join("\n");
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); } };
-  const file = `data:text/plain;charset=utf-8,${encodeURIComponent(`Product Velocity recovery codes\nOne code lets you back in once if you lose your authenticator app.\n\n${text}\n`)}`;
+  const file = `data:text/plain;charset=utf-8,${encodeURIComponent(`Product Velocity recovery codes\nOne code lets you back in once if you lose your authenticator app or passkey.\n\n${text}\n`)}`;
   return (
     <section className="notice stack" aria-label="Your recovery codes">
-      <p><strong>Save these recovery codes now. They are shown only this once.</strong> If you lose your phone, one code lets you back in to set up a new app. Keep them in your password manager or print them, not only on the phone itself.</p>
+      <p><strong>Save these recovery codes now. They are shown only this once.</strong> If you lose your phone or passkey, one code lets you back in to set up a new one. Keep them in your password manager or print them, not only on the phone itself.</p>
       <ul className="plain-list mono" style={{ columns: 2 }}>{codes.map((c) => <li key={c}>{c}</li>)}</ul>
       <div>
         <button className="btn" type="button" onClick={copy}>{copied ? "Copied" : "Copy"}</button>{" "}

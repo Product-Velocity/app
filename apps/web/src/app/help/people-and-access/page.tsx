@@ -71,6 +71,21 @@ export default function PeopleAndAccessHelp() {
         />
       </HelpSection>
 
+      <HelpSection id="strong-sign-in" title="Who needs a strong sign-in">
+        <p>A strong sign-in is a passkey, or an authenticator app that gives a code. Either one is enough.</p>
+        <HelpList
+          items={[
+            "Admins and approvers always need one. They get 14 days after becoming one, and see the date at the top of the app.",
+            "An admin can require it for everybody under Workspace settings, General & access, Sign-in security. Everybody then gets 14 days, and so does anyone who joins later.",
+            "After the 14 days you are asked to add one before you go on. Your account and your work stay as they are.",
+            "Signing in with Google or GitHub is not enough by itself, unless your admin accepts it in the same settings.",
+            "One account opens all your workspaces, so the strictest workspace decides.",
+            "Do you use a passkey without an authenticator app? Make recovery codes under Security, in case you lose the device.",
+          ]}
+        />
+        <HelpWhere>Your account menu, then Security.</HelpWhere>
+      </HelpSection>
+
       <HelpSection id="quicker-sign-in" title="Signing in quicker with a passkey">
         <p>A passkey lets you sign in with your face, fingerprint or PIN. No password, and no two-factor code.</p>
         <HelpList
@@ -83,11 +98,11 @@ export default function PeopleAndAccessHelp() {
         <HelpWhere>Your account menu, then Security, to add or remove passkeys at any time.</HelpWhere>
       </HelpSection>
 
-      <HelpSection id="locked-out" title="Somebody lost their phone and is locked out">
-        <p>Two-factor sign-in asks for a code from an app on your phone. There are two ways back in when the phone is gone.</p>
+      <HelpSection id="locked-out" title="Somebody lost their phone or passkey and is locked out">
+        <p>If your account needs an app or a passkey and the device is gone, there are two ways back in.</p>
         <HelpList
           items={[
-            "Use a recovery code: on the page that asks for the code, choose “Use a recovery code”. One code lets you in once. Then set up the app on your new phone; you get new codes with it.",
+            "Use a recovery code: on the page that asks for your code or passkey, choose “Use a recovery code”. One code lets you in once. Then add an app or a passkey on your new device and make new codes.",
             "No codes: ask an admin of your workspace. In Members, the Two-factor column has Reset. The admin should call you first, because anybody can write an email in your name.",
             "“Reset by support” means the account also opens something outside this workspace. Then only Product Velocity support can reset it.",
             "A reset signs the person out everywhere, AI assistants included, and we email them about it.",

@@ -57,10 +57,10 @@ describe("POST /auth/callback", () => {
   });
   it("leaves the invitation for the invitation page when two-factor is still to do", async () => {
     getAal.mockResolvedValue({ data: { currentLevel: "aal1", nextLevel: "aal2" } });
-    rpc.mockResolvedValue({ data: true, error: null }); // the database: the step is due
+    rpc.mockResolvedValue({ data: [{ state: "code", due_at: null }], error: null }); // the database: the step is due
     const res = await post({ token_hash: "h1", type: "email", next: `/invite/${TOKEN}` });
     expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledWith("session_needs_second_step");
+    expect(rpc).toHaveBeenCalledWith("sign_in_status");
     expect(where(res)).toBe(`/invite/${TOKEN}`);
     expect(rememberTenant).not.toHaveBeenCalled();
   });

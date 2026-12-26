@@ -32,18 +32,18 @@ function AppForm({ next }: { next: string }) {
   );
 }
 
-function RecoveryForm() {
+export function RecoveryForm() {
   const [state, action, pending] = useActionState<MfaState, FormData>(submitRecoveryCode, null);
   return (
     <form action={action} className="stack">
-      <p className="muted">Enter one of the codes you saved when you set up two-factor. It turns two-factor off and signs out your other devices; you then set up a new app.</p>
+      <p className="muted">Enter one of the recovery codes you saved. It signs out your other devices and uses up the whole set; you then add a new authenticator app or passkey.</p>
       <div className="field">
         <label htmlFor="recovery_code">Recovery code</label>
         <input id="recovery_code" name="recovery_code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} placeholder="ABCD-EFGH-2345-6789" className="mono" required autoFocus />
       </div>
       {state?.error && <p role="alert" className="error">{state.error}</p>}
       <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? "Checking…" : "Use this code"}</button>
-      <p className="muted">No codes left? Ask an admin of your workspace to reset your two-factor sign-in on the Members page.</p>
+      <p className="muted">No codes left? Ask an admin of your workspace to reset your sign-in on the Members page.</p>
     </form>
   );
 }
