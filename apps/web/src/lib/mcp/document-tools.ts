@@ -32,7 +32,7 @@ const requestInput = (a: Record<string, unknown>): Record<string, unknown> => {
 };
 const PUBLISH_PROPS_OBJECT = { type: "object", properties: PUBLISH_PROPS, additionalProperties: false } as const;
 const PUBLISH_NOTES = [
-  "Nothing was sent to Confluence. A person opens the document's menu on the Spec tab, chooses Publish to Confluence, reviews the preview and confirms. Tell them where to find it.",
+  "Nothing was sent to Confluence. A person opens the document's menu on the Spec tab, chooses Confluence…, reviews the preview and confirms. Tell them where to find it.",
   "If Confluence is not connected yet, a workspace admin connects it under Settings, Integrations, Confluence.",
 ];
 const requestView = (r: { mode: string; spaceKey: string | null; parentUrl: string | null; title: string | null; note: string | null }) => ({ mode: r.mode, space_key: r.spaceKey, parent_url: r.parentUrl, title: r.title, note: r.note });
@@ -282,7 +282,7 @@ const requestConfluencePublish: ToolDef = {
   name: "request_confluence_publish",
   title: "Ask for a document to be published to Confluence",
   description:
-    "Asks for a document of an initiative to be published to a Confluence page. This only records a request: NOTHING is sent to Confluence. A person opens the document's menu on the Spec tab (Publish to Confluence…), sees a preview with a warning for commercial text, and confirms; you can never confirm or send it. " +
+    "Asks for a document of an initiative to be published to a Confluence page. This only records a request: NOTHING is sent to Confluence. A person opens the document's menu on the Spec tab (Confluence…), sees a preview with a warning for commercial text, and confirms; you can never confirm or send it. " +
     "Say where when you know: space_key (the short key such as PRD, not the name) and parent_url (the address of the page it goes under). Leave out what the person has not told you; they choose in the dialog. " +
     "after_publishing keep_in_sync (default) keeps the page up to date: when the document changes the page shows as out of date and a person confirms each update. once writes the page once and lets go of it. " +
     "Asking again for the same document replaces the open request. list_documents and get_document show the open request and the page the document is on. " + DATA,
@@ -353,7 +353,7 @@ const requestConfluenceRefresh: ToolDef = {
   name: "request_confluence_refresh",
   title: "Ask for a document to be updated from its Confluence page",
   description:
-    "Asks for a document that is kept from (or two-way with) a Confluence page to be updated from the page's newer version. This only records a request: NOTHING is read and the document is not changed. A person opens the document's menu on the Spec tab (Confluence sync), sees what comes in, and confirms; the old text stays as a previous version. You can never confirm it. " +
+    "Asks for a document that is kept from (or two-way with) a Confluence page to be updated from the page's newer version. This only records a request: NOTHING is read and the document is not changed. A person opens the document's menu on the Spec tab (Confluence…), sees what comes in, and confirms; the old text stays as a previous version. You can never confirm it. " +
     "Only for a document whose link reads the page: list_documents and get_document show confluence.direction (from_confluence or both). Asking again replaces the open request. " + DATA,
   inputSchema: { type: "object", properties: { document: DOC, note: { type: "string", maxLength: 500, description: "One line for the person who confirms: why the document should be updated now." }, ai_model: AI_MODEL_PROP }, required: ["document"], additionalProperties: false },
   annotations: CHANGE,
@@ -366,7 +366,7 @@ const requestConfluenceRefresh: ToolDef = {
     if (!doc) throw new ToolInputError(`No document "${id}" in this workspace, or you cannot read it. list_documents shows the ids.`);
     if (doc.scope === "workspace") throw new ToolInputError("Only a document on an initiative can be kept from a Confluence page.");
     if (!doc.confluence?.linked) throw new ToolInputError("That document is not linked to a Confluence page. A person imports a page into a document first (request_confluence_import).");
-    if (doc.confluence.direction === "to_confluence") throw new ToolInputError("That document only writes to its page; it never reads it back. A person can change the direction on the Spec tab (Confluence sync).");
+    if (doc.confluence.direction === "to_confluence") throw new ToolInputError("That document only writes to its page; it never reads it back. A person can change the direction on the Spec tab (Confluence…).");
     const d = await b.read.itemDetail(doc.item_code);
     if (!d) throw new ToolInputError(`No initiative "${doc.item_code}" in this workspace, or you cannot change it.`);
     await b.write.readRequests.setRefresh({ id: doc.id, itemId: d.row.id }, c.value);

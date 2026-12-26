@@ -254,14 +254,16 @@ export function checkPublishRequest(input: { mode?: unknown; space_key?: unknown
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Sync direction (issue #714 slice 2): which side changed since the two last agreed, and what that means for each direction.
 // ---------------------------------------------------------------------------------------------------------------------------------
-export const SYNC_DIRECTIONS = ["from_confluence", "to_confluence", "both"] as const;
+export const SYNC_DIRECTIONS = ["both", "to_confluence", "from_confluence"] as const;
 export type SyncDirection = (typeof SYNC_DIRECTIONS)[number];
 export const SYNC_DIRECTION_LABEL: Record<SyncDirection, string> = {
-  from_confluence: "Read in from Confluence, update from Confluence",
-  to_confluence: "Write from Product Velocity, update to Confluence",
-  both: "Both ways: keep up to date when a change is detected",
+  both: "Both ways",
+  to_confluence: "Product Velocity to Confluence",
+  from_confluence: "Confluence to Product Velocity",
 };
 export type SyncState = "in_step" | "send" | "receive" | "conflict" | "gone" | "unknown";
+/** The words for each state, in the one Confluence panel and on the document (issue #803). */
+export const SYNC_STATE_LABEL: Record<SyncState, string> = { in_step: "In step", send: "Changes here", receive: "Changes on the page", conflict: "Changed on both sides", gone: "Page missing", unknown: "Not checked" };
 
 /**
  * What a linked document needs. `docVersion` / `publishedVersion`: the version of the document now, and the one the two last agreed on (the version written to the

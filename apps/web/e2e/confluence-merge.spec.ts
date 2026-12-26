@@ -41,9 +41,9 @@ test("a conflict offers a merge; clashing blocks need a choice, and nothing is w
   const posts = await fake(page);
   const panel = await openSpec(page);
   await panel.getByRole("button", { name: "Actions for GTM one-pager" }).click();
-  await page.getByRole("menuitem", { name: "Confluence sync…" }).click();
+  await page.getByRole("menuitem", { name: "Confluence…" }).click();
   await expect(page.getByText("Both sides changed since they were last in step.")).toBeVisible();
-  await page.getByRole("button", { name: "Merge the two texts…" }).click();
+  await page.getByRole("button", { name: "Review and merge…" }).click();
   const dialog = page.getByRole("dialog", { name: /Merge the two texts/ });
   await expect(dialog.locator("strong", { hasText: "2 changes merged on their own" })).toBeVisible();
   await expect(dialog.locator("strong", { hasText: "1 block needs your choice" })).toBeVisible();
@@ -59,4 +59,22 @@ test("a conflict offers a merge; clashing blocks need a choice, and nothing is w
   await confirm.click();
   await expect(dialog.getByText("Merged: the document is at version 5 and the page at version 7")).toBeVisible();
   expect(posts.at(-1)).toEqual({ action: "merge", confirm: "tokM", choices: { 2: "theirs" } });
+});
+
+test("an unlinked document is set up in the same panel, both ways by default, and an existing page asks whose text to keep", async ({ page }) => {
+  await page.route("**/api/documents?item=**", (r) => r.fulfill({ json: { confluenceAvailable: true, importRequests: [], documents: [{ ...DOC, confluence: null, publishRequest: null, refreshRequest: null }] } }));
+  await page.route("**/api/documents/d1/confluence?spaces=1", (r) => r.fulfill({ json: { canPublish: true, available: true, site: { name: "acme", url: "https://acme.atlassian.net" }, last: null, spaces: [{ key: "GTM", name: "Go to market", type: "global" }] } }));
+  await page.route("**/api/documents/d1/confluence/pages?**", (r) => r.fulfill({ json: { pages: [{ id: "42", title: "Plan", kind: "page" }] } }));
+  await page.route("**/api/files**", (r) => r.fulfill({ json: { files: [] } }));
+  const panel = await openSpec(page);
+  await panel.getByRole("button", { name: "Actions for GTM one-pager" }).click();
+  await page.getByRole("menuitem", { name: "Confluence…" }).click();
+  const dialog = page.getByRole("dialog", { name: /Set up Confluence/ });
+  await expect(dialog.getByRole("radio", { name: /^Both ways/ })).toBeChecked();
+  await expect(dialog.getByText("If both already have text")).toHaveCount(0);
+  await dialog.getByLabel("An existing page").check();
+  await expect(dialog.getByLabel(/Keep Product Velocity’s/)).toBeChecked();
+  await dialog.getByRole("radio", { name: /^Confluence to Product Velocity/ }).check();
+  await expect(dialog.getByLabel(/Keep the page’s/)).toBeChecked();
+  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 });

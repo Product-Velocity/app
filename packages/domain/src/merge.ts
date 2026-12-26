@@ -101,6 +101,17 @@ export function mergeTexts(baseMd: string, oursMd: string, theirsMd: string): Me
   return { ok: true, chunks: merged, conflicts };
 }
 
+/**
+ * Merging two texts that have no stored common ancestor (a document being linked to a page that already has text, issue #803). The blocks both have, in the
+ * same order, are taken as what they share; everything else is something one side added, and two different additions in the same place are a conflict.
+ */
+export function mergeWithoutBase(oursMd: string, theirsMd: string): MergeResult {
+  const ours = toBlocks(oursMd), theirs = toBlocks(theirsMd);
+  if (Math.max(ours.length, theirs.length) > MAX_MERGE_BLOCKS) return { ok: false, error: `The text has more than ${MAX_MERGE_BLOCKS} blocks; it is too long to merge. Choose one side instead.` };
+  const m = lcs(ours.map((b) => b.key), theirs.map((b) => b.key));
+  return mergeTexts(join(ours.filter((_, i) => m[i]! >= 0)), oursMd, theirsMd);
+}
+
 /** The merged text, with the person's choice for each conflict (keyed by the chunk's index). A conflict without a choice is an error, never guessed. */
 export function applyMerge(chunks: readonly MergeChunk[], choices: Record<number, Choice>): { ok: true; markdown: string } | { ok: false; error: string } {
   const parts: string[] = [];

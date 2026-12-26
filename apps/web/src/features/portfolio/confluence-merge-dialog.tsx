@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useState } from "react";
 import type { Choice, CommercialWarning, MergeChunk } from "@pv/domain";
+import { MergeChoices, unchosen } from "./confluence-merge-choices";
 
 type Preview = { chunks: MergeChunk[]; conflicts: number; page: { version: number; title: string; url: string | null }; documentVersion: number; warnings: CommercialWarning[]; notes: string[]; confirm: string };
 const WARNING_WORD: Record<string, string> = { customer: "A customer", key_result: "A key result", value: "The business value", money: "An amount of money" };
-const short = (t: string) => (t.length > 600 ? `${t.slice(0, 600)}…` : t) || "(nothing: this block was removed)";
 
 /**
  * Merging a document and its Confluence page when both changed (issue #721). The text both started from is the stored version of the document that was last in
@@ -34,8 +34,7 @@ export function ConfluenceMergeDialog({ doc, onClose, onChanged }: { doc: { id: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.id]);
 
-  const conflictIdx = p ? p.chunks.flatMap((c, i) => (c.kind === "conflict" ? [i] : [])) : [];
-  const open = conflictIdx.filter((i) => choices[i] === undefined).length;
+  const open = p ? unchosen(p.chunks, choices) : 0;
   const auto = p ? p.chunks.filter((c) => c.kind === "ours" || c.kind === "theirs" || c.kind === "both") : [];
 
   const confirm = async () => {
@@ -71,38 +70,7 @@ export function ConfluenceMergeDialog({ doc, onClose, onChanged }: { doc: { id: 
             {p.notes.map((n) => <p key={n} className="muted">{n}</p>)}
             {p.warnings.length > 0 && <p role="alert" className="notice"><strong>This text may be commercial.</strong> Check who can read the page: {p.warnings.map((w) => `${WARNING_WORD[w.kind] ?? "Something"} (${w.what})`).join("; ")}.</p>}
 
-            {conflictIdx.map((i, n) => {
-              const c = p.chunks[i] as Extract<MergeChunk, { kind: "conflict" }>;
-              const name = `${titleId}-c${i}`;
-              return (
-                <fieldset key={i} className="push-conflict">
-                  <legend><strong>Both changed · block {n + 1} of {conflictIdx.length}</strong></legend>
-                  <div className="push-sides">
-                    <div><strong>Product Velocity</strong><pre className="push-body">{short(c.ours)}</pre></div>
-                    <div><strong>Confluence</strong><pre className="push-body">{short(c.theirs)}</pre></div>
-                  </div>
-                  <details><summary>What it said before</summary><pre className="push-body">{short(c.base)}</pre></details>
-                  <label><input type="radio" name={name} checked={choices[i] === "ours"} onChange={() => setChoices({ ...choices, [i]: "ours" })} /> Keep Product Velocity’s</label>{" "}
-                  <label><input type="radio" name={name} checked={choices[i] === "theirs"} onChange={() => setChoices({ ...choices, [i]: "theirs" })} /> Keep Confluence’s</label>{" "}
-                  <label><input type="radio" name={name} checked={choices[i] === "both"} onChange={() => setChoices({ ...choices, [i]: "both" })} /> Keep both, one after the other</label>
-                </fieldset>
-              );
-            })}
-
-            {auto.length > 0 && (
-              <details>
-                <summary>The {auto.length} change{auto.length === 1 ? "" : "s"} merged on {auto.length === 1 ? "its" : "their"} own</summary>
-                <ul className="push-list">
-                  {auto.map((c, i) => (
-                    <li key={i}>
-                      <strong>{c.kind === "ours" ? "Changed in Product Velocity" : c.kind === "theirs" ? "Changed in Confluence" : "Changed the same way on both sides"}</strong>
-                      <pre className="push-body">{short("text" in c ? c.text : "")}</pre>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-            {open > 0 && <p role="status" className="muted">Choose for {open === 1 ? "the block above" : `all ${open} blocks above`} to continue.</p>}
+            <MergeChoices name={titleId} chunks={p.chunks} choices={choices} onChoose={setChoices} />
             <div className="dialog-actions">
               <button type="button" className="btn" onClick={onClose}>Cancel</button>
               <button type="button" className="btn btn-primary" disabled={busy || open > 0} onClick={() => void confirm()}>{busy ? "Saving…" : "Confirm: save the merged text and update the page"}</button>

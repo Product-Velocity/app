@@ -74,7 +74,7 @@ export async function previewImport(d: ImportDeps, input: ImportInput): Promise<
   const title = (input.title?.trim() || p.title || "Confluence page").slice(0, MAX_DOC_TITLE);
   const notes = [
     "Product Velocity reads this page with your workspace's Atlassian sign-in, so it can read pages you may not see in Confluence. Check that the text may be kept here.",
-    ...(input.mode === "once" ? ["Once: the text is copied now and the link to the page ends."] : ["Keep in sync: the page stays the source; you check it for changes and update the document from it. Product Velocity never writes to the page."]),
+    ...(input.mode === "once" ? ["Once: the text is copied now and the link to the page ends."] : input.direction === "both" ? ["Both ways: changes on either side are offered to the other, and you confirm each update."] : ["The page stays the source; you check it for changes and update the document from it. Product Velocity never writes to the page."]),
   ];
   const confirm = d.hash(JSON.stringify([p.pageId, p.version, kind, title, input.mode, d.hash(p.markdown)]));
   return { ok: true, title, kind, mode: input.mode, page: { id: p.pageId, url: p.url, version: p.version, spaceKey: sp.space.key }, excerpt: p.markdown.slice(0, EXCERPT), truncated: p.markdown.length > EXCERPT, characters: p.characters, lost: p.lost, notes, confirm };
