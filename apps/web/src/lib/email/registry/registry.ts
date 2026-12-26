@@ -8,7 +8,7 @@ import { renderMacros, sampleValues, type MacroName, type MacroValues } from "./
  */
 export type EmailKey =
   | "auth.confirm-signup" | "auth.confirm-work-email" | "auth.sign-in-link" | "auth.reset-password" | "auth.reauthentication" | "auth.invite" | "auth.email-change"
-  | "app.invitation" | "app.new-workspace" | "app.welcome-personal" | "app.followup-personal" | "app.access-request" | "app.domain-join" | "app.access-approved" | "app.link-code" | "app.sign-in-change" | "site.early-access" | "site.contact"
+  | "app.invitation" | "app.new-workspace" | "app.welcome-personal" | "app.followup-personal" | "app.access-request" | "app.domain-join" | "app.access-approved" | "app.link-code" | "app.sign-in-change" | "app.existing-account" | "site.early-access" | "site.contact"
   | "alignment.invitation" | "alignment.reminder" | "alignment.new-link";
 
 export type EmailTemplate = {
@@ -368,6 +368,23 @@ export const EMAIL_TEMPLATES: readonly EmailTemplate[] = [
     body: "Hi {{firstname}},\n\n{{change}}\n\nIf this was you, or you asked for it, there is nothing to do.",
     button: "Check your security settings",
     note: "If this was not you, change your password now, sign out of all devices on the Account page, and reply to this email.",
+  },
+  {
+    key: "app.existing-account",
+    name: "You already have an account",
+    trigger: "Someone creates an account with an address that already has a confirmed one",
+    recipient: "The address that was typed, which is the account's own",
+    path: "tellExistingAccount (lib/auth/existing-account.ts)",
+    confirmFirst: false,
+    limits: "One per person in 12 hours; the Resend account limits apply",
+    alwaysOn: true,
+    macros: ["firstname", "link", "product"],
+    subject: "You already have a {{product}} account",
+    preheader: "Sign in instead: no new account was made.",
+    heading: "You already have an account",
+    body: "Hi {{firstname}},\n\nSomeone, probably you, just tried to create a {{product}} account with this address. It already has one, so no new account was made and the password that was typed was not saved.\n\nSign in the way you did before. Not sure how? Choose \"Email me a sign-in link or code\" on the sign-in page.",
+    button: "Sign in",
+    note: "If this was not you, you can ignore this email. Nobody got into your account and nothing changed.",
   },
   {
     key: "alignment.invitation",

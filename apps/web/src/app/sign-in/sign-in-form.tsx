@@ -57,7 +57,7 @@ export function PasswordForm({ next, mode, knownEmail }: { next: string; mode: "
         key={resend?.nonce ?? 0}
         title="Confirm your email"
         email={email}
-        lead={<>We sent a link and a code to <strong>{email}</strong>, unless it already has an account.</>}
+        lead={<>We sent an email to <strong>{email}</strong>: a link and a code, or a note that you already have an account.</>}
         lifetime="60 minutes"
         resendAction={resendAction}
         resendFields={
