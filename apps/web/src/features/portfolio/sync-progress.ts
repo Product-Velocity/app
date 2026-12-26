@@ -3,6 +3,23 @@ import type { PlanItem, PushItemResult, ReceiveItem, ReceivedLine, SyncPreview, 
 /** How many initiatives one request checks. Small enough to finish quickly, so cards appear as they are ready. */
 export const CHECK_CHUNK = 5;
 
+/** How many of those requests run side by side. */
+export const PARALLEL_CHECKS = 3;
+
+/** Runs `fn` on every part, at most `limit` at a time, taking them in order. */
+export async function inParallel<T>(parts: readonly T[], limit: number, fn: (part: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, parts.length) }, async () => {
+    while (next < parts.length) await fn(parts[next++]!);
+  }));
+}
+
+/** The order to check in: initiatives edited here (or never sent) first. Every one is still checked; unknown ids keep their place at the end. */
+export function checkOrder(ids: readonly string[], known: readonly { id: string; changed: boolean }[]): string[] {
+  const changed = new Set(known.filter((k) => k.changed).map((k) => k.id));
+  return [...ids.filter((i) => changed.has(i)), ...ids.filter((i) => !changed.has(i))];
+}
+
 export function chunk<T>(xs: readonly T[], n: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));

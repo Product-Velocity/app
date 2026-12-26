@@ -58,7 +58,7 @@ export function tabHref(tenantId: string, pathname: string): string {
 
 const SCREEN: [string, string][] = [
   ["/portfolio", "grid"], ["/gantt", "gantt"], ["/cards", "cards"], ["/leadership", "leadership"], ["/alignment", "alignment"],
-  ["/settings/members", "members"], ["/settings/workspace", "workspace-settings"], ["/settings/integrations", "integrations"], ["/settings", "settings"],
+  ["/api/sync", "grid"], ["/settings/members", "members"], ["/settings/workspace", "workspace-settings"], ["/settings/integrations", "integrations"], ["/settings", "settings"],
   ["/account", "account"], ["/decisions", "decisions"], ["/attention", "attention"], ["/incoming", "incoming"], ["/trash", "trash"], ["/platform", "platform"],
 ];
 

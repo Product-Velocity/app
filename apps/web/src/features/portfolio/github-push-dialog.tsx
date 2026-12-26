@@ -2,19 +2,28 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { checkBoard, confirmSync, startSync, syncTrackers } from "@/app/(workspace)/portfolio/sync";
-import type { SyncApi } from "@/lib/tracker/sync-router";
+import { checkBoard, confirmSync, listSync, syncTrackers } from "@/app/(workspace)/portfolio/sync";
+import type { KnownItem, SyncApi } from "@/lib/tracker/sync-router";
+import { parseAccountPath } from "@/lib/account-path";
 import { RemovedSection } from "./removed-section";
 import { ConfluenceRow, needsChoice, useConfluenceSync } from "./confluence-to-send";
 import { keyOf, nameOf, SyncRow, type ItemDetail } from "./sync-row";
 import { closeRemovedInJira, listRemovedInJira } from "@/app/(workspace)/portfolio/jira-removed";
 import { closeRemovedInGithub, listRemovedInGithub } from "@/app/(workspace)/portfolio/github-removed";
 import { NewItemsStep, type NewItemsConfig } from "./new-items";
-import { applyBoardLines, boardCandidates, chunk, CHECK_CHUNK, dropWritten, failedCard, groupOf, mergeChecked, replaceResults, tickedAtFirst, writeAll, writingLabel, type SyncGroup, type WrittenOne } from "./sync-progress";
+import { applyBoardLines, boardCandidates, checkOrder, chunk, CHECK_CHUNK, inParallel, PARALLEL_CHECKS, dropWritten, failedCard, groupOf, mergeChecked, replaceResults, tickedAtFirst, writeAll, writingLabel, type SyncGroup, type WrittenOne } from "./sync-progress";
 import type { PlanItem, PushItemResult, ReceiveItem, SyncChoice, SyncPreview, TakenOver } from "@/lib/github/push-types";
 
+/** One batch of the check, over a plain request so that batches run side by side (server actions queue). The account stays the one in the address. */
+const check: SyncApi["start"] = async (ids) => {
+  const account = parseAccountPath(window.location.pathname);
+  const res = await fetch(`${account ? `/w/${account.tenantId}` : ""}/api/sync/check`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+  if (!res.ok) throw new Error(`The check answered ${res.status}.`);
+  return res.json();
+};
+
 /** The three server calls the dialog makes, routed to the sync engine of each initiative's tracker; a test page passes fakes. */
-const REAL_API: SyncApi = { start: startSync, board: checkBoard, confirm: confirmSync, removed: { jira: { list: listRemovedInJira, close: closeRemovedInJira }, github: { list: listRemovedInGithub, close: closeRemovedInGithub } } };
+const REAL_API: SyncApi = { list: listSync, start: check, board: checkBoard, confirm: confirmSync, removed: { jira: { list: listRemovedInJira, close: closeRemovedInJira }, github: { list: listRemovedInGithub, close: closeRemovedInGithub } } };
 
 type Props = { ids: string[]; /** The initiatives the person picked themselves (selected rows, or the one whose panel they are in): only these start ticked for a NEW issue. */ pickedIds?: string[]; api?: SyncApi; /** Given, the sync opens with the issues that are new in the tracker (when there are any): decide on them first. */ newItems?: NewItemsConfig | NewItemsConfig[]; /** Which trackers the initiatives belong to; decides which new-items steps show. The real thing asks the server. */ trackersOf?: (ids: string[]) => Promise<string[]>; onClose: () => void; onDone?: () => void; /** Texts taken over from GitHub (already saved): the grid shows them and makes them one undo step. */ onTakenOver?: (changes: TakenOver[]) => void };
 type Cards = { received: ReceiveItem[]; send: PlanItem[] };
@@ -76,6 +85,7 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
   const [place, setPlace] = useState<Place>("all"); // the filter by where a row lives
 
   const [progress, setProgress] = useState<{ done: number; total: number } | null>({ done: 0, total: ids.length });
+  const [known, setKnown] = useState<KnownItem[]>([]); // listed at once, before any tracker is read
   const [retrying, setRetrying] = useState<string | null>(null);
   const [removedBusyBy, setRemovedBusyBy] = useState<Record<string, boolean>>({}); // closing removed initiatives' issues: the main send waits
   const removedBusy = Object.values(removedBusyBy).some(Boolean);
@@ -86,24 +96,31 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
   // Confluence pages are read once the tracker check is through, and only once
   const confluence = useConfluenceSync(ids, progress === null && phase.kind !== "loading" && phase.kind !== "error");
 
-  // the check runs in chunks of a few initiatives, so cards appear as they are ready (up to 25); the board is read once at the end
+  // the initiatives are listed at once from what Product Velocity knows; the check then runs a few batches side by side, edited ones first, so
+  // rows are filled in as they are ready; the board is read once at the end
   useEffect(() => {
     let live = true;
     (async () => {
       let state = { received: [] as ReceiveItem[], send: [] as PlanItem[] };
       let account = "";
+      let stopped = false;
       setProgress({ done: 0, total: ids.length });
-      for (const part of chunk(ids, CHECK_CHUNK)) {
+      const list = (await api.list?.(ids).catch(() => null)) ?? [];
+      if (!live) return;
+      setKnown(list);
+      await inParallel(chunk(checkOrder(ids, list), CHECK_CHUNK), PARALLEL_CHECKS, async (part) => {
+        if (!live || stopped) return;
         const r = await api.start(part, { board: false }).catch(() => null);
-        if (!live) return;
-        if (r && !r.ok) { setPhase({ kind: "error", message: r.error }); setProgress(null); return; }
+        if (!live || stopped) return;
+        if (r && !r.ok) { stopped = true; setPhase({ kind: "error", message: r.error }); setProgress(null); return; }
         const fresh = r ? { received: r.received, send: r.send } : { received: part.map(failedCard), send: [] };
         if (r) account = r.account;
         state = mergeChecked(ids, state, fresh);
         setChoices((prev) => ({ ...defaults(state.received), ...prev }));
         setPhase({ kind: "preview", ...state, account });
         setProgress({ done: state.received.length, total: ids.length });
-      }
+      });
+      if (!live || stopped) return;
       const linked = boardCandidates(state.received);
       if (linked.length > 0) {
         const b = await api.board(linked).catch(() => null);
@@ -267,6 +284,14 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
       </section>
     );
   };
+  // not checked yet: shown by name from the start, with nothing to tick until the tracker has been read
+  const pending = preview && progress === null ? [] : known.filter((k) => !cards?.received.some((r) => r.id === k.id)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id));
+  const stillChecking = pending.length > 0 && !run && (
+    <section className="sync-group" aria-label="Still checking">
+      <header className="sync-group-head"><h3>Still checking ({pending.length})</h3><span className="muted">Each moves to its group when its check is through.</span></header>
+      <ul className="push-list" aria-label="Still checking">{pending.map((k) => <li key={k.id} className="muted"><strong>{k.code}</strong> {k.name} · Checking…</li>)}</ul>
+    </section>
+  );
   const createIn = [...new Set(groups.create.map((r) => nameOf(r.tracker)))].join(" and ") || trackerLabel;
   const openConflicts = unchosen.length;
   const written = (o: PushItemResult["outcome"][]) => run?.results.filter((r) => o.includes(r.outcome)).length ?? 0;
@@ -279,6 +304,7 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
         {phase.kind === "loading" && (
           <>
             <p role="status">Checking{trackerNames ? ` ${trackerNames}` : ""}… {progress ? `${progress.done} of ${progress.total}` : ""}</p>
+            <div className="sync-screen">{stillChecking}</div>
             <div className="dialog-actions"><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
           </>
         )}
@@ -346,6 +372,8 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
                   </div>
                 ) : null;
               })}
+
+              {stillChecking}
 
               {groups.instep.filter(inPlace).length > 0 && (
                 <details className="sync-instep">
