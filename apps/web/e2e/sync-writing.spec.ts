@@ -190,3 +190,16 @@ test.describe("Sync with nothing to send (a read-only project)", () => {
     await expect(page.getByTestId("reloads")).toHaveText("1");
   });
 });
+
+test("a new issue is ticked only for an initiative the person picked, and only ticked rows are written (#808)", async ({ page }) => {
+  await page.goto("/dev/sync?scenario=create");
+  await page.getByRole("button", { name: "Open sync" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("checkbox", { name: "Send R-1 Initiative 1" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Send R-2 Initiative 2" })).not.toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Send R-3 Initiative 3" })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Send R-3 Initiative 3" }).uncheck();
+  await dialog.getByRole("button", { name: "Apply and send" }).click();
+  await expect(dialog.getByText("Left out because they were not ticked: R-2, R-3.")).toBeVisible();
+  await expect(page.getByTestId("calls")).toHaveText("R-1");
+});

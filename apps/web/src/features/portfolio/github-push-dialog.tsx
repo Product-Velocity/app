@@ -10,14 +10,14 @@ import { wroteGithub } from "@/lib/sync-wrote";
 import { closeRemovedInJira, listRemovedInJira } from "@/app/(workspace)/portfolio/jira-removed";
 import { closeRemovedInGithub, listRemovedInGithub } from "@/app/(workspace)/portfolio/github-removed";
 import { NewItemsStep, type NewItemsConfig } from "./new-items";
-import { applyBoardLines, boardCandidates, chunk, CHECK_CHUNK, dropWritten, failedCard, filterBySend, hasIncoming, mergeChecked, replaceResults, writeAll, writingLabel, type UpdateFilter, type WrittenOne } from "./sync-progress";
+import { applyBoardLines, boardCandidates, chunk, CHECK_CHUNK, dropWritten, failedCard, filterBySend, hasIncoming, mergeChecked, replaceResults, tickedAtFirst, writeAll, writingLabel, type UpdateFilter, type WrittenOne } from "./sync-progress";
 import type { PlanItem, PushItemResult, ReceiveItem, ReceiveStatus, ReceivedLine, SyncChoice, SyncConflict, SyncPreview, TakenOver } from "@/lib/github/push-types";
 import { StatusPill } from "../../components/status-pill";
 
 /** The three server calls the dialog makes, routed to the sync engine of each initiative's tracker; a test page passes fakes. */
 const REAL_API: SyncApi = { start: startSync, board: checkBoard, confirm: confirmSync, removed: { jira: { list: listRemovedInJira, close: closeRemovedInJira }, github: { list: listRemovedInGithub, close: closeRemovedInGithub } } };
 
-type Props = { ids: string[]; api?: SyncApi; /** Given, the sync opens with the issues that are new in the tracker (when there are any): decide on them first. */ newItems?: NewItemsConfig | NewItemsConfig[]; /** Which trackers the initiatives belong to; decides which new-items steps show. The real thing asks the server. */ trackersOf?: (ids: string[]) => Promise<string[]>; onClose: () => void; onDone?: () => void; /** Texts taken over from GitHub (already saved): the grid shows them and makes them one undo step. */ onTakenOver?: (changes: TakenOver[]) => void };
+type Props = { ids: string[]; /** The initiatives the person picked themselves (selected rows, or the one whose panel they are in): only these start ticked for a NEW issue. */ pickedIds?: string[]; api?: SyncApi; /** Given, the sync opens with the issues that are new in the tracker (when there are any): decide on them first. */ newItems?: NewItemsConfig | NewItemsConfig[]; /** Which trackers the initiatives belong to; decides which new-items steps show. The real thing asks the server. */ trackersOf?: (ids: string[]) => Promise<string[]>; onClose: () => void; onDone?: () => void; /** Texts taken over from GitHub (already saved): the grid shows them and makes them one undo step. */ onTakenOver?: (changes: TakenOver[]) => void };
 /** What came in for one initiative and how its conflicts were settled, kept for the confirmed screen. */
 type ItemDetail = { tracker: string; received: ReceivedLine[]; settled: { label: string; kept: "pv" | "tracker" }[] };
 type Phase =
@@ -118,7 +118,7 @@ const WHY: Record<SyncConflict["kind"], (label: string, where?: "board", tracker
  * Sync with GitHub: checks GitHub first (and applies what GitHub owns), then shows exactly what would be written to GitHub and waits
  * for the person to confirm. Nothing is sent before that. With nothing to send it still shows what the check found, and offers Done.
  */
-export function GithubPushDialog({ ids: idsProp, api = REAL_API, newItems, trackersOf = syncTrackers, onClose, onDone, onTakenOver }: Props) {
+export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newItems, trackersOf = syncTrackers, onClose, onDone, onTakenOver }: Props) {
   // The caller may build the list again on every render (the side panel passes `[itemId]`). The check must not start over each time that happens: it saves what it
   // reads, which makes the panel render again, which would start the check again without end ("Checked 0 of 1" for ever). So the list only changes when its contents do.
   const idsKey = idsProp.join("|");
@@ -161,6 +161,8 @@ export function GithubPushDialog({ ids: idsProp, api = REAL_API, newItems, track
   const removedBusy = Object.values(removedBusyBy).some(Boolean);
   const detailsRef = useRef<Record<string, ItemDetail>>({}); // for the confirmed screen
   const picksRef = useRef<SyncChoice[]>([]); // the choices of the last confirm, so one failed initiative can be sent again on its own
+  const [ticks, setTicks] = useState<Record<string, boolean>>({}); // what the person ticked or unticked by hand
+  const [leftOut, setLeftOut] = useState<string[]>([]); // codes left unticked at the last confirm, for the confirmed screen
 
   // the check runs in chunks of a few initiatives, so cards appear as they are ready (up to 25); the board is read once at the end
   useEffect(() => {
@@ -210,9 +212,12 @@ export function GithubPushDialog({ ids: idsProp, api = REAL_API, newItems, track
   for (const { r, c } of conflicts) if (choices[keyOf(r.id, c.field)] === "pv") sendIds.add(r.id);
   for (const r of preview?.received ?? []) if (r.assigneeSend) sendIds.add(r.id); // assignees changed in Product Velocity go out with the send
   for (const { r, c } of conflicts) if (c.field === "block" && choices[keyOf(r.id, c.field)] === "github" && !conflicts.some((x) => x.r.id === r.id && x.c.field !== "block" && choices[keyOf(r.id, x.c.field)] === "pv")) sendIds.delete(r.id);
-  const overwrites = conflicts.filter(({ r, c }) => choices[keyOf(r.id, c.field)] === "pv").length;
+  // only what is ticked is sent; an unticked initiative is left out altogether (nothing applied, nothing written)
+  const isTicked = (id: string) => ticks[id] ?? tickedAtFirst(preview?.send.find((p) => p.id === id)?.action, pickedIds?.includes(id) ?? false);
+  const sending = [...sendIds].filter(isTicked);
+  const overwrites = conflicts.filter(({ r, c }) => isTicked(r.id) && choices[keyOf(r.id, c.field)] === "pv").length;
   // only initiatives with something to apply or send go to the confirm, which checks GitHub again for exactly those
-  const actionIds = preview ? ids.filter((id) => sendIds.has(id) || conflicts.some((x) => x.r.id === id)) : [];
+  const actionIds = preview ? ids.filter((id) => (sendIds.has(id) ? isTicked(id) : conflicts.some((x) => x.r.id === id))) : [];
   const needsConfirm = actionIds.length > 0;
   const checking = progress !== null;
   // what was read from the tracker is already saved when the preview shows, so leaving the window after a preview (Done, Cancel or Escape) reloads the grid and the open panels: nothing to send must not mean nothing to show
@@ -252,6 +257,8 @@ export function GithubPushDialog({ ids: idsProp, api = REAL_API, newItems, track
     const cards = { received: preview.received, send: preview.send };
     const codeOf = (id: string) => cards.received.find((r) => r.id === id)?.code ?? "";
     const todo = actionIds;
+    // kept across a stop and a second confirm: the written ones leave the preview, the unticked ones stay
+    setLeftOut([...sendIds].filter((id) => !isTicked(id)).map(codeOf));
     // what came in and how conflicts were settled, kept for the confirmed screen
     const details: Record<string, ItemDetail> = Object.fromEntries(cards.received.map((c) => [c.id, { tracker: c.tracker ?? "github", received: c.received, settled: (c.conflicts ?? []).map((x) => ({ label: x.label, kept: (choices[keyOf(c.id, x.field)] === "pv" ? "pv" : "tracker") as "pv" | "tracker" })) }]));
     detailsRef.current = details;
@@ -414,6 +421,13 @@ export function GithubPushDialog({ ids: idsProp, api = REAL_API, newItems, track
                 </div>
                 {counts.problems > 0 && <p role="status" className="muted">{counts.problems === 1 ? "1 initiative could not be checked" : `${counts.problems} initiatives could not be checked`}: see step 1.</p>}
                 {counts.shown.length === 0 && !checking && updateFilter !== "deletions" && !(confluenceOpen > 0 && updateFilter !== "none") && <p role="status" className="muted">Nothing to show for this filter.</p>}
+                {(() => {
+                  const can = updateFilter === "deletions" ? [] : counts.shown.filter((r) => sendIds.has(r.id));
+                  const on = can.filter((r) => isTicked(r.id)).length;
+                  return can.length > 1 && (
+                    <label className="sync-all"><input type="checkbox" checked={on === can.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < can.length; }} onChange={(e) => setTicks((t) => ({ ...t, ...Object.fromEntries(can.map((r) => [r.id, e.target.checked])) }))} /> Send all shown ({on} of {can.length} ticked)</label>
+                  );
+                })()}
                 <ul className="push-list" aria-label="Updates going out" style={updateFilter === "deletions" ? { display: "none" } : undefined}>
                   {counts.shown.map((r) => {
                     const p = r.readOnly ? undefined : phase.send.find((x) => x.id === r.id);
@@ -422,8 +436,10 @@ export function GithubPushDialog({ ids: idsProp, api = REAL_API, newItems, track
                     const tracker = r.tracker === "jira" ? "Jira" : "GitHub";
                     return (
                       <li key={r.id} className={p?.action === "blocked" ? "push-blocked" : undefined}>
+                        {sends && <input type="checkbox" className="sync-pick" checked={isTicked(r.id)} aria-label={`Send ${r.code} ${r.name}`} onChange={(e) => setTicks((t) => ({ ...t, [r.id]: e.target.checked }))} />}
                         <strong>{r.code}</strong> {r.name} · <StatusPill value={sends ? "To send" : "Nothing to send"} tone={sends ? "info" : "neutral"} />
                         {(r.issueLabel || r.issueNumber) && r.issueUrl && <> · <a href={r.issueUrl} target="_blank" rel="noreferrer">{r.issueLabel ? `issue ${r.issueLabel}` : `issue #${r.issueNumber}`}</a></>}
+                        {sends && !isTicked(r.id) && <><br /><span className="muted">{p?.action === "create" ? "Not ticked: no issue is created." : "Not ticked: nothing is applied or written for this initiative."}</span></>}
                         {r.readOnly && <><br /><span className="muted">Follows this issue read-only: nothing to send.</span></>}
                         {!sends && !r.readOnly && !p?.action && <><br /><span className="muted">Everything is in step.</span></>}
                         {r.assigneeSend && (r.assigneeSend.add.length > 0 || r.assigneeSend.remove.length > 0) && (
@@ -483,8 +499,8 @@ export function GithubPushDialog({ ids: idsProp, api = REAL_API, newItems, track
                 <div className="dialog-actions">
                   {incoming.length > 0 && !checking && <button type="button" className="btn" onClick={() => setStage("incoming")}>Back</button>}
                   {needsConfirm && <button type="button" className="btn" onClick={closeAfterPreview}>Cancel</button>}
-                  <button ref={confirmRef} type="button" className={!needsConfirm ? "btn" : sendIds.size > 0 ? "btn btn-confirm" : "btn btn-primary"} disabled={unchosen.length > 0 || checking || removedBusy} onClick={needsConfirm ? send : closeAfterPreview}>
-                    {checking ? "Checking…" : !needsConfirm ? "Done" : sendIds.size > 0 ? "Apply and send" : "Apply"}
+                  <button ref={confirmRef} type="button" className={!needsConfirm ? "btn" : sending.length > 0 ? "btn btn-confirm" : "btn btn-primary"} disabled={unchosen.length > 0 || checking || removedBusy} onClick={needsConfirm ? send : closeAfterPreview}>
+                    {checking ? "Checking…" : !needsConfirm ? "Done" : sending.length > 0 ? "Apply and send" : "Apply"}
                   </button>
                 </div>
               </>
@@ -495,6 +511,7 @@ export function GithubPushDialog({ ids: idsProp, api = REAL_API, newItems, track
         {phase.kind === "done" && (
           <>
             <ConfirmedList results={phase.results} details={phase.details} onRetry={sendAgain} retrying={retrying} />
+            {leftOut.length > 0 && <p className="muted">Left out because they were not ticked: {leftOut.join(", ")}. Nothing was applied or written for them.</p>}
             <div className="dialog-actions"><button ref={confirmRef} type="button" className="btn" onClick={onClose}>Close</button></div>
           </>
         )}

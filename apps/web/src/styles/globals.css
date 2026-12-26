@@ -2406,3 +2406,4 @@ a.tool-btn { text-decoration: none; display: inline-flex; align-items: center; c
 .chip-remove:hover { color: #111827; }
 .al-form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 640px) { .al-form-grid-3 { grid-template-columns: 1fr; } }
+.push-list input.sync-pick { margin: 0 8px 0 0; vertical-align: -2px; }

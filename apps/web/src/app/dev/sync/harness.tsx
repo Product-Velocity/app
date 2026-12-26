@@ -85,7 +85,7 @@ function fakeGithubRemoved(onClose: (code: string, transition: string | null) =>
 }
 
 /**
- * Fake server calls for the dialog. Scenarios: `ok` (all three are written), `githubremoved` (as `ok`, with initiatives removed in Product Velocity), `fail` (R-2 fails the first time and works on Try again),
+ * Fake server calls for the dialog. Scenarios: `create` (R-1 and R-2 get a new issue, R-3 an update; the person picked R-1), `ok` (all three are written), `githubremoved` (as `ok`, with initiatives removed in Product Velocity), `fail` (R-2 fails the first time and works on Try again),
  * `stale` (GitHub changed for R-2: the dialog returns to the preview), `lost` (the connection drops while R-2 is written).
  */
 function fakeApi(scenario: string, onCall: (code: string) => void, removed?: SyncApi["removed"]): SyncApi {
@@ -93,7 +93,7 @@ function fakeApi(scenario: string, onCall: (code: string) => void, removed?: Syn
   const attempts = new Map<string, number>();
   return {
     ...(removed ? { removed } : {}),
-    start: async (ids) => scenario === "slow" ? new Promise<never>(() => undefined) : scenario === "readonly" ? { ok: true, account: "acme", received: ids.map((id) => ({ ...card(id, IDS.indexOf(id)), readOnly: true, message: "Read only: the listed epics were read, nothing was written to Jira." })), send: [] } : scenario === "jira" || scenario === "jiraready" ? jiraPreview(ids, scenario === "jiraready") : scenario === "githubready" ? { ok: true, account: "acme", received: ids.map((id) => card(id, IDS.indexOf(id))), send: ids.map((id) => { const n = IDS.indexOf(id); return { ...plan(id, n), ...(n === 0 ? { ready: { text: "Set Status to Ready", will: true } } : n === 1 ? { ready: { text: "The board's \"Status\" has no option \"Ready\": add Ready in GitHub, nothing was written for it.", will: false } } : {}) }; }) } : { ok: true, account: "acme", received: ids.map((id) => card(id, IDS.indexOf(id))), send: ids.map((id) => plan(id, IDS.indexOf(id))) },
+    start: async (ids) => scenario === "slow" ? new Promise<never>(() => undefined) : scenario === "readonly" ? { ok: true, account: "acme", received: ids.map((id) => ({ ...card(id, IDS.indexOf(id)), readOnly: true, message: "Read only: the listed epics were read, nothing was written to Jira." })), send: [] } : scenario === "jira" || scenario === "jiraready" ? jiraPreview(ids, scenario === "jiraready") : scenario === "githubready" ? { ok: true, account: "acme", received: ids.map((id) => card(id, IDS.indexOf(id))), send: ids.map((id) => { const n = IDS.indexOf(id); return { ...plan(id, n), ...(n === 0 ? { ready: { text: "Set Status to Ready", will: true } } : n === 1 ? { ready: { text: "The board's \"Status\" has no option \"Ready\": add Ready in GitHub, nothing was written for it.", will: false } } : {}) }; }) } : { ok: true, account: "acme", received: ids.map((id) => card(id, IDS.indexOf(id))), send: ids.map((id): PlanItem => { const n = IDS.indexOf(id); return scenario === "create" && n < 2 ? { ...plan(id, n), action: "create", issueNumber: null } : plan(id, n); }) },
     board: async () => ({ ok: true, lines: {}, failed: false }),
     confirm: async (ids) => {
       const id = ids[0]!;
@@ -161,7 +161,7 @@ export function SyncHarness({ scenario, newIssues }: { scenario: string; newIssu
       <output data-testid="starts">{starts}</output>
       <output data-testid="reloads">{reloads}</output>
       <output data-testid="closed">{closed.join(",")}</output>
-      {open && <GithubPushDialog ids={scenario === "rerender" ? [...IDS] : IDS} api={counted} newItems={newItems} trackersOf={trackersOf} onClose={() => setOpen(false)} onDone={() => setReloads((n) => n + 1)} />}
+      {open && <GithubPushDialog ids={scenario === "rerender" ? [...IDS] : IDS} pickedIds={scenario === "create" ? [IDS[0]!] : []} api={counted} newItems={newItems} trackersOf={trackersOf} onClose={() => setOpen(false)} onDone={() => setReloads((n) => n + 1)} />}
     </main></div>
   );
 }

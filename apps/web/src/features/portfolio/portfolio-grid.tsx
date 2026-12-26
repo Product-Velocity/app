@@ -170,6 +170,7 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
   const [contextProject, setContextProject] = useState<string | null>(null);
   const [selected, setSelected] = useState<GridItem[]>([]);
   const [githubIds, setGithubIds] = useState<string[] | null>(null); // the "Sync with GitHub" dialog is open for these items
+  const [pickedForSync, setPickedForSync] = useState<string[]>([]); // the rows that were selected when it was opened
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null); // the delete confirmation is open for these items
   // closing the dialog puts the keyboard focus back on the grid, so Ctrl+Z (undo the delete) works at once
   const closeDelete = () => {
@@ -657,6 +658,7 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
   };
   const exportCount = selected.length > 0 ? selected.length : visibleRows.length;
   const syncIds = selected.length > 0 ? selected.map((r) => r.id) : visibleRows.map((r) => r.id);
+  const openSync = () => { setPickedForSync(selected.map((r) => r.id)); setGithubIds(syncIds); };
   const shownCount = VISIBLE_FIELDS.filter((f) => visible.has(f.key) || (CORE_COLUMN_KEYS as readonly string[]).includes(f.key)).length;
   const commands = useMemo<Command[]>(() => {
     const out: Command[] = [];
@@ -837,14 +839,14 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
               items.push({
                 id: "sync", rank: 1,
                 node: can ? (
-                  <button type="button" className="tool-btn" onClick={() => setGithubIds(syncIds)} title={syncTitle(platforms)}>
+                  <button type="button" className="tool-btn" onClick={openSync} title={syncTitle(platforms)}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 12a8 8 0 0 1-14 5M4 12a8 8 0 0 1 14-5" /><path d="M18 3v4h-4M6 21v-4h4" /></svg>
                     {label}
                   </button>
                 ) : (
                   <button type="button" className="tool-btn" disabled title={syncTitle([])}>{syncLabel([])}</button>
                 ),
-                entry: { label: can ? label : syncLabel([]), disabled: !can, title: syncTitle(can ? platforms : []), onSelect: () => setGithubIds(syncIds) },
+                entry: { label: can ? label : syncLabel([]), disabled: !can, title: syncTitle(can ? platforms : []), onSelect: openSync },
               });
             }
             if (ux === "v2" && compactToolbar && completedCount > 0 && !asksForPhase) {
@@ -868,7 +870,7 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
         {controller.canEdit && lookups.projects.length > 0 && <QuickAddBar controller={controller} lookups={lookups} contextProject={contextForQuickAdd} inputRef={quickAddRef} />}
       </div>
       {gates && gateFor && controller.row(gateFor.id) && <RequestGateDialog source={gates} me={me} initialGate={gateFor.gate} items={[controller.row(gateFor.id) as never]} onClose={() => setGateFor(null)} onDone={() => { setGateFor(null); void controller.refreshFromServer(); }} />}
-      {githubIds && <GithubPushDialog ids={githubIds} newItems={newItems} onClose={() => setGithubIds(null)} onTakenOver={(c) => controller.recordTakenOver(c)} onDone={() => { void controller.refreshFromServer({ reloadPanels: true }); }} />}
+      {githubIds && <GithubPushDialog ids={githubIds} pickedIds={pickedForSync} newItems={newItems} onClose={() => setGithubIds(null)} onTakenOver={(c) => controller.recordTakenOver(c)} onDone={() => { void controller.refreshFromServer({ reloadPanels: true }); }} />}
       {deleteIds && <DeleteDialog controller={controller} ids={deleteIds} onClose={closeDelete} onDeleted={() => apiRef.current?.deselectAll()} />}
       {importText !== null && (
         <ImportDialog controller={controller} lookups={lookups} defaultProject={contextForQuickAdd} initialText={importText} onClose={() => setImportText(null)} />

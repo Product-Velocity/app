@@ -128,3 +128,6 @@ export function filterBySend(received: readonly ReceiveItem[], sendIds: Readonly
   return { toSend, nothing, problems, shown };
 }
 
+
+/** Whether a row that would send starts ticked (#808): an update does; a NEW issue only when the person picked that initiative themselves. */
+export const tickedAtFirst = (action: string | undefined, picked: boolean): boolean => action !== "create" || picked;
