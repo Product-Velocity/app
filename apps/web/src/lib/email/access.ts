@@ -33,6 +33,11 @@ export function buildSignInChangeEmail(input: { firstname?: string; change: stri
   return buildEmail("app.sign-in-change", { values: { firstname: input.firstname, change: input.change, link: input.link }, siteUrl: input.siteUrl ?? DEFAULT_SITE_URL, buttonUrl: input.link, override: input.override });
 }
 
+/** To the owner of an address that somebody signed up with again (issue #810). Registry key app.existing-account. */
+export function buildExistingAccountEmail(input: { link: string; siteUrl?: string; override?: Partial<TemplateText> | null }): PlainEmail {
+  return buildEmail("app.existing-account", { values: { link: input.link }, siteUrl: input.siteUrl ?? DEFAULT_SITE_URL, buttonUrl: input.link, override: input.override });
+}
+
 /** To the Product Velocity contact address when someone writes through the contact form (issue #530). Registry key site.contact. */
 export function buildContactEmail(input: { name: string; email: string; subject: string; message: string; siteUrl?: string; override?: Partial<TemplateText> | null }): PlainEmail {
   return buildEmail("site.contact", { values: { firstname: OWNER_FIRST, name: input.name, requester: input.email, subject: input.subject, message: input.message }, siteUrl: input.siteUrl ?? DEFAULT_SITE_URL, override: input.override });

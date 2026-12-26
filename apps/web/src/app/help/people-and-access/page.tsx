@@ -109,6 +109,16 @@ export default function PeopleAndAccessHelp() {
         <HelpWhere>Your account menu, then Security, to add or remove passkeys at any time.</HelpWhere>
       </HelpSection>
 
+      <HelpSection id="already-an-account" title="You sign up and we say you already have an account">
+        <HelpList
+          items={[
+            "Your address already has an account, so we email you that instead of a code. No new account is made and the password you typed is not saved.",
+            "Sign in the way you did before, or choose “Email me a sign-in link or code” on the sign-in page.",
+            "We send this email at most once in 12 hours. If nobody you know tried to sign up, you can ignore it.",
+          ]}
+        />
+      </HelpSection>
+
       <HelpSection id="locked-out" title="Somebody lost their phone or passkey and is locked out">
         <p>If your account needs an app or a passkey and the device is gone, there are two ways back in.</p>
         <HelpList

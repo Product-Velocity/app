@@ -40,8 +40,8 @@ describe("email status (Active or Paused)", () => {
 describe("which emails can be paused", () => {
   it("only app and site emails: never auth, never alignment, never the link code", () => {
     const pausable = EMAIL_TEMPLATES.filter((t) => !t.alwaysOn).map((t) => t.key);
-    for (const k of pausable) expect(k.startsWith("auth.") || k.startsWith("alignment.") || k === "app.link-code" || k === "app.sign-in-change", k).toBe(false);
-    for (const t of EMAIL_TEMPLATES) if (t.key.startsWith("auth.") || t.key.startsWith("alignment.") || t.key === "app.link-code" || t.key === "app.sign-in-change") expect(t.alwaysOn, t.key).toBe(true);
+    for (const k of pausable) expect(k.startsWith("auth.") || k.startsWith("alignment.") || k === "app.link-code" || k === "app.sign-in-change" || k === "app.existing-account", k).toBe(false);
+    for (const t of EMAIL_TEMPLATES) if (t.key.startsWith("auth.") || t.key.startsWith("alignment.") || t.key === "app.link-code" || t.key === "app.sign-in-change" || t.key === "app.existing-account") expect(t.alwaysOn, t.key).toBe(true);
   });
   it("starts the personal notes paused and everything else active", () => {
     for (const t of EMAIL_TEMPLATES) expect(defaultEmailStatus(t), t.key).toBe(t.personal ? "paused" : "active");

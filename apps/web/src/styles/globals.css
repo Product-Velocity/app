@@ -116,7 +116,8 @@ h2 { font-size: 14px; font-weight: 600; margin: 24px 0 8px; }
 .auth-form .link-button { justify-self: center; font-weight: 500; text-decoration: none; }
 .auth-form .link-button:hover { text-decoration: underline; }
 .auth-form .forgot { justify-self: end; margin-top: -12px; font-size: 13px; }
-.auth-providers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.auth-providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(156px, 1fr)); gap: 12px; }
+.auth-providers .btn { padding: 0 6px; white-space: nowrap; }
 .auth-center { text-align: center; }
 .auth-invite { background: var(--blue-tint-1); border-radius: var(--radius-lg); padding: 16px; display: grid; gap: 2px; }
 .auth-invite strong { font-size: 20px; line-height: 26px; }
@@ -196,7 +197,9 @@ a.btn { display: inline-flex; align-items: center; color: inherit; text-decorati
 .page-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .page-head h1 { margin: 0 10px 0 0; }
 .chip { padding: 3px 10px; border: 1px solid var(--grey-1); border-radius: 6px; background: var(--bg); font-size: 12.5px; }
-.last-used { margin-left: 8px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 500; }
+/* on the button's top edge, so it never squeezes the label of a half-width button */
+.last-used { position: absolute; top: -11px; right: 12px; box-shadow: 0 0 0 2px var(--bg); }
+.btn:has(> .last-used) { position: relative; }
 .passkey-prompt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .passkey-prompt-actions { display: flex; gap: 8px; }
 .notice-box { padding: 9px 14px; background: var(--blue-tint-2); border: 1px solid var(--blue-tint-1); border-radius: 8px; margin: 0 0 12px; }

@@ -27,6 +27,8 @@ Two-factor is an authenticator app, enforced by the database (`check_request_ses
 
 **How long a sign-in lasts (slice 6):** a nightly job (`pv-idle-sessions`, 02:20 UTC, `identity.end_idle_sessions()`) signs out browsers not used for 30 days, 7 for staff; assistants are left alone. Changing a role or Approver, inviting an admin or approver, adding or removing staff, connecting or disconnecting GitHub, Jira or Confluence, and the workspace's sign-in rules need a sign-in of the last 12 hours: triggers refuse with `PV044` and the app sends the person to confirm (`/mfa?again=1`, `lib/auth/recent-sign-in.ts`) and back. Decision: `docs/decisions/2026-12-26-how-long-a-sign-in-lasts.md`.
 
+**Signing up again:** Supabase sends nothing to an address that already has an account, so the app emails its owner (`app.existing-account`, `lib/auth/existing-account.ts`): confirmed accounts only, at most once in 12 hours (`claim_existing_account_notice`, server only), sent after the page has answered. The screen says the same for every address.
+
 **Quicker sign-in:** the sign-in page shows a passkey first (only where this browser has one), then Google and GitHub, then email, with "Last used" on the method this browser used before. For 15 minutes after a sign-in the app offers a passkey to somebody without one, on a device that can hold it; "Not now" waits 30 days, a second one ends it. These live in the browser's storage (`lib/auth/device-memory.ts`), hold no name or address, and decide nothing about access. Not shown to the demo account or to staff inside a customer's workspace.
 
 ### 3.2 Invitation emails (built in 0.19.0, issue #45)

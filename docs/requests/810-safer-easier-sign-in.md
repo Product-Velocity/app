@@ -12,5 +12,6 @@ Slices, one PR each (details in the issue):
 3. Recovery codes, admin reset (Ashu, 2026-12-26: "ok, do the admin reset that way": an admin only for people in that workspace alone, staff for the rest), emails when a sign-in method changes. Done (PR 818).
 4. Easier sign-in: passkey prompt after signing in, page order (passkey, Google or GitHub, email), "Last used" on this device. The code in the sign-in email came with slice 2. Done (PR 823).
 5. Require it: staff from 2026-12-29, admins and approvers with 14 days, a workspace setting for the rest, a setting to accept Google and GitHub. Done (PR 825).
-6. How long a sign-in lasts: idle browsers signed out, a recent sign-in for roles, tools and sign-in rules. **This PR.** It does not need Supabase Pro. Exporting is left out for now (see the decision), to confirm by Ashu.
-7. Bot check and Microsoft sign-in. Wait for Ashu: a bot-check key and a Microsoft app registration. Supabase Pro is needed only for the leaked-password check.
+6. How long a sign-in lasts: idle browsers signed out, a recent sign-in for roles, tools and sign-in rules. Done (PR 826). It does not need Supabase Pro. Exporting is left out for now (see the decision), to confirm by Ashu.
+7. An email to somebody who signs up with an address that already has an account (Ashu, 2026-12-26: "Add that email", after signing up again and waiting for an email that never came); "Last used" as the shared green pill (Ashu, same day). **This PR.**
+8. Bot check and Microsoft sign-in. Wait for Ashu: a bot-check key and a Microsoft app registration. Supabase Pro is needed only for the leaked-password check.

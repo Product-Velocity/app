@@ -10,6 +10,10 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 vi.mock("@/lib/site-url", () => ({ siteUrl: async () => "https://app.example" }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn((to: string) => { throw new Error(`redirect:${to}`); }) }));
 vi.mock("@/lib/auth/after-email-proof", async (orig) => ({ ...(await orig<typeof import("@/lib/auth/after-email-proof")>()), afterEmailProof: (_s: unknown, next: string) => after(next) }));
+const later: (() => unknown)[] = [];
+const tell = vi.fn();
+vi.mock("next/server", () => ({ after: (f: () => unknown) => { later.push(f); } }));
+vi.mock("@/lib/auth/existing-account", () => ({ tellExistingAccount: (...a: unknown[]) => tell(...a) }));
 vi.mock("@/lib/session", () => ({ rememberTenant: vi.fn() }));
 
 import { sendSignInLink, signInWithCode, signUp } from "./actions";
@@ -115,5 +119,20 @@ describe("signUp", () => {
     signUpFn.mockResolvedValue({ error: null, data: { user: { identities: [{}] } } });
     expect(await signUp(null, f)).toEqual(a);
     expect(a).toEqual({ message: "sent" });
+  });
+
+  it("looks for an existing account only after the answer, for every address alike, and not when the sign-up failed", async () => {
+    later.length = 0;
+    const f = form("Ada@Example.com", "/join");
+    f.set("password", "Correct-horse-battery-9");
+    signUpFn.mockResolvedValue({ error: null, data: {} });
+    await signUp(null, f);
+    expect(tell).not.toHaveBeenCalled();
+    expect(later).toHaveLength(1);
+    await later[0]!();
+    expect(tell).toHaveBeenCalledWith("ada@example.com", "/join");
+    signUpFn.mockResolvedValue({ error: { status: 429 } });
+    await signUp(null, f);
+    expect(later).toHaveLength(1);
   });
 });
