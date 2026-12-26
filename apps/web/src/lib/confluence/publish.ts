@@ -1,5 +1,5 @@
-import { commercialWarnings, pageBody, pageIdFromUrl, planPublish, type SyncDirection, type CommercialTerm, type CommercialWarning, type PublishAction, type RemotePage } from "@pv/domain";
-import { createPage, getFolder, getPage, getSpaceById, getSpaceByKey, updatePage, type ConfluenceFail, type ConfluenceRequest } from "./client";
+import { atRiskNote, commercialWarnings, pageBody, pageIdFromUrl, planPublish, type SyncDirection, type CommercialTerm, type CommercialWarning, type PublishAction, type RemotePage } from "@pv/domain";
+import { createPage, getFolder, getPage, getPageWithText, getSpaceById, getSpaceByKey, updatePage, type ConfluenceFail, type ConfluenceRequest } from "./client";
 
 // Publishing one document to Confluence (issue #693 slice B). Two steps, like Sync: PREVIEW shows exactly what would happen (create or update, the target,
 // the warning about commercial text, any conflict) and returns a token; CONFIRM does it only when the person sends back that same token, so what is
@@ -50,6 +50,12 @@ export type Done = { ok: true; action: PublishAction; page: { id: string; url: s
 const TITLE_MAX = 255;
 const invalid = (message: string): Fail => ({ ok: false, kind: "invalid", message });
 
+/** The note on what replacing this page would remove (issue #805), so it is said before anyone confirms. */
+async function removedBy(d: PublishDeps, pageId: string): Promise<string | null> {
+  const r = await getPageWithText(d.call, pageId, d.siteUrl);
+  return r.ok ? atRiskNote(r.page.storage) : "Product Velocity could not read the page, so it cannot list what this write would remove.";
+}
+
 export async function previewPublish(d: PublishDeps, input: PublishInput): Promise<Preview | Fail> {
   const live = d.live;
   let remote: RemotePage = null;
@@ -73,6 +79,8 @@ export async function previewPublish(d: PublishDeps, input: PublishInput): Promi
     const b = pageBody(d.doc.body);
     const notes: string[] = [`This replaces the whole content of the page “${got.page.title}” (version ${got.page.version}), which Product Velocity did not create. Its previous version stays in the page history in Confluence, and anything on it that is not in this document (macros, comments' anchors, attachments' placement) will be gone from the current version.`];
     if (d.doc.aiDraft) notes.push("This document is an AI draft that nobody has accepted yet.");
+    const risk = await removedBy(d, got.page.id);
+    if (risk) notes.push(risk);
     const url = got.page.url;
     return {
       ok: true, action: "update", why: `The page “${got.page.title}” (version ${got.page.version}) in space ${sp.space.key} will be replaced with this document.`, mode: input.mode, title: t,
@@ -131,6 +139,10 @@ export async function previewPublish(d: PublishDeps, input: PublishInput): Promi
   const notes: string[] = [];
   if (d.doc.aiDraft) notes.push("This document is an AI draft that nobody has accepted yet. The page will say so only if the text does.");
   if (plan.action === "update" || plan.action === "conflict") notes.push("The page is replaced with the document as it is now. Edits made on the page in Confluence since the last publish would be lost.");
+  if (live && remoteInfo && (plan.action === "update" || plan.action === "conflict")) {
+    const risk = await removedBy(d, live.pageId);
+    if (risk) notes.push(risk);
+  }
   const warnings = commercialWarnings(d.doc.body, d.terms);
   const confirm = d.hash(JSON.stringify([d.doc.id, d.doc.version, plan.action, spaceKey, parent?.id ?? null, title, bodyHash, live?.pageId ?? null, remoteInfo?.version ?? null, input.mode]));
   return {

@@ -225,3 +225,30 @@ export function storageToMarkdown(storage: string): StorageToMarkdown {
   if (lost.merged) notes.push("A table has merged cells; they are shown as single cells.");
   return { markdown, lost: notes };
 }
+
+/**
+ * What a page holds that writing a document onto it would remove (issue #805): a write replaces the page with the document's text, so anything Markdown cannot
+ * carry is gone from the current version (the page history keeps it). Counted from the page as it is stored, so the preview can say it before a person confirms.
+ */
+export function pageContentAtRisk(storage: string): string[] {
+  const count = (re: RegExp) => (storage.match(re) ?? []).length;
+  const some = (n: number, one: string, many = `${one}s`) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : []);
+  const macros = new Map<string, number>();
+  for (const m of storage.matchAll(/<ac:structured-macro\b[^>]*?ac:name="([^"]{1,60})"/g)) if (m[1] !== "code") macros.set(m[1]!, (macros.get(m[1]!) ?? 0) + 1);
+  return [
+    ...some(count(/<ac:image\b|<img\b/g), "image"),
+    ...[...macros].map(([name, n]) => `${n} “${name}” macro${n === 1 ? "" : "s"}`),
+    ...some(count(/<ac:layout-section\b/g), "page layout section"),
+    ...some(count(/\s(?:colspan|rowspan)="(?!1")\d+"/g), "merged table cell"),
+    ...(/<colgroup\b/.test(storage) ? ["table column widths"] : []),
+    ...(/data-highlight-colour=|style="[^"]*(?:color|background)/.test(storage) ? ["colours"] : []),
+    ...some(count(/<ri:user\b/g), "mention of a person", "mentions of people"),
+    ...some(count(/<ac:link\b/g) - count(/<ri:user\b/g), "Confluence link (kept as text)", "Confluence links (kept as text)"),
+    ...some(count(/<ac:task-list\b/g), "task list (kept as a plain list)", "task lists (kept as plain lists)"),
+    ...some(count(/<ac:inline-comment-marker\b/g), "place an inline comment is attached to", "places inline comments are attached to"),
+  ];
+}
+export const atRiskNote = (storage: string): string | null => {
+  const risk = pageContentAtRisk(storage);
+  return risk.length === 0 ? null : `Writing the page removes what the document cannot hold: ${risk.join(", ")}. The page history in Confluence keeps the old version.`;
+};

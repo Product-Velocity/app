@@ -46,7 +46,7 @@ export async function previewMerge(d: MergeDeps): Promise<MergePreview | MergeFa
   if (!m.ok) return { ok: false, kind: "too_long", message: m.error };
   const all = applyMerge(m.chunks, Object.fromEntries(m.chunks.flatMap((c, i) => (c.kind === "conflict" ? [[i, "both" as Choice]] : []))));
   const notes: string[] = ["The merged text becomes a new version of the document and is written to the page, so both end identical. The text each side had now stays as a previous version of the document and in the page history in Confluence."];
-  if (p.lost.length > 0) notes.push(`Not carried over from the page: ${p.lost.join(" ")}`);
+  if (p.atRisk) notes.push(p.atRisk);
   if (d.doc.status === "approved") notes.push("This document is approved. Changing its text sends it back to review.");
   const confirm = d.hash(JSON.stringify([d.doc.id, d.doc.version, b.id, p.version, d.hash(JSON.stringify(m.chunks))]));
   return { ok: true, chunks: m.chunks, conflicts: m.conflicts, page: { version: p.version, title: p.title, url: p.url }, documentVersion: d.doc.version, warnings: all.ok ? commercialWarnings(all.markdown, d.terms) : [], notes, confirm };

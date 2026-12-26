@@ -42,6 +42,7 @@ export * from "./documents";
 export * from "./confluence";
 export * from "./confluence-import";
 export * from "./merge";
+export * from "./table-merge";
 export * from "./prd-template";
 export * from "./prd-extract";
 export * from "./reports";

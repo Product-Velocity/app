@@ -1,21 +1,23 @@
 // Merging the two texts of a document and its Confluence page when both changed since they were last in step (issue #721).
 // A block-level three-way merge: the text both sides started from (`base`), the document now (`ours`) and the page now (`theirs`), cut into blocks (paragraphs,
 // headings, list items kept together, tables, code). A block only one side changed is taken from that side; a change both sides made the same way is taken once;
-// blocks both sides changed differently are CONFLICTS the person settles one by one. Pure and deterministic; the page and the document are read elsewhere.
+// blocks both sides changed differently are CONFLICTS the person settles one by one. A table is merged by row and cell (issue #805, table-merge.ts). Pure and deterministic; the page and the document are read elsewhere.
 //
 // Blocks are compared by a normalised KEY (the text as it would look after a round trip through Confluence), so a difference only in how Markdown is written
 // (`*` or `_`, list markers, trailing spaces) is not a change, but the text taken is always the side's own.
 
 import { markdownToStorage } from "./confluence";
 import { storageToMarkdown } from "./confluence-import";
+import { mergeTables, parseMarkdownTable, tableKey, type Table } from "./table-merge";
 
-export type Block = { key: string; text: string };
+export type Block = { key: string; text: string; /** What blocks are lined up by: the key, or for a table its first header, so an edited table stays itself. */ align: string; table: Table | null };
 export type MergeChunk =
   | { kind: "same"; text: string }
   | { kind: "ours"; text: string; base: string; theirs: string }
   | { kind: "theirs"; text: string; base: string; ours: string }
   | { kind: "both"; text: string }
-  | { kind: "conflict"; base: string; ours: string; theirs: string };
+  | { kind: "combined"; text: string } // a table both sides changed, in different rows or cells
+  | { kind: "conflict"; base: string; ours: string; theirs: string; /** For a table: the cells both sides changed; "keep both" is not offered then. */ cells?: string[] };
 export type Choice = "ours" | "theirs" | "both";
 
 export const MAX_MERGE_BLOCKS = 3000;
@@ -40,7 +42,11 @@ export function blockKey(text: string): string {
   const back = storageToMarkdown(markdownToStorage(text)).markdown;
   return back.replace(/\s+/g, " ").trim().toLowerCase();
 }
-const toBlocks = (markdown: string): Block[] => splitBlocks(markdown).map((text) => ({ key: blockKey(text), text }));
+const toBlocks = (markdown: string): Block[] => splitBlocks(markdown).map((text) => {
+  const table = parseMarkdownTable(text);
+  const key = table ? `\u0000table:${tableKey(table)}` : blockKey(text);
+  return { key, text, table, align: table ? `\u0000table:${(table.header[0] ?? "").trim().toLowerCase()}` : key };
+});
 
 /** Longest common subsequence of two key lists: for each index of `a`, the matched index in `b` or -1. */
 function lcs(a: string[], b: string[]): number[] {
@@ -64,9 +70,9 @@ export type MergeResult = { ok: true; chunks: MergeChunk[]; conflicts: number } 
 export function mergeTexts(baseMd: string, oursMd: string, theirsMd: string): MergeResult {
   const base = toBlocks(baseMd), ours = toBlocks(oursMd), theirs = toBlocks(theirsMd);
   if (Math.max(base.length, ours.length, theirs.length) > MAX_MERGE_BLOCKS) return { ok: false, error: `The text has more than ${MAX_MERGE_BLOCKS} blocks; it is too long to merge. Choose one side instead.` };
-  const bk = base.map((b) => b.key);
-  const mo = lcs(bk, ours.map((b) => b.key));
-  const mt = lcs(bk, theirs.map((b) => b.key));
+  const bk = base.map((b) => b.align);
+  const mo = lcs(bk, ours.map((b) => b.align));
+  const mt = lcs(bk, theirs.map((b) => b.align));
   // the anchors: base blocks that both sides kept, in order (a match of one side that is out of order with the other's is not an anchor)
   const anchors: { b: number; o: number; t: number }[] = [];
   for (let i = 0; i < base.length; i++) {
@@ -88,7 +94,16 @@ export function mergeTexts(baseMd: string, oursMd: string, theirsMd: string): Me
   };
   for (const a of anchors) {
     region(a.b, a.o, a.t);
-    chunks.push({ kind: "same", text: ours[a.o]!.text });
+    const b = base[a.b]!, o = ours[a.o]!, t = theirs[a.t]!;
+    if (o.key === t.key) chunks.push({ kind: o.key === b.key ? "same" : "both", text: o.text });
+    else if (o.key === b.key) chunks.push({ kind: "theirs", text: t.text, base: b.text, ours: o.text });
+    else if (t.key === b.key) chunks.push({ kind: "ours", text: o.text, base: b.text, theirs: t.text });
+    else {
+      // only tables are lined up while their contents differ
+      const m = mergeTables(b.table!, o.table!, t.table!);
+      if (m.clashes.length === 0) chunks.push({ kind: "combined", text: m.ours });
+      else { chunks.push({ kind: "conflict", base: b.text, ours: m.ours, theirs: m.theirs, cells: m.clashes }); conflicts += 1; }
+    }
     pb = a.b + 1; po = a.o + 1; pt = a.t + 1;
   }
   region(base.length, ours.length, theirs.length);
@@ -108,8 +123,17 @@ export function mergeTexts(baseMd: string, oursMd: string, theirsMd: string): Me
 export function mergeWithoutBase(oursMd: string, theirsMd: string): MergeResult {
   const ours = toBlocks(oursMd), theirs = toBlocks(theirsMd);
   if (Math.max(ours.length, theirs.length) > MAX_MERGE_BLOCKS) return { ok: false, error: `The text has more than ${MAX_MERGE_BLOCKS} blocks; it is too long to merge. Choose one side instead.` };
-  const m = lcs(ours.map((b) => b.key), theirs.map((b) => b.key));
-  return mergeTexts(join(ours.filter((_, i) => m[i]! >= 0)), oursMd, theirsMd);
+  const m = lcs(ours.map((b) => b.align), theirs.map((b) => b.align));
+  // what the two share: identical blocks, and for a table both have, its columns with no rows, so both sides' rows count as added
+  const shared = ours.flatMap((o, i) => {
+    const t = m[i]! >= 0 ? theirs[m[i]!]! : null;
+    if (!t) return [];
+    if (o.key === t.key) return [o.text];
+    const theirHeads = t.table!.header.map((h) => h.trim().toLowerCase());
+    const heads = o.table!.header.filter((h) => theirHeads.includes(h.trim().toLowerCase())).map((h) => h.replace(/\|/g, "\\|"));
+    return [`| ${heads.join(" | ")} |\n| ${heads.map(() => "---").join(" | ")} |`];
+  });
+  return mergeTexts(shared.join("\n\n"), oursMd, theirsMd);
 }
 
 /** The merged text, with the person's choice for each conflict (keyed by the chunk's index). A conflict without a choice is an error, never guessed. */
