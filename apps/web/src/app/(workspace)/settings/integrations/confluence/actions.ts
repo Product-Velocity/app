@@ -7,6 +7,7 @@ import { keyRing } from "@/lib/atlassian/token-crypto";
 import { listSpaces } from "@/lib/confluence/client";
 import { confluenceRequest, confluenceSiteFor } from "@/lib/confluence/server";
 import { requireWorkspace } from "@/lib/session";
+import { confirmIfAsked, requireRecentSignIn } from "@/lib/auth/recent-sign-in";
 
 // Settings, Integrations, Confluence (issue #693). Confluence has its own connection, separate from Jira's: connecting, reconnecting or disconnecting it never
 // touches Jira's connection, project links or field mapping. Only a human workspace admin can use these (platform staff never reach integration secrets, rule 10).
@@ -30,6 +31,7 @@ export async function startConfluenceConnect(): Promise<void> {
   const cfg = atlassianConfig();
   const ring = keyRing();
   if (!cfg || !ring) redirect(`${PATH}?status=not-configured`);
+  await requireRecentSignIn(ctx.supabase, PATH);
   redirect(buildAuthorizeUrl(cfg, CONFLUENCE_SCOPES, signConnectState(ctx.active.tenantId, ctx.user.id, ring.current, Date.now(), "confluence")));
 }
 
@@ -39,6 +41,7 @@ export async function disconnectConfluence(form: FormData): Promise<void> {
   if (!ctx) redirect(`${PATH}?status=not-admin`);
   const id = String(form.get("id") ?? "");
   const { error } = await ctx.supabase.rpc("confluence_disconnect", { p_connection: id });
+  await confirmIfAsked(error, PATH);
   redirect(`${PATH}?status=${error ? "error" : "disconnected"}`);
 }
 

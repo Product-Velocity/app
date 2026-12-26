@@ -30,7 +30,10 @@ create table if not exists auth.webauthn_credentials (
 );
 create table if not exists auth.sessions (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users (id) on delete cascade
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz default now(),
+  refreshed_at timestamp, -- in UTC, as in Supabase
+  oauth_client_id uuid
 );
 create table if not exists auth.identities (
   id uuid primary key default gen_random_uuid(),

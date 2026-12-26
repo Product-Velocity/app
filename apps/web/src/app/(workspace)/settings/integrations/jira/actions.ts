@@ -23,6 +23,7 @@ import { ReconnectNeeded } from "@/lib/atlassian/token-provider";
 import { validateTypeMapping } from "@/lib/atlassian/type-mapping";
 import { copyJiraIssueTexts } from "@/app/(workspace)/incoming/copy-jira-texts";
 import { requireWorkspace } from "@/lib/session";
+import { confirmIfAsked, requireRecentSignIn } from "@/lib/auth/recent-sign-in";
 
 const PATH = "/settings/integrations/jira";
 // each section has its own address (decision 2026-11-16-tracker-settings-sections): an action returns to the section it was used on
@@ -48,6 +49,7 @@ export async function startJiraConnection(): Promise<void> {
   const cfg = atlassianConfig();
   const ring = keyRing();
   if (!cfg || !ring) redirect(`${PATH}?status=not-configured`);
+  await requireRecentSignIn(ctx.supabase, PATH);
   redirect(buildAuthorizeUrl(cfg, process.env.JIRA_WEBHOOKS === "1" ? [...JIRA_SCOPES, ...WEBHOOK_SCOPES] : JIRA_SCOPES, signConnectState(ctx.active.tenantId, ctx.user.id, ring.current)));
 }
 
@@ -57,6 +59,7 @@ export async function disconnectJira(form: FormData): Promise<void> {
   if (!ctx) redirect(`${PATH}?status=not-admin`);
   const id = String(form.get("id") ?? "");
   const { error } = await ctx.supabase.rpc("jira_disconnect", { p_connection: id });
+  await confirmIfAsked(error, PATH);
   revalidatePath(PATH);
   redirect(`${PATH}?status=${error ? "error" : "disconnected"}`);
 }

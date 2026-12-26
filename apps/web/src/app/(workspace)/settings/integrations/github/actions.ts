@@ -11,6 +11,7 @@ import { confirmInstalledConnection, githubAppSlug, githubSecret, githubSourceCo
 import { retryEvent, runCheck } from "@/lib/github/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireWorkspace } from "@/lib/session";
+import { confirmIfAsked } from "@/lib/auth/recent-sign-in";
 
 const PATH = "/settings/integrations/github";
 export type FormState = { error?: string; ok?: string } | null;
@@ -33,6 +34,7 @@ export async function startConnection(_prev: FormState, form: FormData): Promise
   if (!githubAppSlug() || !githubSecret() || !githubSourceControl()) return { error: "The GitHub App is not set up for this deployment yet. Ask the platform owner to set the GitHub App variables." };
   const account = String(form.get("account") ?? "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
   const { data, error } = await ctx.supabase.from("github_connections").insert({ tenant_id: ctx.active.tenantId, expected_account: account }).select("id").single();
+  await confirmIfAsked(error, PATH);
   if (error) {
     if (error.code === "23514") return { error: "Enter the GitHub organisation or account name, for example acme-corp." };
     if (error.code === "23505") return { error: "This workspace already has a GitHub connection. Cancel it first to start again." };
@@ -78,6 +80,7 @@ export async function disconnectGithub(): Promise<void> {
   const ctx = await adminOnly();
   if (!ctx) redirect(`${PATH}?status=not-admin`);
   const { error } = await ctx.supabase.rpc("github_disconnect", { p_tenant: ctx.active.tenantId });
+  await confirmIfAsked(error, PATH);
   revalidatePath(PATH);
   redirect(`${PATH}?status=${error ? "error" : "disconnected"}`);
 }
