@@ -29,10 +29,6 @@ test.describe("Sync with GitHub: Removed in Product Velocity", () => {
     const row = await removed.getByRole("checkbox", { name: /R-7/ }).boundingBox();
     const warn = await removed.getByText("Warning: this issue was in GitHub").first().boundingBox();
     expect(warn!.y).toBeGreaterThanOrEqual(row!.y + row!.height - 1);
-    // the Deletions filter shows only this section
-    await dialog.getByRole("button", { name: /^Deletions/ }).click();
-    await expect(removed).toBeVisible();
-    await dialog.getByRole("button", { name: /^All \(/ }).click();
     // nothing was written before the person presses the button
     const press = removed.getByRole("button", { name: "Label and close 2 in GitHub" });
     await expect(press).toBeEnabled();
@@ -75,7 +71,7 @@ test.describe("Sync with GitHub: Removed in Product Velocity", () => {
   test("the ordinary GitHub sync shows no Removed section when nothing was removed", async ({ page }) => {
     await page.goto("/dev/sync?scenario=ok");
     await page.getByRole("button", { name: "Open sync" }).click();
-    await expect(page.getByRole("button", { name: "Apply and send" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Apply/ })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Removed in Product Velocity" })).toHaveCount(0);
   });
 });

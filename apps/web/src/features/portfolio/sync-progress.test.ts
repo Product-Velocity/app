@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanItem, PushItemResult, ReceiveItem } from "@/lib/github/push-types";
-import { applyBoardLines, boardCandidates, chunk, CHECK_CHUNK, dropWritten, failedCard, filterByUpdates, mergeChecked, unsentResult, replaceResults, writeAll, writingLabel, type WrittenOne } from "./sync-progress";
+import { applyBoardLines, boardCandidates, chunk, CHECK_CHUNK, dropWritten, failedCard, groupOf, mergeChecked, unsentResult, replaceResults, writeAll, writingLabel, type WrittenOne } from "./sync-progress";
 
 const card = (id: string, status: ReceiveItem["status"] = "in_step"): ReceiveItem => ({ id, code: id.toUpperCase(), name: id, status, received: [], issueNumber: 1, issueUrl: null });
 const plan = (id: string): PlanItem => ({ id, action: "unchanged" }) as PlanItem;
@@ -109,44 +109,22 @@ describe("writing the confirmed changes one by one", () => {
   });
 });
 
-describe("filters for items with and without updates", () => {
-  const withLine: ReceiveItem = { ...card("a", "received"), received: [{ label: "Build Status", from: "Not started", to: "Done" }] };
-  const quiet = card("b");
-  const toSend = card("c");
-  const readOnlyToSend = { ...card("d"), readOnly: true };
-  const broken = card("e", "error");
-  const received = [withLine, quiet, toSend, readOnlyToSend, broken];
-  const send = [{ id: "c", action: "update" }, { id: "d", action: "update" }, { id: "b", action: "unchanged" }] as PlanItem[];
-
-  it("counts items with updates and without, leaving problems out of both", () => {
-    const r = filterByUpdates(received, send, "all");
-    expect(r.withUpdates).toBe(2);
-    expect(r.withoutUpdates).toBe(2);
-    expect(r.shown).toHaveLength(5);
+describe("the groups of the one Sync screen (#808)", () => {
+  const plan = (action: PlanItem["action"]) => ({ id: "a", action }) as PlanItem;
+  const conflict = { field: "description" as const, label: "Description", kind: "both" as const, pv: "p", github: "g", ghHash: "h", defaultChoice: null };
+  it("puts an initiative with a conflict under Needs your choice, whether or not it sends", () => {
+    expect(groupOf({ ...card("a", "conflict"), conflicts: [conflict] }, plan("update"), true)).toBe("choice");
+    expect(groupOf({ ...card("a", "conflict"), conflicts: [conflict] }, undefined, false)).toBe("choice");
   });
-  it("shows only items with updates, and always the ones that could not be checked", () => {
-    expect(filterByUpdates(received, send, "updates").shown.map((x) => x.id)).toEqual(["a", "c", "e"]);
+  it("splits what is sent into new issues and updates", () => {
+    expect(groupOf(card("a", "not_on_github"), plan("create"), true)).toBe("create");
+    expect(groupOf(card("a"), plan("update"), true)).toBe("update");
+    expect(groupOf(card("a"), undefined, true)).toBe("update"); // assignees only
   });
-  it("shows only items with no updates, and always the ones that could not be checked", () => {
-    expect(filterByUpdates(received, send, "none").shown.map((x) => x.id)).toEqual(["b", "d", "e"]);
-  });
-});
-
-import { filterBySend, hasIncoming } from "./sync-progress";
-describe("the stages of the sync dialog (issue #352)", () => {
-  const card = (o: Partial<ReceiveItem> & { id: string }): ReceiveItem => ({ code: o.id.toUpperCase(), name: "n", status: "in_step", received: [], issueNumber: null, issueUrl: null, ...o });
-  it("stage 1 holds what came in from the tracker and the problems; an item in step is not in it", () => {
-    expect(hasIncoming(card({ id: "a" }))).toBe(false);
-    expect(hasIncoming(card({ id: "b", status: "received", received: [{ label: "Build Status", from: "x", to: "y" }] }))).toBe(true);
-    expect(hasIncoming(card({ id: "c", status: "conflict", conflicts: [{ field: "description", label: "Description", kind: "both", pv: "p", github: "g", ghHash: "h", defaultChoice: undefined as never }] }))).toBe(true);
-    for (const status of ["error", "missing", "not_linked", "not_on_github"] as const) expect(hasIncoming(card({ id: "d", status }))).toBe(true);
-  });
-  it("stage 2 splits the checked initiatives into to send and nothing to send, and leaves problems to stage 1", () => {
-    const received = [card({ id: "a" }), card({ id: "b" }), card({ id: "c", status: "error" })];
-    const send = new Set(["b"]);
-    expect(filterBySend(received, send, "all")).toMatchObject({ toSend: 1, nothing: 1, problems: 1 });
-    expect(filterBySend(received, send, "all").shown.map((x) => x.id)).toEqual(["a", "b"]);
-    expect(filterBySend(received, send, "updates").shown.map((x) => x.id)).toEqual(["b"]);
-    expect(filterBySend(received, send, "none").shown.map((x) => x.id)).toEqual(["a"]);
+  it("keeps what cannot be synced apart from what is in step", () => {
+    for (const status of ["error", "missing", "not_linked", "not_on_github"] as const) expect(groupOf(card("a", status), undefined, false)).toBe("problem");
+    expect(groupOf(card("a"), plan("blocked"), false)).toBe("problem");
+    expect(groupOf(card("a"), plan("unchanged"), false)).toBe("instep");
+    expect(groupOf({ ...card("a", "received"), received: [{ label: "Build Status", from: "x", to: "y" }] }, undefined, false)).toBe("instep");
   });
 });

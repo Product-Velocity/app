@@ -6,29 +6,24 @@ import type { Tone } from "../../components/status-tone";
 
 type ToSend = { id: string; itemId: string; code: string; itemName: string; title: string; version: number; publishedVersion: number; pageTitle: string; pageUrl: string; spaceKey: string; direction: "from_confluence" | "to_confluence" | "both"; state: "send" | "receive" | "conflict" | "gone"; pageVersion: number | "missing" | null };
 type Refresh = { action: "unchanged" | "update" | "gone"; why: string; localEdits: boolean; excerpt: string; truncated: boolean; lost: string[]; notes: string[]; confirm: string };
-type Warning = { kind: string; what: string };
-type Preview = { action: "create" | "update" | "none" | "conflict" | "gone"; why: string; title: string; warnings: Warning[]; notes: string[]; confirm: string };
+type Preview = { action: "create" | "update" | "none" | "conflict" | "gone"; why: string; title: string; notes: string[]; confirm: string };
 type Row = { preview?: Preview; refresh?: Refresh; loading?: boolean; busy?: boolean; error?: string; done?: string };
 
-const WARNING_WORD: Record<string, string> = { customer: "A customer", key_result: "A key result", value: "The business value", money: "An amount of money" };
 const PREVIEW_AT_ONCE = 3;
 
-/** The word and colour of a row's pill. */
+/** The word and colour of a row's pill: the direction in words and an arrow. */
 const pillOf = (d: ToSend, done: boolean): { word: string; tone: Tone } =>
   done ? { word: "Updated", tone: "good" }
-    : d.state === "receive" ? { word: "To receive", tone: "info" }
+    : d.state === "receive" ? { word: "Confluence → PV", tone: "info" }
     : d.state === "conflict" ? { word: "Conflict", tone: "bad" }
     : d.state === "gone" ? { word: "Page gone", tone: "bad" }
-    : { word: "To send", tone: "info" };
+    : { word: "PV → Confluence", tone: "info" };
 
 /** What can be applied for a row once its preview is in: the update itself, never a conflict, a missing page or a document that was also edited here. */
 const canApply = (d: ToSend, r: Row): boolean =>
   d.state === "send" ? r.preview?.action === "update"
     : d.state === "receive" ? r.refresh?.action === "update" && !r.refresh.localEdits
     : false;
-
-/** Ticked from the start only when nothing needs a second look: a text that may be commercial is ticked by the person, not for them. */
-const tickedAtFirst = (d: ToSend, r: Row): boolean => canApply(d, r) && (d.state === "receive" || (r.preview?.warnings.length ?? 0) === 0);
 
 const sideOf = (d: ToSend): string => (d.direction === "both" ? "both ways" : d.direction === "from_confluence" ? "read from Confluence" : "written to Confluence");
 const whyOf = (d: ToSend): string =>
@@ -38,28 +33,31 @@ const whyOf = (d: ToSend): string =>
     : "The page was deleted or can no longer be seen.";
 
 /**
- * Confluence in the Sync dialog (issue #693, #714), laid out like the Jira updates: a list, each row with a checkbox, its preview loaded on its own, and one button
- * that applies the ticked ones. Documents kept up to date with a Confluence page that need something: to SEND (the document is newer than the page), to RECEIVE (the
- * page is newer than the document, for a link that reads or goes both ways) or a CONFLICT (both changed). A preview shows what would be written (and warns about
- * commercial text); applying a row uses the token of its own preview. Nothing is written by the dialog's own "Apply and send": Confluence has its own confirmation.
- * A page changed in Confluence meanwhile (a conflict) or deleted is left to the document's menu, where the person can choose what to do.
+ * Confluence in the Sync screen (issues #693, #714, #808): documents kept up to date with a Confluence page that need something: to SEND (the document is newer than the
+ * page), to RECEIVE (the page is newer, for a link that reads or goes both ways) or a CONFLICT (both changed). Each preview is read by itself; the screen's one button
+ * applies the ticked ones, each with the token of its own preview. No commercial-text warning here (decision 2026-12-26-sync-one-review-screen); the document's own
+ * publish dialog keeps it. A conflict or a deleted page is left to the document's menu, where the person can choose what to do.
  */
-export function ConfluenceToSend({ itemIds, show, onSent, onCount }: { itemIds: string[]; /** false while the filter hides it (the list is still loaded). */ show: boolean; onSent?: () => void; /** How many pages still wait, for the counter of the filters. */ onCount?: (open: number) => void }) {
+export function useConfluenceSync(itemIds: string[], enabled: boolean) {
   const [docs, setDocs] = useState<ToSend[]>([]);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [applying, setApplying] = useState(false);
+  const [fetching, setFetching] = useState(true);
+  const asks = itemIds.length > 0 && itemIds.length <= 200;
   const asked = useRef(new Set<string>());
 
   useEffect(() => {
     let live = true;
-    if (itemIds.length === 0 || itemIds.length > 200) return;
+    if (!enabled) return;
+    if (!asks) return;
     void fetch(`/api/confluence/to-send?items=${itemIds.map(encodeURIComponent).join(",")}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { available?: boolean; documents?: ToSend[] } | null) => { if (live && j?.available && j.documents) setDocs(j.documents); })
-      .catch(() => { /* the tracker part of the sync works without it */ });
+      .catch(() => { /* the tracker part of the sync works without it */ })
+      .finally(() => { if (live) setFetching(false); });
     return () => { live = false; };
-  }, [itemIds]);
+  }, [itemIds, enabled, asks]);
 
   const set = (id: string, patch: Row) => setRows((r) => ({ ...r, [id]: { ...r[id], ...patch } }));
   const call = async (id: string, body: Record<string, unknown>) => {
@@ -85,7 +83,7 @@ export function ConfluenceToSend({ itemIds, show, onSent, onCount }: { itemIds: 
         if (!j) continue;
         const row: Row = d.state === "send" ? { loading: false, ...(j.preview ? { preview: j.preview } : {}) } : { loading: false, ...(j.refresh ? { refresh: j.refresh } : {}) };
         setRows((r) => ({ ...r, [d.id]: { ...r[d.id], ...row } }));
-        setPicked((p) => (d.id in p ? p : { ...p, [d.id]: tickedAtFirst(d, row) }));
+        setPicked((p) => (d.id in p ? p : { ...p, [d.id]: canApply(d, row) }));
       }
     };
     void Promise.all(Array.from({ length: Math.min(PREVIEW_AT_ONCE, todo.length) }, worker));
@@ -94,7 +92,6 @@ export function ConfluenceToSend({ itemIds, show, onSent, onCount }: { itemIds: 
 
   const open = docs.filter((d) => !rows[d.id]?.done);
   const chosen = open.filter((d) => picked[d.id] && canApply(d, rows[d.id] ?? {}));
-  useEffect(() => { onCount?.(open.length); }, [open.length, onCount]);
 
   const applyOne = async (d: ToSend) => {
     const r = rows[d.id] ?? {};
@@ -105,40 +102,36 @@ export function ConfluenceToSend({ itemIds, show, onSent, onCount }: { itemIds: 
     if (j?.done) { set(d.id, { busy: false, done: j.done.message }); setPicked((p) => ({ ...p, [d.id]: false })); return true; }
     return false;
   };
+  /** Applies the ticked pages, one at a time, each with the token of its own preview. True when at least one was written. */
   const apply = async () => {
     setApplying(true);
     let any = false;
     for (const d of chosen) if (await applyOne(d)) any = true;
     setApplying(false);
-    if (any) onSent?.();
+    return any;
   };
 
-  if (docs.length === 0 || !show) return null;
-  const selectable = open.filter((d) => canApply(d, rows[d.id] ?? {}));
-  const allOn = selectable.length > 0 && selectable.every((d) => picked[d.id]);
+  const loading = enabled && asks && (fetching || open.some((d) => (d.state === "send" || d.state === "receive") && (!rows[d.id] || rows[d.id]!.loading)));
+  const tick = (id: string, on: boolean) => setPicked((p) => ({ ...p, [id]: on }));
+  return { docs, rows, picked, tick, open, chosen, loading, applying, apply };
+}
+export type ConfluenceSync = ReturnType<typeof useConfluenceSync>;
+
+/** True for a page that waits for the person's choice (both changed, or the page is gone). */
+export const needsChoice = (d: ToSend) => d.state === "conflict" || d.state === "gone";
+
+/** One document and its page, as a row of the Sync screen. `locked` while the screen is writing or done. */
+export function ConfluenceRow({ d, sync, locked }: { d: ToSend; sync: ConfluenceSync; locked: boolean }) {
+  const r = sync.rows[d.id] ?? {};
+  const pill = pillOf(d, Boolean(r.done));
+  const can = !r.done && canApply(d, r);
+  const on = can && Boolean(sync.picked[d.id]);
   return (
-    <section className="sync-section" aria-label="Confluence pages to update">
-      <header className="sync-section-head">
-        <span className="sync-tag">Confluence</span>
-        <h3>Updates between Product Velocity and Confluence ({open.length})</h3>
-      </header>
-      <p>Nothing is written to Confluence until you confirm. If you send, only the text of the document goes out, with no note and no link back to Product Velocity. A page that changed in Confluence is read into its document only when you confirm. The previews below are already loaded: tick the updates to apply.</p>
-      {selectable.length > 1 && (
-        <label className="sync-all"><input type="checkbox" checked={allOn} onChange={(e) => setPicked((p) => ({ ...p, ...Object.fromEntries(selectable.map((d) => [d.id, e.target.checked])) }))} /> Select all ({selectable.length})</label>
-      )}
-      <ul className="push-list sync-list" aria-label="Confluence pages to update">
-        {docs.map((d) => {
-          const r = rows[d.id] ?? {};
-          const pill = pillOf(d, Boolean(r.done));
-          const can = !r.done && canApply(d, r);
-          const on = can && Boolean(picked[d.id]);
-          const warnings = r.preview?.warnings ?? [];
-          return (
-            <li key={d.id} className={`sync-row${on ? " sync-row-on" : ""}`}>
+            <li className={`sync-row${on ? " sync-row-on" : ""}`}>
               <label className="sync-row-main">
-                <input type="checkbox" checked={on} disabled={!can || applying} aria-label={`Apply the update for ${d.code} ${d.title}`} onChange={(e) => setPicked((p) => ({ ...p, [d.id]: e.target.checked }))} />
+                <input type="checkbox" checked={on} disabled={!can || locked} aria-label={`Apply the update for ${d.code} ${d.title}`} onChange={(e) => sync.tick(d.id, e.target.checked)} />
                 <span>
-                  <strong>{d.code}</strong> {d.itemName} · {d.title} · <StatusPill value={pill.word} tone={pill.tone} />
+                  <strong>{d.code}</strong> {d.itemName} · {d.title} <span className="sync-tag">Confluence</span> <StatusPill value={pill.word} tone={pill.tone} />
                 </span>
               </label>
               <div className="sync-row-body">
@@ -151,7 +144,6 @@ export function ConfluenceToSend({ itemIds, show, onSent, onCount }: { itemIds: 
                 {!r.done && r.preview && (
                   <>
                     <p><strong>{r.preview.action === "update" ? "The page will be updated." : r.preview.action === "none" ? "Nothing to publish" : r.preview.action === "conflict" ? "The page was changed in Confluence" : "The page is gone"}</strong>{r.preview.action === "update" ? "" : `: ${r.preview.why}`}</p>
-                    {warnings.length > 0 && <p role="alert" className="notice"><strong>This text may be commercial.</strong> Check who can read the page before you tick it: {warnings.map((w) => `${WARNING_WORD[w.kind] ?? "Something"} (${w.what})`).join("; ")}.</p>}
                     {r.preview.notes.map((n) => <p key={n} className="muted">{n}</p>)}
                     {(r.preview.action === "conflict" || r.preview.action === "gone") && <p className="muted">Open the document’s menu on the Spec tab (Confluence sync) to decide what to do.</p>}
                   </>
@@ -172,13 +164,5 @@ export function ConfluenceToSend({ itemIds, show, onSent, onCount }: { itemIds: 
                 )}
               </div>
             </li>
-          );
-        })}
-      </ul>
-      <div className="sync-section-foot">
-        <span className="muted" role="status">{chosen.length === 0 ? "No Confluence update ticked." : `${chosen.length} ${chosen.length === 1 ? "update" : "updates"} ticked.`}</span>
-        <button type="button" className="btn btn-primary" disabled={chosen.length === 0 || applying} onClick={() => void apply()}>{applying ? "Updating…" : chosen.length === 0 ? "Apply Confluence updates" : `Apply ${chosen.length} Confluence ${chosen.length === 1 ? "update" : "updates"}`}</button>
-      </div>
-    </section>
   );
 }

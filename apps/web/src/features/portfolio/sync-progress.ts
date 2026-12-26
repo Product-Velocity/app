@@ -36,29 +36,16 @@ export function applyBoardLines(received: readonly ReceiveItem[], lines: Record<
   });
 }
 
-export type UpdateFilter = "all" | "updates" | "none";
-
-/** True when the sync found something for this initiative: received from GitHub, a conflict, assignees or an issue to send. */
-export function hasUpdates(r: ReceiveItem, plan: readonly PlanItem[]): boolean {
-  if (r.received.length > 0 || (r.conflicts?.length ?? 0) > 0 || r.assigneeSend) return true;
-  if (r.readOnly) return false;
-  const p = plan.find((x) => x.id === r.id);
-  return p?.action === "create" || p?.action === "update";
-}
-
-/** An initiative that could not be checked: never hidden by the filters, so a problem is not mistaken for "no updates". */
+/** An initiative that could not be checked. */
 export const isProblem = (r: ReceiveItem) => r.status === "error" || r.status === "missing";
 
-/** The counts for the two filters (problems are in neither) and the cards the chosen filter shows. */
-export function filterByUpdates(received: readonly ReceiveItem[], plan: readonly PlanItem[], filter: UpdateFilter): { withUpdates: number; withoutUpdates: number; shown: ReceiveItem[] } {
-  let withUpdates = 0, withoutUpdates = 0;
-  const shown = received.filter((r) => {
-    if (isProblem(r)) return true;
-    const u = hasUpdates(r, plan);
-    if (u) withUpdates++; else withoutUpdates++;
-    return filter === "all" || (filter === "updates") === u;
-  });
-  return { withUpdates, withoutUpdates, shown };
+/** The groups of the one Sync screen (#808): what will happen to an initiative. Confluence pages are placed by their own state. */
+export type SyncGroup = "choice" | "create" | "update" | "problem" | "instep";
+export function groupOf(r: ReceiveItem, plan: PlanItem | undefined, sends: boolean): SyncGroup {
+  if (isProblem(r)) return "problem";
+  if ((r.conflicts?.length ?? 0) > 0) return "choice";
+  if (sends) return plan?.action === "create" ? "create" : "update";
+  return r.status === "not_linked" || r.status === "not_on_github" || plan?.action === "blocked" ? "problem" : "instep";
 }
 
 /** The counter shown while the confirmed changes are written, one initiative at a time. */
@@ -111,23 +98,6 @@ export async function writeAll(o: { todo: readonly string[]; codeOf: (id: string
   }
   return { results, taken };
 }
-
-/** Stage 1 (incoming): something came from the tracker (applied or to settle), or the check found a problem the person must see. */
-export const hasIncoming = (r: ReceiveItem) => r.received.length > 0 || (r.conflicts?.length ?? 0) > 0 || r.status === "error" || r.status === "missing" || r.status === "not_linked" || r.status === "not_on_github";
-
-/** Stage 2 (outgoing): the initiatives that are checked, split by "to send" and "nothing to send". `sendIds` says which ones a confirm would write. Problems are shown in stage 1, not here. */
-export function filterBySend(received: readonly ReceiveItem[], sendIds: ReadonlySet<string>, filter: UpdateFilter): { toSend: number; nothing: number; problems: number; shown: ReceiveItem[] } {
-  let toSend = 0, nothing = 0, problems = 0;
-  const shown: ReceiveItem[] = [];
-  for (const r of received) {
-    if (isProblem(r)) { problems++; continue; }
-    const sends = sendIds.has(r.id);
-    if (sends) toSend++; else nothing++;
-    if (filter === "all" || (filter === "updates") === sends) shown.push(r);
-  }
-  return { toSend, nothing, problems, shown };
-}
-
 
 /** Whether a row that would send starts ticked (#808): an update does; a NEW issue only when the person picked that initiative themselves. */
 export const tickedAtFirst = (action: string | undefined, picked: boolean): boolean => action !== "create" || picked;
