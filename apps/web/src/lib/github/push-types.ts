@@ -3,6 +3,8 @@ export const PUSH_LIMIT = 25;
 
 export type PlanAction = "create" | "update" | "unchanged" | "blocked";
 export type PlanItem = {
+  /** For an update: what differs and will be written, in words ("Title", "Description"), for the row on the Sync screen. */
+  changes?: string[];
   id: string;
   /** Which tracker this send goes to; absent means GitHub. For Jira `repo` holds the Jira project key and `issueLabel` the issue key. */
   tracker?: "github" | "jira";

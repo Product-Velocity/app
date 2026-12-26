@@ -101,17 +101,17 @@ export type NewItems = ReturnType<typeof useNewItems>;
 const where = (x: Staged, projects: { id: string; name: string }[]) =>
   `${x.issue.tracker === "jira" ? "into its linked project" : `into ${projects.find((p) => p.id === x.projectId)?.name ?? "the project"}`}, ${x.ownership === "push" ? "owned by Product Velocity" : "read only"}`;
 
-/** The "Create in Product Velocity" group of the review screen. */
+/** The "New to Product Velocity" group of the review screen. */
 export function NewItemsGroup({ items, pages, hidden, locked, onBrowse }: { items: NewItems; /** Pages asked to be imported: rows of the same group. */ pages: React.ReactNode[]; /** Filtered out by the place chips. */ hidden: (tracker: "GitHub" | "Jira") => boolean; locked: boolean; onBrowse: () => void }) {
   const rows = items.staged.filter((x) => !hidden(x.issue.tracker === "jira" ? "Jira" : "GitHub"));
   const tracked = Boolean(items.source);
   if (pages.length === 0 && (!tracked || (rows.length === 0 && !items.count && !items.notice && !items.undone))) return null;
   const waiting = Math.max(0, (items.count ?? 0) - items.staged.filter((x) => !items.added[x.issue.id]?.ok).length);
   return (
-    <section className="sync-group" aria-label="Create in Product Velocity">
+    <section className="sync-group" aria-label="New to Product Velocity">
       <header className="sync-group-head">
-        <h3>Create in Product Velocity ({rows.length + pages.length})</h3>
-        <span className="muted">{tracked ? `${waiting} new in ${items.terms!.tracker}${rows.length ? `, ${rows.length} chosen` : ""}. ` : ""}Nothing comes in unless you choose it.</span>
+        <h3>New to Product Velocity{rows.length + pages.length > 0 ? ` (${rows.length + pages.length})` : ""}</h3>
+        <span className="muted">{tracked ? `${waiting} more in ${items.terms!.tracker}, not yet in Product Velocity${rows.length ? `; ${rows.length} chosen` : ""}. ` : ""}Nothing is added unless you choose it.</span>
         {!locked && tracked && <button type="button" className="btn" onClick={onBrowse}>Filter and choose</button>}
       </header>
       {items.notice && <p role="alert" className="error">{items.notice}</p>}

@@ -16,7 +16,7 @@ const WILL: Record<PlanItem["action"], (p: PlanItem) => string> = {
   unchanged: () => "Already up to date: nothing to send",
   blocked: (p) => `Cannot send: ${p.reason}`,
 };
-const STATUS: Record<ReceiveStatus, string> = { in_step: "In step", received: "Received", conflict: "Conflict to settle", not_on_github: "Not on GitHub", not_linked: "Not linked to Jira", follows: "In step", missing: "Issue not found", error: "Could not check" };
+const STATUS: Record<ReceiveStatus, string> = { in_step: "No updates", received: "Received", conflict: "Conflict to settle", not_on_github: "Not on GitHub", not_linked: "Not linked to Jira", follows: "No updates", missing: "Issue not found", error: "Could not check" };
 const DID: Record<PushItemResult["outcome"], string> = { created: "Created", updated: "Updated", unchanged: "No change", missing: "Not sent", error: "Failed", blocked: "Not sent" };
 const SHORT = 280;
 const WHY: Record<SyncConflict["kind"], (label: string, where?: "board", tracker?: string) => string> = {
@@ -120,6 +120,9 @@ export function SyncRow({ r, plan: p, sends, ticked, onTick, choices, onChoose, 
           {p && (
             <>
               <br /><span className="muted">{WILL[p.action](p)}</span>
+              {p.action === "update" && (
+                <span className="sync-changes"><strong>Changes:</strong> {[...new Set([...(p.changes ?? []), ...conflicts.filter((c) => choices[keyOf(r.id, c.field)] === "pv").map((c) => c.label)])].join(", ") || "links, labels or other details"}</span>
+              )}
               {p.epics && p.epics.length > 0 && (
                 <><br /><strong>Epics under {p.action === "create" ? "the new issue" : "this issue"}:</strong>
                   <ul className="muted" style={{ margin: "2px 0 0 18px" }}>{p.epics.map((x) => <li key={x.key} className={x.will ? undefined : "muted"}>{x.text}</li>)}</ul></>

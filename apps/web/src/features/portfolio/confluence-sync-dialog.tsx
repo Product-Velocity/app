@@ -73,7 +73,7 @@ export function ConfluenceSyncDialog({ doc, onClose, onChanged, onUpdatePage, on
             {!changed && (
               <div role="status" className="stack" aria-label="What each side has">
                 <p>State: <strong>{SYNC_STATE_LABEL[s.state]}</strong></p>
-                {s.state === "in_step" && <p><strong>In step.</strong> {s.direction === "to_confluence" ? "The page holds the latest version of the document." : s.direction === "from_confluence" ? "The document holds the latest version of the page." : "Neither side has changes the other lacks."}</p>}
+                {s.state === "in_step" && <p><strong>No updates.</strong> {s.direction === "to_confluence" ? "The page holds the latest version of the document." : s.direction === "from_confluence" ? "The document holds the latest version of the page." : "Neither side has changes the other lacks."}</p>}
                 {s.state === "send" && <p><strong>The document has changes the page does not.</strong> The page holds version {s.publishedVersion}; the document is at version {s.documentVersion}.</p>}
                 {s.state === "receive" && <p><strong>The page has changes the document does not.</strong> The page is at version {page}.</p>}
                 {s.state === "conflict" && <p role="alert" className="notice"><strong>Both sides changed since they were last in step.</strong> The document is at version {s.documentVersion} (the page was written from version {s.publishedVersion}) and the page is at version {page}. Merge the two texts, or choose which side to keep: the other side’s text is not lost (a previous version of the document, or the page history).</p>}

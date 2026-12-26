@@ -2425,3 +2425,24 @@ a.tool-btn { text-decoration: none; display: inline-flex; align-items: center; c
 /* Sync screen: the list to filter and choose from (#808 slice 4) */
 .sync-browse { max-height: calc((100vh - 8vh - 120px) / var(--text-zoom, 1)); overflow: auto; }
 .incoming-rules-note { margin-top: 10px; }
+
+/* Sync screen: progress, summary line and a small movement as rows find their section (no fading: text keeps its contrast) */
+.sync-bar { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
+.sync-bar-body { flex: 1; min-width: 0; }
+.sync-bar-text { margin: 0 0 4px; }
+.sync-bar-track { height: 6px; border-radius: 999px; background: var(--grey-2); overflow: hidden; }
+.sync-bar-fill { height: 100%; border-radius: 999px; background: var(--blue); transition: width 0.35s ease; }
+/* the Rank loader (brand book): the logo's pills light up in reading order; only opacity changes */
+.rank-loader { flex: none; }
+.rank-loader rect { fill: #2270ed; opacity: 0.22; animation: rank-loader 1.5s ease-in-out infinite; }
+@keyframes rank-loader { 0%, 100% { opacity: 0.22; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rank-loader rect { animation: none; opacity: 1; } .sync-bar-fill { transition: none; } }
+.sync-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.sync-count { border: 1px solid var(--grey-2); background: none; color: inherit; font: inherit; font-weight: 500; border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.sync-count.chip-on { border-color: var(--blue); background: var(--blue-tint-2); color: var(--blue-text); }
+.sync-bump { display: inline-block; animation: sync-bump 0.3s ease; }
+.sync-screen .sync-list > li { animation: sync-in 0.25s ease; }
+.sync-changes { display: block; }
+@keyframes sync-in { from { transform: translateY(8px); } to { transform: none; } }
+@keyframes sync-bump { 40% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .sync-bump, .sync-screen .sync-list > li { animation: none; } }
