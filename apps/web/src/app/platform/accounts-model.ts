@@ -144,6 +144,7 @@ export function memberErrorText(code: string | undefined): string {
   switch (code) {
     case "42501": return "Platform admins only.";
     case "PV020": return "Sign in again (within the last 15 minutes) to change members.";
+    case "PV044": return "Sign out and sign in again in this browser, then change members.";
     case "PV021": return "Platform access to this account is read-only, so members cannot be changed.";
     case "PV026": return "That person is already a member.";
     case "23505": return "There is already a pending invitation for that email. Renew it instead.";

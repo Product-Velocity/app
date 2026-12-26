@@ -1,5 +1,6 @@
 "use server";
 
+import { confirmIfAsked } from "@/lib/auth/recent-sign-in";
 import { redirect } from "next/navigation";
 import { requirePlatformAdmin, rememberTenant, requireUser } from "@/lib/session";
 
@@ -61,6 +62,7 @@ export async function setPlatformAdmin(form: FormData): Promise<void> {
   const { supabase } = await requirePlatformAdmin("/platform/settings");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) done("/platform/settings", "bad-email");
   const { error } = await supabase.rpc("platform_set_admin", { p_email: email, p_active: active });
+  await confirmIfAsked(error, "/platform/settings");
   if (error) done("/platform/settings", error.code === "PV023" ? "self" : error.code === "P0002" ? "no-such-user" : "failed");
   done("/platform/settings", active ? "admin-added" : "admin-removed");
 }

@@ -76,7 +76,8 @@ export async function createTestDb(opts: { migrations?: boolean } = {}): Promise
   return {
     admin,
     asUser: (userId, fn, o) =>
-      inRole("authenticated", { sub: userId, role: "authenticated", ...o?.claims }, fn, o),
+      // a real token always says how and when the person signed in; here just now, unless the test says otherwise
+      inRole("authenticated", { sub: userId, role: "authenticated", amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) }], ...o?.claims }, fn, o),
     asAnon: (fn) => inRole("anon", null, fn),
     asService: (fn, o) => inRole("service_role", { role: "service_role" }, fn, o),
     close: async () => {

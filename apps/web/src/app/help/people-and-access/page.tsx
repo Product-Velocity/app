@@ -86,6 +86,17 @@ export default function PeopleAndAccessHelp() {
         <HelpWhere>Your account menu, then Security.</HelpWhere>
       </HelpSection>
 
+      <HelpSection id="stay-signed-in" title="How long you stay signed in">
+        <HelpList
+          items={[
+            "You stay signed in on a browser you use. After 30 days without use, it is signed out.",
+            "A few changes need a sign-in from the last 12 hours: changing a role or the Approver permission, inviting an admin or approver, connecting or disconnecting GitHub, Jira or Confluence, and changing the workspace’s sign-in rules.",
+            "If yours is older, we ask you to confirm it is you: use your passkey, enter the code from your app, or sign in again. You come back to the same page and make the change there.",
+            "Approving a gate never asks for this. AI assistants stay connected until you remove them.",
+          ]}
+        />
+      </HelpSection>
+
       <HelpSection id="quicker-sign-in" title="Signing in quicker with a passkey">
         <p>A passkey lets you sign in with your face, fingerprint or PIN. No password, and no two-factor code.</p>
         <HelpList

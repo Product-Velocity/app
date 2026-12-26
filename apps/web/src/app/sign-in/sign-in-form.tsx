@@ -13,8 +13,8 @@ import { resendSignUp, sendSignInLink, signInWithPassword, signUp, type AuthStat
  * page loads: password managers decide whether to offer a generated password
  * when the page loads, not after a client-side switch.
  */
-export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "sign-up" }) {
-  const [email, setEmail] = useState("");
+export function PasswordForm({ next, mode, knownEmail }: { next: string; mode: "sign-in" | "sign-up"; /** Somebody signed in who has to sign in again. */ knownEmail?: string }) {
+  const [email, setEmail] = useState(knownEmail ?? "");
   const [password, setPassword] = useState("");
   const [state, action, pending] = useActionState<AuthState, FormData>(
     mode === "sign-in" ? signInWithPassword : signUp,
@@ -145,9 +145,13 @@ export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "
       {mode === "sign-in" && <PasskeyAutofill next={next} />}
       {mode === "sign-up" && <p className="hint">We email you a link and a code to confirm your address.</p>}
       {/* plain link on purpose: a full page load gives password managers a fresh, correct form */}
-      <a className="link-button" href={otherHref}>
-        {mode === "sign-in" ? "New here? Create an account" : "Have an account? Sign in"}
-      </a>
+      {knownEmail === undefined ? (
+        <a className="link-button" href={otherHref}>
+          {mode === "sign-in" ? "New here? Create an account" : "Have an account? Sign in"}
+        </a>
+      ) : (
+        <a className="link-button" href={next}>Go back without changing anything</a>
+      )}
     </form>
   );
 }

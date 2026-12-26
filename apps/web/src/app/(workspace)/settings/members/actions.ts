@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/session";
+import { confirmIfAsked } from "@/lib/auth/recent-sign-in";
 import { generateInviteToken, hashInviteToken } from "@/lib/auth/invite-token";
 import { parseRole } from "@/lib/roles";
 import { parseInviteForm } from "@/lib/validation";
@@ -58,6 +59,7 @@ export async function createInvitation(_prev: InviteState, form: FormData): Prom
     is_approver: input.isApprover,
     token_hash: hashInviteToken(token),
   }).select("id").single();
+  await confirmIfAsked(error, PATH);
   if (error) {
     if (error.code === "23505") {
       return { error: "There is already a pending invitation for that email. Revoke it first to create a new link." };
@@ -179,6 +181,7 @@ export async function updateMember(memberId: string, role: string, isApprover: b
     .eq("id", memberId)
     .eq("tenant_id", active.tenantId)
     .select("id");
+  await confirmIfAsked(error, PATH);
   if (error?.code === "PV003") return { ok: false, error: "A workspace must keep at least one admin." };
   if (error || !data?.length) return { ok: false, error: "Could not save." };
   revalidatePath(PATH);
