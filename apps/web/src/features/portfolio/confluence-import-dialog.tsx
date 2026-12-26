@@ -35,7 +35,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
   const [pageUrl, setPageUrl] = useState(prefill?.pageUrl ?? "");
   const [kind, setKind] = useState<DocKind>(prefill?.kind ?? "other");
   const [after, setAfter] = useState<"sync" | "once">(prefill?.after ?? "sync");
-  const [twoWay, setTwoWay] = useState(prefill?.twoWay ?? false); // with "keep in sync": also write the document back to the page (issue #714)
+  const [twoWay, setTwoWay] = useState(prefill?.twoWay ?? true); // both ways is the normal choice (issue #803)
   const [title, setTitle] = useState("");
   const [imp, setImp] = useState<ImportPreview | null>(null);
   const [ref, setRef] = useState<RefreshPreview | null>(null);
@@ -93,7 +93,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
   return (
     <div className="dialog-backdrop" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
       <div className="dialog dialog-narrow" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <h2 id={titleId}>{mode === "import" ? "Read a Confluence page into a document" : `Check Confluence for changes: ${doc?.title ?? ""}`}</h2>
+        <h2 id={titleId}>{mode === "import" ? "Read a Confluence page into a document" : `Bring changes from Confluence: ${doc?.title ?? ""}`}</h2>
         {done ? (
           <>
             <p role="status">{done.message}{done.page?.url && <> <a href={done.page.url} target="_blank" rel="noopener noreferrer">Open the page</a>.</>}</p>
@@ -103,7 +103,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
           <>
             {mode === "import" && (
               <>
-                <p className="muted">The text of the page is copied into a new document; the page stays where it is and is never changed. The document is kept out of the tracker issue until you choose to share it. The conversion is not perfect (images, macros and merged cells do not carry over), and the preview says what was left out.</p>
+                <p className="muted">The text of the page is copied into a new document; importing does not change the page. The document is kept out of the tracker issue until you choose to share it. The conversion is not perfect (images, macros and merged cells do not carry over), and the preview says what was left out.</p>
                 {browse === null && <p><button type="button" className="btn" disabled={busy} onClick={() => void openBrowse()}>Browse Confluence</button> <span className="muted">or paste the address of the page below.</span></p>}
                 {browse === "loading" && <p role="status">Reading the spaces…</p>}
                 {browse && browse !== "loading" && (
@@ -126,10 +126,11 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
                 <label className="dialog-label" htmlFor={`${titleId}-t`}>Document title (optional, the page title when left out)</label>
                 <input id={`${titleId}-t`} type="text" maxLength={200} value={title} onChange={(e) => { setTitle(e.target.value); setImp(null); }} />
                 <fieldset className="dialog-row" style={{ border: 0, padding: 0 }}>
-                  <legend className="dialog-label">After copying</legend>
-                  <label><input type="radio" name={`${titleId}-m`} checked={after === "sync" && !twoWay} onChange={() => { setAfter("sync"); setTwoWay(false); setImp(null); }} /> Keep up to date from Confluence: you can check the page for changes and update the document from it (the page is never written)</label>
-                  <label><input type="radio" name={`${titleId}-m`} checked={after === "sync" && twoWay} onChange={() => { setAfter("sync"); setTwoWay(true); setImp(null); }} /> Both ways: also write changes made here back to the page (you confirm each time; a change on both sides is yours to settle)</label>
-                  <label><input type="radio" name={`${titleId}-m`} checked={after === "once"} onChange={() => { setAfter("once"); setImp(null); }} /> Once: copy the text now, then let go of the page</label>
+                  <legend className="dialog-label">How to keep them together</legend>
+                  <label><input type="radio" name={`${titleId}-m`} checked={after === "sync" && twoWay} onChange={() => { setAfter("sync"); setTwoWay(true); setImp(null); }} /> Both ways: changes on either side are offered to the other</label>
+                  <label><input type="radio" name={`${titleId}-m`} checked={after === "sync" && !twoWay} onChange={() => { setAfter("sync"); setTwoWay(false); setImp(null); }} /> Confluence to Product Velocity: the page is never written</label>
+                  <label><input type="radio" name={`${titleId}-m`} checked={after === "once"} onChange={() => { setAfter("once"); setImp(null); }} /> Copy once, then let go of the page</label>
+                  <p className="muted">You confirm every update.</p>
                 </fieldset>
               </>
             )}

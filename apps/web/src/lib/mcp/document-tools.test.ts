@@ -258,7 +258,7 @@ describe("asking for a document to be published to Confluence (issue #693 slice 
     const r = await s.call("request_confluence_publish", { document: "d1", space_key: "GTM", parent_url: "https://acme.atlassian.net/wiki/spaces/GTM/pages/42/Plans", after_publishing: "once", note: "Ready for the team", ai_model: "Claude Sonnet 5.5" });
     expect(r.isError, r.text).toBe(false);
     expect(r.data).toMatchObject({ status: "requested", nothing_sent: true, document: { id: "d1", item: "R-01" }, request: { mode: "once", space_key: "GTM", note: "Ready for the team" } });
-    expect(r.data.notes.join(" ")).toMatch(/Nothing was sent to Confluence.*Publish to Confluence.*confirms/);
+    expect(r.data.notes.join(" ")).toMatch(/Nothing was sent to Confluence.*chooses Confluence….*confirms/);
     expect(s.requested).toEqual([{ doc: { id: "d1", itemId: "i1" }, r: { mode: "once", spaceKey: "GTM", parentUrl: "https://acme.atlassian.net/wiki/spaces/GTM/pages/42/Plans", title: null, note: "Ready for the team", aiModel: "Claude Sonnet 5.5" } }]);
   });
 

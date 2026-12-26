@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { docKindLabel, SYNC_DIRECTIONS, type CommercialTerm, type SyncDirection } from "@pv/domain";
 import { documentSyncState } from "@/lib/confluence/state";
 import { confirmMerge, previewMerge, type MergeDeps } from "@/lib/confluence/merge";
+import { confirmLink, previewLink, type LinkDeps, type LinkInput } from "@/lib/confluence/link";
 import { listSpaces, type ConfluenceRequest } from "@/lib/confluence/client";
 import { confirmPublish, previewPublish, type LivePublication, type PublicationPatch, type PublishDeps, type PublishInput } from "@/lib/confluence/publish";
 import { loadDocForPublish as load } from "@/lib/confluence/doc-access";
@@ -74,7 +75,13 @@ export async function GET(request: Request, { params }: Ctx): Promise<NextRespon
   return r.ok ? json({ ...base, spaces: r.spaces }) : json({ ...base, spaces: [], error: r.message, kind: r.kind });
 }
 
-type Body = { action?: string; direction?: string; choices?: Record<string, string>; spaceKey?: string; parentUrl?: string; parentPageId?: string; existingPageId?: string; title?: string; mode?: string; confirm?: string; overwrite?: boolean };
+type Body = { action?: string; direction?: string; choices?: Record<string, string>; spaceKey?: string; parentUrl?: string; parentPageId?: string; existingPageId?: string; title?: string; mode?: string; confirm?: string; overwrite?: boolean; keep?: string; pageId?: string };
+
+const parseChoices = (raw: Record<string, string> | undefined): Record<number, "ours" | "theirs" | "both"> => {
+  const choices: Record<number, "ours" | "theirs" | "both"> = {};
+  for (const [k, v] of Object.entries(raw ?? {})) if (/^\d{1,5}$/.test(k) && (v === "ours" || v === "theirs" || v === "both")) choices[Number(k)] = v;
+  return choices;
+};
 
 /** `preview` shows what a publish would do and writes nothing; `publish` does it, only with the token of that preview; `unlink` ends the link and leaves the page. */
 export async function POST(request: Request, { params }: Ctx): Promise<NextResponse> {
@@ -83,7 +90,7 @@ export async function POST(request: Request, { params }: Ctx): Promise<NextRespo
   if (!c.ok) return c.error;
   if (!c.canPublish) return json({ error: "Only a Creator or Admin can publish a document to Confluence.", kind: "forbidden" }, 403);
   const b = (await request.json().catch(() => null)) as Body | null;
-  if (!b || !["preview", "publish", "unlink", "dismiss", "refresh-preview", "refresh", "sync-state", "set-direction", "dismiss-refresh", "merge-preview", "merge"].includes(String(b.action))) return json({ error: "Say what to do: preview, publish, unlink, dismiss, dismiss-refresh, sync-state, set-direction, merge-preview, merge, refresh-preview or refresh." }, 400);
+  if (!b || !["preview", "publish", "unlink", "dismiss", "refresh-preview", "refresh", "sync-state", "set-direction", "dismiss-refresh", "merge-preview", "merge", "link-preview", "link"].includes(String(b.action))) return json({ error: "Say what to do: preview, publish, unlink, dismiss, dismiss-refresh, sync-state, set-direction, merge-preview, merge, link-preview, link, refresh-preview or refresh." }, 400);
 
   // "dismiss" removes the open request to publish (made by a person or by Claude); it touches no page
   if (b.action === "dismiss") {
@@ -158,10 +165,46 @@ export async function POST(request: Request, { params }: Ctx): Promise<NextRespo
       const p = await previewMerge(mdeps);
       return p.ok ? json({ merge: p }) : json({ error: p.message, kind: p.kind }, statusFor(p.kind));
     }
-    const choices: Record<number, "ours" | "theirs" | "both"> = {};
-    for (const [k, v] of Object.entries(b.choices ?? {})) if (/^\d{1,5}$/.test(k) && (v === "ours" || v === "theirs" || v === "both")) choices[Number(k)] = v;
-    const done = await confirmMerge(mdeps, { ...(b.confirm ? { confirm: String(b.confirm) } : {}), choices });
+    const done = await confirmMerge(mdeps, { ...(b.confirm ? { confirm: String(b.confirm) } : {}), choices: parseChoices(b.choices) });
     return done.ok ? json({ done }) : json({ error: done.message, kind: done.kind }, statusFor(done.kind));
+  }
+
+  // Linking a document that has text to a page that has text, keeping the page's or merging the two (issue #803): preview, then confirm.
+  if (b.action === "link-preview" || b.action === "link") {
+    const cur = await lastPublication(c.supabase, id);
+    if (cur && !cur.unlinked_at) return json({ error: "This document is already linked to a page. Stop linking first.", kind: "invalid" }, 409);
+    if ((b.keep !== "page" && b.keep !== "merge") || (b.mode !== "once" && b.mode !== "sync") || !(SYNC_DIRECTIONS as readonly string[]).includes(String(b.direction))) return json({ error: "Choose the page, what to keep and how to keep them together.", kind: "invalid" }, 400);
+    const ldeps: LinkDeps = {
+      call, siteUrl: site.siteUrl, hash, now: () => new Date().toISOString(),
+      doc: { id: c.doc.id, title: c.doc.title, body: c.doc.body, version: c.doc.version, status: c.doc.status },
+      terms: await commercialTerms(c.supabase, c.doc.item_id),
+      store: {
+        updateDocument: async (patch) => {
+          // only if nobody saved the document in between (the version is the one the preview was made from)
+          const { data, error } = await c.supabase.from("item_documents").update({ body: patch.body }).eq("id", id).eq("version", c.doc.version).select("version");
+          if (error) return { ok: false, error: saveError(error) };
+          const v = (data as { version: number }[] | null)?.[0]?.version;
+          return v ? { ok: true, version: v } : { ok: false, error: "somebody saved the document in the meantime" };
+        },
+        insertBinding: async (p) => {
+          const { error } = await c.supabase.from("item_document_pages").insert({
+            tenant_id: c.doc.tenant_id, item_id: c.doc.item_id, document_id: c.doc.id, connection_id: site.connectionId, site_id: site.siteId, site_url: site.siteUrl,
+            space_key: p.spaceKey, parent_page_id: null, page_id: p.pageId, page_url: p.pageUrl, page_title: p.pageTitle, source: p.source, sync_mode: p.syncMode, sync_direction: p.syncDirection,
+            published_version: p.publishedVersion, remote_version: p.remoteVersion, content_hash: p.contentHash, unlinked_at: p.unlinkedAt,
+          });
+          return error ? { ok: false, error: saveError(error) } : { ok: true };
+        },
+      },
+    };
+    const linkInput: LinkInput = { pageId: String(b.pageId ?? ""), keep: b.keep, mode: b.mode, direction: b.direction as SyncDirection, ...(b.confirm ? { confirm: String(b.confirm) } : {}), choices: parseChoices(b.choices) };
+    if (b.action === "link-preview") {
+      const p = await previewLink(ldeps, linkInput);
+      return p.ok ? json({ link: p }) : json({ error: p.message, kind: p.kind }, statusFor(p.kind));
+    }
+    const done = await confirmLink(ldeps, linkInput);
+    if (!done.ok) return json({ error: done.message, kind: done.kind }, statusFor(done.kind));
+    await c.supabase.from("item_document_publish_requests").delete().eq("document_id", id);
+    return json({ done });
   }
 
   // A document kept from a page, or kept both ways (issue #693 slice A2, #714): these two actions read the page again; a newer version of it becomes a new version of

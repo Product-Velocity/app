@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AI_TOOL_LABEL, DOC_KIND_LABEL, FIELD_BY_KEY, DOC_KINDS, MAX_DOC_CHARS, MAX_DOCS_PER_ITEM } from "@pv/domain";
+import { AI_TOOL_LABEL, DOC_KIND_LABEL, FIELD_BY_KEY, DOC_KINDS, MAX_DOC_CHARS, MAX_DOCS_PER_ITEM, SYNC_STATE_LABEL, type SyncState } from "@pv/domain";
 import type { DocView, ReadRequestView } from "@/lib/documents";
 import { MarkdownPreview } from "./markdown-preview";
 import { RowIcon, RowMenu, ShareChip } from "./attachment-ui";
@@ -10,10 +10,8 @@ import { FilesControl, type FilesHandle } from "./files-control";
 import { FieldRow, type FieldCtx } from "./item-fields";
 import { PanelBlock, PanelSection } from "./panel-section";
 import { LinksList, type LinksHandle } from "./links-list";
-import { ConfluenceDialog } from "./confluence-dialog";
 import { ConfluenceImportDialog } from "./confluence-import-dialog";
-import { ConfluenceSyncDialog } from "./confluence-sync-dialog";
-import { ConfluenceMergeDialog } from "./confluence-merge-dialog";
+import { ConfluencePanel, type PanelView } from "./confluence-panel";
 import { copyFormatted, copyMarkdown } from "./markdown-copy";
 
 type Version = { version: number; saved_at: string; saved_via: string; ai_tool?: string | null; ai_model?: string | null; saved_by_name?: string | null };
@@ -30,14 +28,14 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
   const trackerShare: TrackerShare = share ?? { tracker, linked: true, writes: true, sentAt: null };
   // Confluence: whether this workspace can publish (its sign-in allows it), and the document whose dialog is open (issue #693)
   const [canConfluence, setCanConfluence] = useState(false);
-  const [confluenceFor, setConfluenceFor] = useState<DocView | null>(null);
+  const [panel, setPanel] = useState<{ doc: DocView; start?: PanelView } | null>(null); // the one Confluence panel (issue #803)
+  // "Needs sync" (issue #803): what each linked document needs is asked from Confluence when the person turns the filter on, never in the background
+  const [needsSync, setNeedsSync] = useState(false);
+  const [states, setStates] = useState<Record<string, SyncState>>({});
   // reading a Confluence page into a document (issue #693 slice A2): a new import (maybe from a link on the initiative), or a check of a document kept from a page
   const [importing, setImporting] = useState<{ pageUrl?: string; kind?: import("@pv/domain").DocKind; after?: "once" | "sync"; twoWay?: boolean } | null>(null);
   // open requests (a person's or Claude's) to read a page in; nothing is read until a person reviews the preview and confirms (issue #721)
   const [importRequests, setImportRequests] = useState<ReadRequestView[]>([]);
-  const [refreshFor, setRefreshFor] = useState<DocView | null>(null);
-  const [mergeFor, setMergeFor] = useState<DocView | null>(null); // merging the two texts of a document kept both ways (issue #721)
-  const [syncFor, setSyncFor] = useState<DocView | null>(null); // the sync-direction dialog of a linked document (issue #714)
   // a link from the activity log opens the document: ?item=R-12&tab=spec&doc=<id>
   const [openId, setOpenId] = useState<string | null>(() => {
     const d = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("doc");
@@ -109,9 +107,21 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
     if (r.ok) { if (openId === d.id) setOpenId(null); await load(); } else setError(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "The document could not be removed.");
   };
 
+  const checkSync = async () => {
+    const on = !needsSync;
+    setNeedsSync(on);
+    if (!on) return;
+    for (const d of (docs ?? []).filter((x) => x.confluence?.linked)) {
+      const r = await fetch(`/api/documents/${d.id}/confluence`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "sync-state" }) }).catch(() => null);
+      const j = r?.ok ? ((await r.json().catch(() => null)) as { state?: SyncState } | null) : null;
+      setStates((cur) => ({ ...cur, [d.id]: j?.state ?? "unknown" }));
+    }
+  };
+  const waiting = (d: DocView) => Boolean(d.publishRequest || d.refreshRequest || (d.confluence?.linked && (d.confluence.outOfDate || (states[d.id] !== undefined && states[d.id] !== "in_step"))));
+
   if (!docs) return <p className="muted" role="status">Loading…</p>;
   const q = query.trim().toLowerCase();
-  const shownDocs = q ? docs.filter((d) => `${d.title} ${DOC_KIND_LABEL[d.kind as keyof typeof DOC_KIND_LABEL] ?? d.kind}`.toLowerCase().includes(q)) : docs;
+  const shownDocs = docs.filter((d) => (!q || `${d.title} ${DOC_KIND_LABEL[d.kind as keyof typeof DOC_KIND_LABEL] ?? d.kind}`.toLowerCase().includes(q)) && (!needsSync || waiting(d)));
   const show = (t: "docs" | "files" | "links") => type === "all" || type === t;
   const inIssue = docs.filter((d) => !d.aiDraft && d.shared).length;
   const drafts = docs.filter((d) => d.aiDraft).length;
@@ -132,6 +142,7 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
         <span className="docs-types" role="group" aria-label="Show">
           {TYPES.map(([k, name]) => <button key={k} type="button" className={type === k ? "tool-btn tool-btn-on" : "tool-btn"} aria-pressed={type === k} onClick={() => setType(k)}>{name}</button>)}
         </span>
+        {canEdit && docs.some((d) => d.confluence?.linked || d.publishRequest) && <button type="button" className={needsSync ? "tool-btn tool-btn-on" : "tool-btn"} aria-pressed={needsSync} onClick={() => void checkSync()}>Needs sync</button>}
         {canEdit && (
           <RowMenu label="Add" triggerText="Add ▾" items={[
             { label: "Write a document", onSelect: () => void create(), hidden: docs.length >= MAX_DOCS_PER_ITEM },
@@ -152,11 +163,8 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
         </div>
       ))}
       </PanelBlock>
-      {confluenceFor && <ConfluenceDialog doc={{ id: confluenceFor.id, title: confluenceFor.title, version: confluenceFor.version, aiDraft: confluenceFor.aiDraft }} onClose={() => setConfluenceFor(null)} onChanged={() => void load()} />}
+      {panel && <ConfluencePanel doc={panel.doc} itemId={itemId} {...(panel.start ? { start: panel.start } : {})} onClose={() => setPanel(null)} onChanged={() => { setStates({}); setNeedsSync(false); void load(); }} />}
       {importing && <ConfluenceImportDialog mode="import" itemId={itemId} prefill={importing} onClose={() => setImporting(null)} onChanged={() => void load()} />}
-      {syncFor && <ConfluenceSyncDialog doc={{ id: syncFor.id, title: syncFor.title }} onClose={() => setSyncFor(null)} onChanged={() => void load()} onUpdatePage={() => { setConfluenceFor(syncFor); setSyncFor(null); }} onUpdateDocument={() => { setRefreshFor(syncFor); setSyncFor(null); }} onMerge={() => { setMergeFor(syncFor); setSyncFor(null); }} />}
-      {mergeFor && <ConfluenceMergeDialog doc={{ id: mergeFor.id, title: mergeFor.title }} onClose={() => setMergeFor(null)} onChanged={() => void load()} />}
-      {refreshFor && <ConfluenceImportDialog mode="refresh" itemId={itemId} doc={{ id: refreshFor.id, title: refreshFor.title }} onClose={() => setRefreshFor(null)} onChanged={() => void load()} />}
       <div className="ip-block-head ip-all-head"><span className="ip-badge" aria-hidden="true">2</span><h3>Documents, files and links</h3></div>
       {show("docs") && <PanelSection title="Documents" summary={docsSummary}>
         {docs.length === 0 && <p className="muted">No documents yet. Use Add, then Write a document.</p>}
@@ -185,7 +193,7 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
                     return (
                       <span className="entry-dest" data-dest="Confluence">
                         <span className="entry-dest-name">Confluence</span>
-                        <span className="share-chip share-chip-on" title={confluenceLine(c)}>{st.chip}</span>
+                        <button type="button" className="share-chip share-chip-on" title={confluenceLine(c)} disabled={!canEdit || !c.linked} aria-label={`Confluence for ${d.title}: ${states[d.id] ? SYNC_STATE_LABEL[states[d.id]!] : st.chip}`} onClick={() => setPanel({ doc: d })}>{states[d.id] ? SYNC_STATE_LABEL[states[d.id]!] : st.chip}</button>
                         <span className="entry-dest-text">{st.lastLabel}: {st.last} · <a href={c.pageUrl} target="_blank" rel="noopener noreferrer">Open “{c.pageTitle || "page"}” in Confluence ↗</a></span>
                       </span>
                     );
@@ -197,12 +205,12 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
                 ? <span className="share-chip" title="A person accepts the AI draft first (open it, then Accept draft)">Held back: AI draft</span>
                 : null}
               {d.publishRequest && !d.confluence?.linked && (
-                <button type="button" className="share-chip" disabled={!canEdit} onClick={() => setConfluenceFor(d)} title={`${d.publishRequest.requestedBy} asked for this to be published to Confluence${d.publishRequest.note ? `: ${d.publishRequest.note}` : ""}. Nothing is sent until a person confirms.`}>
+                <button type="button" className="share-chip" disabled={!canEdit} onClick={() => setPanel({ doc: d, start: "setup" })} title={`${d.publishRequest.requestedBy} asked for this to be published to Confluence${d.publishRequest.note ? `: ${d.publishRequest.note}` : ""}. Nothing is sent until a person confirms.`}>
                   Publish requested{d.publishRequest.requestedBy === "Claude" ? " by Claude" : ""}
                 </button>
               )}
               {d.refreshRequest && canEdit && (
-                <button type="button" className="share-chip" onClick={() => setRefreshFor(d)} title={`${d.refreshRequest.requestedBy} asked for this document to be updated from its Confluence page${d.refreshRequest.note ? `: ${d.refreshRequest.note}` : ""}. Nothing is read until you review what comes in and confirm.`}>
+                <button type="button" className="share-chip" onClick={() => setPanel({ doc: d, start: "pull" })} title={`${d.refreshRequest.requestedBy} asked for this document to be updated from its Confluence page${d.refreshRequest.note ? `: ${d.refreshRequest.note}` : ""}. Nothing is read until you review what comes in and confirm.`}>
                   Update requested{d.refreshRequest.requestedBy === "Claude" ? " by Claude" : ""}
                 </button>
               )}
@@ -212,9 +220,7 @@ export function DocumentsTab({ itemId, itemCode, canEdit, ctx, tracker = "GitHub
                 { label: "Open full page", href: docPageHref(d.id), hidden: !itemCode },
                 { label: "Copy public link", onSelect: () => void navigator.clipboard?.writeText(d.shareUrl ?? "").catch(() => setError("Your browser did not allow copying.")), hidden: !d.shareUrl },
                 { label: "Open public page", href: d.shareUrl ?? "", hidden: !d.shareUrl },
-                { label: "Confluence sync…", onSelect: () => setSyncFor(d), hidden: !canEdit || !d.confluence?.linked },
-                { label: "Check Confluence for changes…", onSelect: () => setRefreshFor(d), hidden: !canEdit || !(d.confluence?.linked && d.confluence.direction === "from_confluence") },
-                { label: d.confluence?.linked ? "Update the Confluence page…" : d.publishRequest ? "Review the publish request…" : "Publish to Confluence…", onSelect: () => setConfluenceFor(d), hidden: !canEdit || !(canConfluence || d.confluence || d.publishRequest) || (d.confluence?.linked === true && d.confluence.direction === "from_confluence") },
+                { label: "Confluence…", onSelect: () => setPanel({ doc: d }), hidden: !canEdit || !(canConfluence || d.confluence || d.publishRequest) },
                 { label: "Remove", onSelect: () => void removeDoc(d), danger: true, hidden: !canEdit },
               ]} />
               </span>
