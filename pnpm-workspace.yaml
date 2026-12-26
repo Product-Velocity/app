@@ -1,3 +1,11 @@
 packages:
   - "apps/*"
   - "packages/*"
+# Security floors for packages other packages bring in (Dependabot, 2026-12-26). Each can go once the parent asks for a fixed version itself.
+# uuid stays on 11: exceljs loads it with require(), and 12 and later are ES modules only.
+overrides:
+  vite: "~8.3.8"
+  "cross-spawn@>=7.0.0 <7.1.1": "~7.1.1"
+  "unzipper@<0.12.5": "~0.12.5"
+  "uuid@<11.1.1": "~11.1.1"
+  "minimatch@>=11.0.6 <11.0.10": "~11.0.10"
