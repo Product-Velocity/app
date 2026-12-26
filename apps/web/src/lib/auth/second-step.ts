@@ -2,16 +2,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Client = Pick<SupabaseClient, "rpc"> & { auth: { mfa: Pick<SupabaseClient["auth"]["mfa"], "getAuthenticatorAssuranceLevel"> } };
 
+/** ok, enter the app's code, sign in with the passkey, or add one of the two first. */
+export type SignInState = "ok" | "code" | "passkey" | "setup";
+export type SignInStatus = { state: SignInState; /** the day a method will be required of somebody who has none yet */ dueAt: string | null };
+
 /**
- * Does this session still have to do the second step of sign-in? The one place the app decides it (issue #810).
- *
- * Only a person with an authenticator app whose session has no code yet needs a closer look, so everybody else costs no request. For them the
- * database answers, with the same function that guards every data request (`check_request_session`): a trusted passkey counts as finished.
- * If it cannot answer, the step is due.
+ * Where this sign-in stands. The one place the app asks (issue #810); the database answers with the same function that guards every data request
+ * (`check_request_session`), so the pages and the database cannot disagree. If it cannot answer, somebody with an authenticator app and no code yet
+ * still has to enter it; for everybody else the database remains the guard.
  */
-export async function needsSecondStep(supabase: Client): Promise<boolean> {
+export async function signInStatus(supabase: Client): Promise<SignInStatus> {
+  const { data, error } = await supabase.rpc("sign_in_status");
+  const row = (Array.isArray(data) ? data[0] : data) as { state?: string; due_at?: string | null } | null | undefined;
+  if (!error && row && ["ok", "code", "passkey", "setup"].includes(row.state ?? "")) return { state: row.state as SignInState, dueAt: row.due_at ?? null };
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (!aal || aal.nextLevel !== "aal2" || aal.currentLevel === "aal2") return false;
-  const { data, error } = await supabase.rpc("session_needs_second_step");
-  return Boolean(error) || data !== false;
+  return { state: aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2" ? "code" : "ok", dueAt: null };
 }
+
+/** Is anything still to do before this session is signed in? /mfa then shows what. */
+export const needsSecondStep = async (supabase: Client): Promise<boolean> => (await signInStatus(supabase)).state !== "ok";

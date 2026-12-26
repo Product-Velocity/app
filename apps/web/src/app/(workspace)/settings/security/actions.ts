@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
 import { loadMemberships, requireUser } from "@/lib/session";
 import { newRecoveryCodes, recoveryCodeHash } from "@/lib/auth/recovery-codes";
 import { tellMe } from "@/lib/auth/sign-in-change";
@@ -12,11 +13,12 @@ export type Result = { ok: true } | { ok: false; error: string };
 export type EnrollResult = { ok: true; codes: string[] | null } | { ok: false; error: string };
 
 const PATH = "/settings/security";
+const SETUP = { whileSettingUp: true }; // also used by /set-up-sign-in, before the person has any method
 
 export async function startEnrollment(): Promise<EnrollStart> {
-  const { supabase, user } = await requireUser(PATH);
+  const { supabase, user, settingUp } = await requireUser(PATH, SETUP);
   // everybody shares the demo account: an app on it would lock the next visitor out
-  if ((await loadMemberships(supabase, user.id)).some((m) => m.isDemoAccount)) return { error: "The demo account cannot change how it signs in." };
+  if (!settingUp && (await loadMemberships(supabase, user.id)).some((m) => m.isDemoAccount)) return { error: "The demo account cannot change how it signs in." };
   // drop abandoned, never-verified attempts so they do not pile up
   const { data: factors } = await supabase.auth.mfa.listFactors();
   for (const f of factors?.all ?? []) {
@@ -35,7 +37,7 @@ async function saveNewCodes(supabase: Pick<SupabaseClient, "rpc">): Promise<stri
 }
 
 export async function confirmEnrollment(factorId: string, code: string): Promise<EnrollResult> {
-  const { supabase, user } = await requireUser(PATH);
+  const { supabase, user } = await requireUser(PATH, SETUP);
   const clean = code.replace(/\s+/g, "");
   if (!/^\d{6}$/.test(clean)) return { ok: false, error: "Enter the 6-digit code." };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: clean });
@@ -56,7 +58,7 @@ export async function confirmEnrollment(factorId: string, code: string): Promise
 export async function makeRecoveryCodes(): Promise<EnrollResult> {
   const { supabase, user } = await requireUser(PATH);
   const codes = await saveNewCodes(supabase);
-  if (!codes) return { ok: false, error: "The codes could not be made. Your old codes still work. Please try again." };
+  if (!codes) return { ok: false, error: "The codes could not be made, and any old codes still work. If you use a passkey, sign out, sign in with it, and try again." };
   await tellMe(user, "codes-made");
   revalidatePath(PATH);
   return { ok: true, codes };
@@ -74,6 +76,9 @@ export async function removeFactor(factorId: string): Promise<Result> {
 
 /** Passkeys are added and removed by the browser itself; it then calls this, so the person is told by email. */
 export async function passkeyChanged(change: "added" | "removed"): Promise<void> {
-  const { user } = await requireUser(PATH);
+  const supabase = await createClient(); // whoever just added one may still have to use it before the rest opens
+  const { data } = await supabase.auth.getUser();
+  const user = data.user;
+  if (!user) return;
   if (change === "added" || change === "removed") await tellMe(user, `passkey-${change}`);
 }

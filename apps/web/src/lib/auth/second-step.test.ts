@@ -1,25 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
-import { needsSecondStep } from "./second-step";
+import { describe, expect, it } from "vitest";
+import { needsSecondStep, signInStatus } from "./second-step";
 
-const client = (aal: unknown, rpc: unknown) => {
-  const call = vi.fn().mockResolvedValue(rpc);
-  return { call, supabase: { rpc: call, auth: { mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: aal, error: null }) } } } as never };
-};
+const client = (rpc: unknown, aal: unknown = { currentLevel: "aal1", nextLevel: "aal1" }) =>
+  ({ rpc: async () => rpc, auth: { mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: aal, error: null }) } } }) as never;
 
-describe("needsSecondStep", () => {
-  it("costs no request for people without two-factor or with the code entered", async () => {
-    for (const aal of [{ currentLevel: "aal1", nextLevel: "aal1" }, { currentLevel: "aal2", nextLevel: "aal2" }, { currentLevel: "aal2", nextLevel: "aal1" }]) {
-      const c = client(aal, { data: true, error: null });
-      expect(await needsSecondStep(c.supabase)).toBe(false);
-      expect(c.call).not.toHaveBeenCalled();
-    }
+describe("signInStatus", () => {
+  it("passes on what the database says", async () => {
+    expect(await signInStatus(client({ data: [{ state: "ok", due_at: "2027-01-09T00:00:00Z" }], error: null }))).toEqual({ state: "ok", dueAt: "2027-01-09T00:00:00Z" });
+    for (const state of ["code", "passkey", "setup"]) expect(await needsSecondStep(client({ data: [{ state, due_at: null }], error: null }))).toBe(true);
+    expect(await needsSecondStep(client({ data: [{ state: "ok", due_at: null }], error: null }))).toBe(false);
   });
-  it("asks the database when a code could be due, so a trusted passkey skips it", async () => {
-    const aal = { currentLevel: "aal1", nextLevel: "aal2" };
-    expect(await needsSecondStep(client(aal, { data: false, error: null }).supabase)).toBe(false);
-    expect(await needsSecondStep(client(aal, { data: true, error: null }).supabase)).toBe(true);
-  });
-  it("fails closed", async () => {
-    expect(await needsSecondStep(client({ currentLevel: "aal1", nextLevel: "aal2" }, { data: null, error: { code: "x" } }).supabase)).toBe(true);
+  it("still asks for the code when the database cannot answer", async () => {
+    const down = { data: null, error: { code: "x" } };
+    expect((await signInStatus(client(down, { currentLevel: "aal1", nextLevel: "aal2" }))).state).toBe("code");
+    expect((await signInStatus(client(down, { currentLevel: "aal2", nextLevel: "aal2" }))).state).toBe("ok");
+    expect((await signInStatus(client({ data: [{ state: "odd" }], error: null }, { currentLevel: "aal1", nextLevel: "aal2" }))).state).toBe("code");
   });
 });
