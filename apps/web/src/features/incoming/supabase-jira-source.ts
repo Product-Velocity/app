@@ -11,13 +11,13 @@ const PAGE = 1000;
 const msg = (e: { message?: string } | null) => (e?.message ?? "Something went wrong.").slice(0, 200);
 const NO_RULES: RuleResult = { ok: false, error: "Rules are not available for Jira yet." };
 
-type Row = { id: string; jira_project_key: string; issue_key: string; title: string; issue_type: string | null; labels: string[] | null; status_category: string | null; parent_key: string | null; html_url: string | null; pull_state: string; ignore_reason: string | null; item_id: string | null; jira_updated_at: string | null; project_id: string };
+type Row = { id: string; jira_project_key: string; issue_key: string; title: string; issue_type: string | null; labels: string[] | null; status_category: string | null; status?: string | null; parent_key: string | null; html_url: string | null; pull_state: string; ignore_reason: string | null; item_id: string | null; jira_updated_at: string | null; project_id: string };
 
 const numberOf = (key: string) => Number(key.slice(key.lastIndexOf("-") + 1));
 
 export function mapJiraRow(r: Row): IncomingIssue {
   return {
-    id: r.id, repo: r.jira_project_key, number: numberOf(r.issue_key), title: r.title, issueType: r.issue_type, labels: r.labels ?? [],
+    id: r.id, tracker: "jira", status: r.status ?? null, repo: r.jira_project_key, number: numberOf(r.issue_key), title: r.title, issueType: r.issue_type, labels: r.labels ?? [],
     state: r.status_category === "done" ? "closed" : "open",
     // a parent in the same Jira project is shown like a sub-issue; a parent elsewhere is just not drawn
     parentNumber: r.parent_key && r.parent_key.startsWith(`${r.jira_project_key}-`) ? numberOf(r.parent_key) : null,
@@ -36,7 +36,7 @@ export class SupabaseJiraIncomingSource implements IncomingSource {
       // the children of a linked initiative belong to its tree, not to this list
       const { data, error } = await leavingChildrenOut((leaveOut) => {
         const q = this.client.from("jira_issues")
-          .select("id, project_id, jira_project_key, issue_key, title, issue_type, labels, status_category, parent_key, html_url, pull_state, ignore_reason, item_id, jira_updated_at")
+          .select("id, project_id, jira_project_key, issue_key, title, issue_type, labels, status, status_category, parent_key, html_url, pull_state, ignore_reason, item_id, jira_updated_at")
           .eq("tenant_id", this.tenantId);
         return (leaveOut ? q.is("child_of_item", null) : q).order("jira_updated_at", { ascending: false, nullsFirst: false }).order("id").range(from, from + PAGE - 1);
       });

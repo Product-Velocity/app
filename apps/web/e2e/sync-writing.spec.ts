@@ -57,103 +57,100 @@ test.describe("Sync with GitHub: writing progress", () => {
   });
 });
 
-test.describe("Sync with GitHub: new issues first", () => {
-  const openNew = async (page: Page, which: string) => {
-    await page.goto(`/dev/sync?scenario=ok&new=${which}`);
+test.describe("Sync: new items from the trackers, on the review screen (#808)", () => {
+  const openNew = async (page: Page, which: string, scenario = "ok") => {
+    await page.goto(`/dev/sync?scenario=${scenario}&new=${which}`);
     await page.getByRole("button", { name: "Open sync" }).click();
   };
+  const group = (page: Page) => dialog(page).getByRole("region", { name: "Create in Product Velocity" });
 
-  test("with new issues the sync opens on them; pulling one in with ownership, then Continue, leads to the usual preview", async ({ page }) => {
+  test("they are counted on the screen; filtering and choosing brings rows back, and only the button adds them", async ({ page }) => {
     await openNew(page, "1");
-    const dlg = page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" });
-    await expect(dlg.getByText(/8 issues that are not an initiative yet/)).toBeVisible();
-    await expect(dlg.getByRole("heading", { name: "New issues in GitHub" })).toBeVisible();
-    await expect(dlg.getByRole("heading", { name: "Incoming", exact: true })).toHaveCount(0); // no page heading inside the window
-    await dlg.getByRole("checkbox", { name: /Select #102 / }).check();
-    await dlg.getByLabel("Who owns the new initiatives").selectOption({ label: "Product Velocity owns it" });
-    await dlg.getByRole("button", { name: /^Pull in 1/ }).click();
-    await expect(dlg.getByRole("status").filter({ hasText: "Pulled 1 issue" })).toContainText("nothing was written to GitHub");
-    await dlg.getByRole("button", { name: "Continue to sync" }).click();
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Apply/ })).toBeEnabled(); // the check ran underneath, so the preview is ready
+    await expect(group(page).getByText(/8 new in GitHub\. Nothing comes in unless you choose it/)).toBeVisible();
+    await group(page).getByRole("button", { name: "Filter and choose" }).click();
+    await expect(dialog(page).getByRole("heading", { name: "New items in GitHub" })).toBeVisible();
+    await dialog(page).getByLabel("Issue type", { exact: true }).selectOption("Feature");
+    await dialog(page).getByRole("button", { name: /^Select all \d+ matching/ }).click();
+    await dialog(page).getByLabel("Who owns the new initiatives").selectOption({ label: "Product Velocity owns it" });
+    await dialog(page).getByRole("button", { name: "Add to sync 3" }).click();
+    // back on the review screen: ticked rows, nothing added yet
+    const rows = group(page).getByRole("list", { name: "Items to add" }).getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toContainText("into Platform, owned by Product Velocity");
+    await rows.first().getByRole("checkbox").uncheck();
+    await dialog(page).getByRole("button", { name: /^Apply: add 2 to Product Velocity/ }).dispatchEvent("click");
+    await expect(group(page).getByText(/Added as R-/)).toHaveCount(2);
+    await dialog(page).getByRole("button", { name: "Undo adding 2" }).click();
+    await expect(group(page).getByText("Removed the new initiatives again.")).toBeVisible();
+    await expect(group(page).getByText(/8 new in GitHub/)).toBeVisible();
   });
 
-  test("accessibility: the new issues step has no WCAG A/AA violations", async ({ page }) => {
+  test("Back to review keeps the choice made so far, and Escape goes back before it closes", async ({ page }) => {
     await openNew(page, "1");
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" }).getByRole("heading", { name: "New issues in GitHub" })).toBeVisible();
-    const results = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.length} (${v.help})`)).toEqual([]);
-  });
-
-  test("with nothing new it goes straight to the preview", async ({ page }) => {
-    await openNew(page, "0");
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Apply/ })).toBeEnabled();
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" })).toHaveCount(0);
-  });
-
-  test("GitHub is read first, once, so the list is current; the step shows after that", async ({ page }) => {
-    await openNew(page, "1");
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" }).getByText(/8 issues that are not an initiative yet/)).toBeVisible();
-    await expect(page.getByTestId("refreshes")).toHaveText("1");
-  });
-
-  test("when GitHub cannot be read the step still shows what it has", async ({ page }) => {
-    await openNew(page, "err");
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" }).getByText(/8 issues that are not an initiative yet/)).toBeVisible();
-    await expect(page.getByTestId("refreshes")).toHaveText("1");
-  });
-
-  test("when GitHub does not answer the step stops waiting after a few seconds", async ({ page }) => {
-    await openNew(page, "hang");
-    const dlg = page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" });
-    await expect(dlg.getByRole("status")).toContainText("Checking GitHub for new issues");
-    await expect(dlg.getByText(/8 issues that are not an initiative yet/)).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("Cancel leaves the step without writing anything; the layout is the list, then what to do, then the rules", async ({ page }) => {
-    await openNew(page, "1");
-    const dlg = page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" });
-    await expect(dlg.getByRole("heading", { name: "What to do with the selected issues" })).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Cancel" })).toBeVisible();
-    await expect(dlg.getByRole("button", { name: "Continue to sync" })).toBeVisible();
-    await dlg.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByTestId("calls")).toHaveText("");
-  });
-
-  test("the step can be left with Escape, and nothing is written", async ({ page }) => {
-    await openNew(page, "1");
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" })).toBeVisible();
+    await group(page).getByRole("button", { name: "Filter and choose" }).click();
+    await expect(dialog(page).getByRole("button", { name: "← Back to review" })).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByTestId("calls")).toHaveText("");
+    await expect(group(page)).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 
-  test("for a Jira project the step is Jira's: keys, the Jira project filter, no rules, each issue into its own linked project", async ({ page }) => {
-    await openNew(page, "jira");
-    const dlg = page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" });
-    await expect(dlg.getByText(/Jira has 3 issues that are not an initiative yet/)).toBeVisible();
-    await expect(dlg.getByText("Nothing is written to Jira in this step.")).toBeVisible();
-    await expect(dlg.getByRole("heading", { name: "New issues in Jira" })).toBeVisible();
-    await expect(dlg.getByRole("link", { name: "PLAT-12" })).toHaveAttribute("href", "https://acme.example/browse/PLAT-12");
-    await expect(dlg.getByText("sub-issue of PLAT-12")).toBeVisible();
-    await expect(dlg.getByLabel("Jira project")).toBeVisible();
-    await expect(dlg.getByText("Each issue goes into the project that is linked to its Jira project.")).toBeVisible();
-    await expect(dlg.getByRole("heading", { name: "Rules for future arrivals" })).toHaveCount(0);
-    await expect(dlg.getByText(/GitHub/)).toHaveCount(0);
-    await dlg.getByRole("checkbox", { name: "Select PLAT-12 Checkout redesign" }).check();
-    await dlg.getByRole("button", { name: /^Pull in 1/ }).click();
-    await expect(dlg.getByRole("status").filter({ hasText: "Pulled 1 issue into the projects linked to their Jira projects" })).toBeVisible();
-    await dlg.getByRole("button", { name: "Continue to sync" }).click();
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms" })).toBeVisible();
+  test("a first sync with many new items opens the list by itself", async ({ page }) => {
+    await openNew(page, "many");
+    await expect(dialog(page).getByRole("heading", { name: "New items in GitHub" })).toBeVisible();
+    await expect(dialog(page).getByRole("button", { name: "Select all 30 matching" })).toBeVisible();
+    await dialog(page).getByRole("button", { name: "← Back to review" }).click();
+    await expect(group(page).getByText(/30 new in GitHub/)).toBeVisible();
   });
 
-  test("accessibility: the Jira step has no WCAG A/AA violations", async ({ page }) => {
-    await openNew(page, "jira");
-    await expect(page.getByRole("dialog", { name: "Sync with delivery platforms: new issues first" }).getByRole("heading", { name: "New issues in Jira" })).toBeVisible();
-    const results = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.length} (${v.help})`)).toEqual([]);
+  test("with nothing new there is no such group", async ({ page }) => {
+    await openNew(page, "0");
+    await expect(page.getByRole("button", { name: /^Apply/ })).toBeEnabled();
+    await expect(group(page)).toHaveCount(0);
+  });
+
+  test("the tracker is read once; a read that fails or never answers still shows what is known", async ({ page }) => {
+    for (const which of ["1", "err", "hang"]) {
+      await openNew(page, which);
+      await expect(group(page).getByText(/8 new in GitHub/)).toBeVisible();
+      await expect(page.getByTestId("refreshes")).toHaveText("1");
+    }
+  });
+
+  test("for a Jira project: keys, the Jira project filter, no rules, each item into its own linked project", async ({ page }) => {
+    await openNew(page, "jira", "jira");
+    await group(page).getByRole("button", { name: "Filter and choose" }).click();
+    await expect(dialog(page).getByRole("heading", { name: "New items in Jira" })).toBeVisible();
+    await expect(dialog(page).getByRole("link", { name: "PLAT-12" })).toHaveAttribute("href", "https://acme.example/browse/PLAT-12");
+    await expect(dialog(page).getByText("sub-issue of PLAT-12")).toBeVisible();
+    await expect(dialog(page).getByLabel("Jira project")).toBeVisible();
+    await expect(dialog(page).getByText("Each issue goes into the project that is linked to its Jira project.")).toBeVisible();
+    await expect(dialog(page).getByText("Rules are managed in Settings")).toHaveCount(0);
+    await dialog(page).getByRole("checkbox", { name: "Select PLAT-12 Checkout redesign" }).check();
+    await dialog(page).getByRole("button", { name: "Add to sync 1" }).click();
+    await expect(group(page).getByText("into its linked project, read only")).toBeVisible();
+  });
+
+  test("the epics open in the same window", async ({ page }) => {
+    await openNew(page, "1");
+    await group(page).getByRole("button", { name: "Filter and choose" }).click();
+    await dialog(page).getByRole("button", { name: "GitHub epics" }).click();
+    await expect(dialog(page).getByText(/No GitHub .* are ticked for epics yet/)).toBeVisible();
+    await dialog(page).getByRole("button", { name: "← Back to review" }).click();
+    await expect(group(page)).toBeVisible();
+  });
+
+  test("accessibility: the group and the list to choose from have no WCAG A/AA violations", async ({ page }) => {
+    await openNew(page, "1");
+    const check = async () => {
+      const r = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(r.violations.map((v) => `${v.id}: ${v.nodes.length} (${v.help})`)).toEqual([]);
+    };
+    await expect(group(page).getByText(/8 new in GitHub/)).toBeVisible();
+    await check();
+    await group(page).getByRole("button", { name: "Filter and choose" }).click();
+    await expect(dialog(page).getByRole("heading", { name: "New items in GitHub" })).toBeVisible();
+    await check();
+    await page.screenshot({ path: "test-results/sync-browse.png" });
   });
 });
 

@@ -2,7 +2,7 @@
 date: 2026-12-26
 by: Ashu
 request: 808
-status: built in part (#808 slice 2)
+status: built (#808 slices 1 to 4)
 ---
 **Sync becomes one review screen for GitHub, Jira and Confluence.** When built (`docs/requests/808-sync-one-review-screen.md`):
 

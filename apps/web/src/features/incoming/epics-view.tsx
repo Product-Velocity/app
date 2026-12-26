@@ -9,7 +9,7 @@ import { refreshEpics, refreshGithubEpics } from "@/app/(workspace)/incoming/epi
 import { EPIC_COPY, needsDecision, type EpicCoverageRow, type EpicState, type EpicTracker, type InitiativeRef } from "@/lib/atlassian/epic-coverage";
 
 type Filter = "needs" | "all" | EpicState;
-type Props = { rows: EpicCoverageRow[]; initiatives: InitiativeRef[]; projects: string[]; lastRead: string | null; canEdit: boolean; canAdmin: boolean; tracker?: EpicTracker };
+type Props = { rows: EpicCoverageRow[]; initiatives: InitiativeRef[]; projects: string[]; lastRead: string | null; canEdit: boolean; canAdmin: boolean; tracker?: EpicTracker; /** Given when the rows were loaded by the window around this list (Sync), so it can load them again. */ onReload?: () => void };
 
 /** What a person can do to an epic, in words: the state, and the initiative it belongs to when there is one. */
 function StateCell({ r, tracker }: { r: EpicCoverageRow; tracker: EpicTracker }) {
@@ -44,8 +44,9 @@ function LinkCell({ r, initiatives, onDone }: { r: EpicCoverageRow; initiatives:
   );
 }
 
-export function EpicsView({ rows, initiatives, projects, lastRead, canEdit, canAdmin, tracker = "jira" }: Props) {
+export function EpicsView({ rows, initiatives, projects, lastRead, canEdit, canAdmin, tracker = "jira", onReload }: Props) {
   const router = useRouter();
+  const reload = () => { router.refresh(); onReload?.(); };
   const copy = EPIC_COPY[tracker];
   const [filter, setFilter] = useState<Filter>("needs");
   const [project, setProject] = useState("");
@@ -67,7 +68,7 @@ export function EpicsView({ rows, initiatives, projects, lastRead, canEdit, canA
     if (!r) setNote(`${copy.name} could not be read. Try again in a minute.`);
     else if (!r.ok) setNote(r.error);
     else setNote(r.failed > 0 ? `Read ${r.epics} open epics from ${r.projects} ${tracker === "github" ? (r.projects === 1 ? "repository" : "repositories") : r.projects === 1 ? "project" : "projects"}; ${r.failed} could not be read${r.truncated ? " (too many to read in one go)" : ""}.` : `Read ${r.epics} open epics from ${r.projects} ${tracker === "github" ? (r.projects === 1 ? "repository" : "repositories") : r.projects === 1 ? "project" : "projects"}.`);
-    router.refresh();
+    reload();
   }
 
   if (projects.length === 0) {
@@ -105,7 +106,7 @@ export function EpicsView({ rows, initiatives, projects, lastRead, canEdit, canA
                 <td>{r.title}</td>
                 <td>{r.status ?? ""}</td>
                 <td><StateCell r={r} tracker={tracker} /></td>
-                {canEdit && copy.canList && <td>{r.state === "not_linked" || r.state === "initiative_not_in_pv" ? <LinkCell r={r} initiatives={initiatives} onDone={(m) => { setNote(m); router.refresh(); }} /> : null}</td>}
+                {canEdit && copy.canList && <td>{r.state === "not_linked" || r.state === "initiative_not_in_pv" ? <LinkCell r={r} initiatives={initiatives} onDone={(m) => { setNote(m); reload(); }} /> : null}</td>}
               </tr>
             ))}
           </tbody>

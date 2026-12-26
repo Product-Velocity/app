@@ -7,6 +7,11 @@ import type { Tone } from "../../components/status-tone";
 type ToSend = { id: string; itemId: string; code: string; itemName: string; title: string; version: number; publishedVersion: number; pageTitle: string; pageUrl: string; spaceKey: string; direction: "from_confluence" | "to_confluence" | "both"; state: "send" | "receive" | "conflict" | "gone"; pageVersion: number | "missing" | null };
 type Refresh = { action: "unchanged" | "update" | "gone"; why: string; localEdits: boolean; excerpt: string; truncated: boolean; lost: string[]; notes: string[]; confirm: string };
 type Preview = { action: "create" | "update" | "none" | "conflict" | "gone"; why: string; title: string; notes: string[]; confirm: string };
+/** Something asked for that does not exist yet: a page to create from a document, or a document to create from a page. */
+export type ConfluenceRequestRow =
+  | { kind: "publish"; key: string; documentId: string; itemId: string; code: string; itemName: string; title: string; pageTitle: string; spaceKey: string | null; parentUrl: string | null; mode: "once" | "sync" }
+  | { kind: "import"; key: string; itemId: string; code: string; itemName: string; pageUrl: string; docKind: string | null; mode: "once" | "sync"; direction: string };
+type Asked = { loading?: boolean; busy?: boolean; error?: string; done?: string; title?: string; excerpt?: string; notes?: string[]; confirm?: string; why?: string };
 type Row = { preview?: Preview; refresh?: Refresh; loading?: boolean; busy?: boolean; error?: string; done?: string };
 
 const PREVIEW_AT_ONCE = 3;
@@ -46,6 +51,8 @@ export function useConfluenceSync(itemIds: string[], enabled: boolean) {
   const [fetching, setFetching] = useState(true);
   const asks = itemIds.length > 0 && itemIds.length <= 200;
   const asked = useRef(new Set<string>());
+  const [requests, setRequests] = useState<ConfluenceRequestRow[]>([]);
+  const [answers, setAnswers] = useState<Record<string, Asked>>({});
 
   useEffect(() => {
     let live = true;
@@ -53,7 +60,7 @@ export function useConfluenceSync(itemIds: string[], enabled: boolean) {
     if (!asks) return;
     void fetch(`/api/confluence/to-send?items=${itemIds.map(encodeURIComponent).join(",")}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { available?: boolean; documents?: ToSend[] } | null) => { if (live && j?.available && j.documents) setDocs(j.documents); })
+      .then((j: { available?: boolean; documents?: ToSend[]; requests?: ConfluenceRequestRow[] } | null) => { if (live && j?.available) { setDocs(j.documents ?? []); setRequests(j.requests ?? []); } })
       .catch(() => { /* the tracker part of the sync works without it */ })
       .finally(() => { if (live) setFetching(false); });
     return () => { live = false; };
@@ -90,6 +97,38 @@ export function useConfluenceSync(itemIds: string[], enabled: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `call` only sets state
   }, [docs]);
 
+  const answer = (key: string, patch: Asked) => setAnswers((a) => ({ ...a, [key]: { ...a[key], ...patch } }));
+  /** The preview (and, with its token, the confirmation) of one request, through the same route as the document's own dialog. */
+  const ask = async (q: ConfluenceRequestRow, confirm?: string) => {
+    const url = q.kind === "publish" ? `/api/documents/${q.documentId}/confluence` : "/api/documents/import-confluence";
+    const body = q.kind === "publish"
+      ? { action: confirm ? "publish" : "preview", mode: q.mode, title: q.pageTitle, ...(q.spaceKey ? { spaceKey: q.spaceKey } : {}), ...(q.parentUrl ? { parentUrl: q.parentUrl } : {}), ...(confirm ? { confirm } : {}) }
+      : { action: confirm ? "import" : "preview", item: q.itemId, pageUrl: q.pageUrl, mode: q.mode, direction: q.direction, ...(q.docKind ? { kind: q.docKind } : {}), ...(confirm ? { confirm } : {}) };
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = (await r.json().catch(() => ({}))) as { error?: string; preview?: { action?: string; why?: string; title: string; notes: string[]; excerpt?: string; confirm: string }; done?: { message: string } };
+      if (!r.ok) { answer(q.key, { busy: false, loading: false, error: j.error ?? "That did not work. Nothing was written." }); return null; }
+      return j;
+    } catch { answer(q.key, { busy: false, loading: false, error: "Product Velocity could not be reached. Nothing was written." }); return null; }
+  };
+  useEffect(() => {
+    // a request to publish that names no place cannot be previewed here: the person chooses it in the document's menu
+    const todo = requests.filter((q) => (q.kind === "import" || q.spaceKey || q.parentUrl) && !asked.current.has(q.key));
+    for (const q of todo) {
+      asked.current.add(q.key);
+      answer(q.key, { loading: true });
+      void ask(q).then((j) => {
+        const p = j?.preview;
+        if (!p) return;
+        const can = q.kind === "import" || p.action === "create" || p.action === "update";
+        answer(q.key, { loading: false, title: p.title, notes: p.notes, ...(p.excerpt ? { excerpt: p.excerpt } : {}), ...(can ? { confirm: p.confirm } : { why: p.why ?? "Nothing can be published." }) });
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `ask` and `answer` only set state
+  }, [requests]);
+  // a new page or document is never ticked for the person
+  const creating = requests.filter((q) => picked[q.key] && answers[q.key]?.confirm && !answers[q.key]?.done);
+
   const open = docs.filter((d) => !rows[d.id]?.done);
   const chosen = open.filter((d) => picked[d.id] && canApply(d, rows[d.id] ?? {}));
 
@@ -107,13 +146,18 @@ export function useConfluenceSync(itemIds: string[], enabled: boolean) {
     setApplying(true);
     let any = false;
     for (const d of chosen) if (await applyOne(d)) any = true;
+    for (const q of creating) {
+      answer(q.key, { busy: true, error: "" });
+      const j = await ask(q, answers[q.key]!.confirm);
+      if (j?.done) { answer(q.key, { busy: false, done: j.done.message }); setPicked((p) => ({ ...p, [q.key]: false })); any = true; }
+    }
     setApplying(false);
     return any;
   };
 
-  const loading = enabled && asks && (fetching || open.some((d) => (d.state === "send" || d.state === "receive") && (!rows[d.id] || rows[d.id]!.loading)));
+  const loading = enabled && asks && (fetching || open.some((d) => (d.state === "send" || d.state === "receive") && (!rows[d.id] || rows[d.id]!.loading)) || Object.values(answers).some((a) => a.loading));
   const tick = (id: string, on: boolean) => setPicked((p) => ({ ...p, [id]: on }));
-  return { docs, rows, picked, tick, open, chosen, loading, applying, apply };
+  return { docs, rows, picked, tick, open, chosen, requests, answers, creating, loading, applying, apply };
 }
 export type ConfluenceSync = ReturnType<typeof useConfluenceSync>;
 
@@ -164,5 +208,40 @@ export function ConfluenceRow({ d, sync, locked }: { d: ToSend; sync: Confluence
                 )}
               </div>
             </li>
+  );
+}
+
+/** One request (a page to create, or a document to create from a page) as a row of the Sync screen. */
+export function ConfluenceRequestItem({ q, sync, locked }: { q: ConfluenceRequestRow; sync: ConfluenceSync; locked: boolean }) {
+  const a = sync.answers[q.key] ?? {};
+  const can = !a.done && Boolean(a.confirm);
+  const on = can && Boolean(sync.picked[q.key]);
+  const what = q.kind === "publish" ? `Create the page for ${q.code} ${q.title}` : `Import the page for ${q.code}`;
+  return (
+    <li className={`sync-row${on ? " sync-row-on" : ""}`}>
+      <label className="sync-row-main">
+        <input type="checkbox" checked={on} disabled={!can || locked} aria-label={what} onChange={(e) => sync.tick(q.key, e.target.checked)} />
+        <span>
+          <strong>{q.code}</strong> {q.itemName} · {q.kind === "publish" ? `${q.title}: new page` : a.title ?? "a Confluence page"} <span className="sync-tag">Confluence</span> <StatusPill value={a.done ? "Created" : "Asked for"} tone={a.done ? "good" : "info"} />
+        </span>
+      </label>
+      <div className="sync-row-body">
+        {q.kind === "publish"
+          ? <span className="muted">Page title “{q.pageTitle}”{q.spaceKey ? `, space ${q.spaceKey}` : q.parentUrl ? ", under the page named in the request" : ""}; {q.mode === "sync" ? "kept in step" : "published once"}.</span>
+          : <span className="muted"><a href={q.pageUrl} target="_blank" rel="noopener noreferrer">The page</a> is copied into a new document, {q.mode === "sync" ? "kept in step" : "once"}.</span>}
+        {q.kind === "publish" && !q.spaceKey && !q.parentUrl && <p className="muted">The request names no space. Choose it in the document’s menu on the Spec tab.</p>}
+        {a.loading && <p role="status" className="muted">Reading Confluence…</p>}
+        {a.done && <p role="status">{a.done}</p>}
+        {a.why && <p className="muted">{a.why}</p>}
+        {a.error && <p role="alert" className="error">{a.error}</p>}
+        {!a.done && a.notes?.map((n) => <p key={n} className="muted">{n}</p>)}
+        {!a.done && a.excerpt && (
+          <details>
+            <summary>See the text that comes in</summary>
+            <pre className="import-excerpt" tabIndex={0} aria-label="The text that would come in (start)">{a.excerpt}</pre>
+          </details>
+        )}
+      </div>
+    </li>
   );
 }

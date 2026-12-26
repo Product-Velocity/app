@@ -85,3 +85,35 @@ test.describe("Sync: the check does not start over when the page renders again",
     expect(Number(await page.getByTestId("starts").textContent())).toBe(1); // one check (three initiatives fit in one call), never one per render
   });
 });
+
+test.describe("Sync: what was asked of Confluence", () => {
+  test("a page to publish and one to import are listed unticked, and created only when ticked and the button is pressed (#808)", async ({ page }) => {
+    const posts: { url: string; action: string; confirm?: string }[] = [];
+    const requests = [
+      { kind: "publish", key: "publish:d9", documentId: "d9", itemId: "i1", code: "R-10", itemName: "Onboarding", title: "PRD", pageTitle: "PRD - R-10 - Onboarding", spaceKey: "PROD", parentUrl: null, mode: "sync" },
+      { kind: "import", key: "import:q1", itemId: "i2", code: "R-5", itemName: "Video ads", pageUrl: "https://acme.atlassian.net/wiki/spaces/X/pages/7", docKind: null, mode: "sync", direction: "from_confluence" },
+    ];
+    await page.route("**/api/confluence/to-send**", (r) => r.fulfill({ json: { available: true, documents: [], requests } }));
+    const answer = async (r: import("@playwright/test").Route, title: string) => {
+      const body = r.request().postDataJSON() as { action: string; confirm?: string };
+      posts.push({ url: new URL(r.request().url()).pathname, action: body.action, ...(body.confirm ? { confirm: body.confirm } : {}) });
+      await r.fulfill({ json: body.action === "preview" ? { preview: { action: "create", title, notes: [], excerpt: "Discovery notes", confirm: `tok-${title}` } } : { done: { message: "Done in Confluence." } } });
+    };
+    await page.route("**/api/documents/d9/confluence", (r) => answer(r, "PRD"));
+    await page.route("**/api/documents/import-confluence", (r) => answer(r, "Discovery"));
+    await page.goto("/dev/sync?scenario=readonly");
+    await page.getByRole("button", { name: "Open sync" }).click();
+    const create = page.getByRole("checkbox", { name: "Create the page for R-10 PRD" });
+    const bring = page.getByRole("checkbox", { name: "Import the page for R-5" });
+    await expect(create).toBeEnabled();
+    await expect(bring).toBeEnabled();
+    await expect(create).not.toBeChecked();
+    await expect(bring).not.toBeChecked();
+    expect(posts.map((p) => p.action)).toEqual(["preview", "preview"]);
+    await create.check();
+    await bring.check();
+    await page.getByRole("button", { name: "Apply: add 1 to Product Velocity · create 1 in Confluence" }).dispatchEvent("click");
+    await expect(page.getByText("Done in Confluence.")).toHaveCount(2);
+    expect(posts.slice(2).map((p) => [p.action, p.confirm]).sort()).toEqual([["import", "tok-Discovery"], ["publish", "tok-PRD"]]);
+  });
+});

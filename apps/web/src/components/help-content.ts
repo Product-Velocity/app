@@ -292,7 +292,7 @@ export const FLOW_READ: Table = {
   head: ["Step", "What happens", "Where"],
   rows: [
     ["1. Connect", "Link GitHub (Jira is planned) and choose the repositories", "Account menu: Workspace admin, GitHub"],
-    ["2. Choose", "Each issue is Not pulled, Pulled in or Ignored. Rules set the default for new issues. Nothing is pulled in by itself", "Account menu: This workspace, Incoming issues"],
+    ["2. Choose", "Each issue is Not pulled, Pulled in or Ignored. Rules set the default for new issues (Settings, Integrations, GitHub). Nothing is pulled in by itself", "Sync with delivery platforms: Filter and choose; or Account menu: This workspace, Incoming issues"],
     ["3. Pull in", "A pulled-in issue becomes an initiative. Choose Read only (it follows the issue) or Product Velocity owns it. Its tracker columns stay read-only either way", "Incoming issues: Pull in"],
     ["4. Clean up", "Rename, merge duplicates, regroup, rank, add value and owners. Every change can be undone with Ctrl+Z", "Grid, side panel, bulk bar"],
     ["5. Take ownership", "Choose it when you pull in, or later with Take ownership on the GitHub tab (Make read only undoes it). Product Velocity then sends the name, summary, description and hypothesis after a preview and a confirmation. You own phase, status, rank, value and decisions; the tracker owns build status, progress and PR/CI", "GitHub tab of the side panel; column Tracker Ownership"],

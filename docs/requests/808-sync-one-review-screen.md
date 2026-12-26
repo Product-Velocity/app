@@ -1,7 +1,8 @@
 ---
 issue: 808
-status: in progress
+status: done
 logged: 2026-12-26
+done: 2026-12-26
 title: Sync: one review screen for GitHub, Jira and Confluence, grouped by what will happen
 ---
 From Ashu (2026-12-26): the Jira, Confluence and GitHub sync works well but is confusing, the read and write steps seem off, and there are many steps. It should show: items in Product Velocity that need creating in X, items in X that need creating in Product Velocity, and items with updates on either side that need syncing, where X is Jira, Confluence or GitHub. Faster too, merging steps where possible.
@@ -53,4 +54,6 @@ Built (slice 3): three batches side by side, both trackers side by side, every i
 3. Faster checking.
 4. Incoming issues, Epics and Confluence creates open in this screen; ignore rules move to Settings.
 
-Parity: GitHub and Jira together. Confluence rows reuse the states of the per-document panel (#803).
+Built (slice 4): the separate "new issues first" step is gone. New items are a group of the review screen; "Filter and choose" opens the full list (new, ignored, already in, and the epics) in the same window; chosen ones are ticked rows that the one button adds, with an Undo. It opens by itself above 25 new items. Documents asked to be published and pages asked to be imported are unticked rows. The GitHub ignore rules are in Settings, Integrations, GitHub. The Incoming page stays.
+
+Parity: GitHub and Jira together. Jira has no saved ignore rules (it had none before): issue #820. Confluence rows reuse the states of the per-document panel (#803).

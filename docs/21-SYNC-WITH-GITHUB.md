@@ -188,10 +188,19 @@ Every row of the Outgoing stage that would send has a tick box, plus one box for
 - One button says what it will do, for example "Apply: create 1 in GitHub · update 2". It writes the ticked initiatives one at a time, then the ticked Confluence pages, each with the token of its own preview. Results show on the same rows. A tracker change found mid-way stops the run before Confluence.
 - An unchosen conflict does not block the button: **that whole initiative** is left out of the confirm and waits for the next sync (both engines write nothing for an unsettled initiative).
 - Confluence pages are ticked like any other update; the screen shows no commercial-text warning (`docs/decisions/2026-12-26-sync-one-review-screen.md`). The document's own publish dialog is unchanged.
-- The step for new tracker issues still comes first; it moves into this screen with slice 4.
+- New tracker issues are part of this screen (slice 4, below).
 
 ## Faster checking (#808 slice 3, 2026-12-26; GitHub and Jira alike)
 - Every chosen initiative is listed at once, by ID and name, under **Still checking**; it moves to its group when its check is through. Nothing can be applied until all are checked.
 - The check runs in batches of 5, **3 batches side by side** (`POST /api/sync/check`, the same checks and writes as before; a route because Next.js runs a tab's server actions one at a time). A selection that spans GitHub and Jira reads the two side by side.
 - Initiatives edited in Product Velocity since their last send, or never sent, are checked **first**. Every initiative is still checked every time, so there is no separate "check everything" option.
 - The list is not filled from stored tracker state: the webhooks keep issue state, progress and the tracker lists current, but not the descriptions the comparison needs, so an edit made in the tracker is only seen by reading it.
+
+## New items and Confluence requests in the screen (#808 slice 4, 2026-12-26)
+
+- **No first step.** The screen reads the trackers lightly (at most 8 seconds) and shows **Create in Product Velocity** with the number of new items. Nothing comes in unless a person chooses it. A tracker that cannot be read is left out and never blocks the sync.
+- **Filter and choose** swaps the window to the full list (Not pulled, Ignored, Pulled in) with search and filters: tracker, type, label, repository or Jira project, status (the Jira workflow status, or open and closed) and last activity. "Select all N matching" covers every filtered row, not only the rows drawn. "Add to sync" returns to the review screen with ticked rows; ignoring works at once, as before. It opens by itself when more than 25 items are new.
+- **The one button** adds the ticked items (by project and ownership) after the tracker writes; failures stay on their rows. **Undo adding** removes the new initiatives and puts the issues back.
+- **Epics** without an initiative are a second view of the same list, one per tracker.
+- **Confluence requests** (publish a document, import a page) are rows, unticked, previewed through the same routes and confirm tokens as the document's own dialog. A publish request that names no space or parent page cannot be ticked; choose it in the document's menu.
+- **Rules for future arrivals** (GitHub) are in Settings, Integrations, GitHub. Jira has none yet (#820).

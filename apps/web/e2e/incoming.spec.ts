@@ -133,7 +133,7 @@ test.describe("Incoming list", () => {
     expect(Math.abs((await fromTop()) - before)).toBeLessThan(3); // and the header is still pinned at the top of the box
   });
 
-  test("Select all shown, Invert selection and Clear", async ({ page }) => {
+  test("Select all matching, Invert selection and Clear", async ({ page }) => {
     await open(page);
     const count = page.locator(".incoming-pick");
     await expect(count).toContainText("0 of 8 issues selected");
@@ -141,7 +141,7 @@ test.describe("Incoming list", () => {
     await page.getByRole("button", { name: "Invert selection" }).click();
     await expect(count).toContainText("7 of 8 issues selected");
     await expect(page.getByRole("checkbox", { name: /Select #101 / })).not.toBeChecked();
-    await page.getByRole("button", { name: "Select all shown" }).click();
+    await page.getByRole("button", { name: /^Select all \d+ matching/ }).click();
     await expect(count).toContainText("8 of 8 issues selected");
     await page.getByRole("button", { name: "Clear" }).click();
     await expect(count).toContainText("0 of 8 issues selected");
@@ -152,13 +152,13 @@ test.describe("Incoming list", () => {
     await expect(page.getByText("Also ignore future issues like this")).toHaveCount(0); // no filter, nothing to save
     await page.getByLabel("Issue type", { exact: true }).selectOption("Feature");
     await expect(page.getByLabel(/Also ignore future issues like this \(issue type is Feature\)/)).toBeVisible();
-    await page.getByRole("button", { name: "Select all shown" }).click();
+    await page.getByRole("button", { name: /^Select all \d+ matching/ }).click();
     await page.getByLabel(/Also ignore future issues like this/).check();
     await page.getByRole("button", { name: /^Ignore 3/ }).click();
     await page.getByRole("button", { name: "Only the selected" }).click(); // #106 has sub-issues that are not selected: asked first
     const status = page.getByRole("status").filter({ hasText: "Ignored 3 issues" });
     await expect(status).toContainText("Saved for issues that arrive from now on: Issue type is Feature → Ignore");
-    await expect(page.locator(".incoming-rules li", { hasText: "Issue type is Feature" })).toContainText("→ Ignore"); // now in the rules list
+    await expect(page.locator(".incoming-rules-note")).toContainText("2 rules ignore some issues as they arrive"); // managed in Settings
     // and with a second condition the rule is not offered, and the reason is given
     await page.getByLabel("Issue type", { exact: true }).selectOption("Task");
     await page.getByLabel("Label", { exact: true }).selectOption({ index: 1 });

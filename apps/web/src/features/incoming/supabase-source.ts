@@ -19,7 +19,7 @@ export class SupabaseIncomingSource implements IncomingSource {
         .eq("tenant_id", this.tenantId).eq("connection_id", conn.id).order("gh_updated_at", { ascending: false, nullsFirst: false }).order("id").range(from, from + PAGE - 1);
       if (error) throw new Error(msg(error));
       for (const r of data ?? []) {
-        issues.push({ id: r.id, repo: r.repo_full_name, number: r.issue_number, title: r.title, issueType: r.issue_type, labels: r.labels ?? [], state: r.state === "closed" ? "closed" : "open", parentNumber: r.parent_number, url: r.html_url, pullState: r.pull_state as PullState, ignoreReason: r.ignore_reason, itemId: r.item_id, updatedAt: r.gh_updated_at });
+        issues.push({ id: r.id, tracker: "github", repo: r.repo_full_name, number: r.issue_number, title: r.title, issueType: r.issue_type, labels: r.labels ?? [], state: r.state === "closed" ? "closed" : "open", parentNumber: r.parent_number, url: r.html_url, pullState: r.pull_state as PullState, ignoreReason: r.ignore_reason, itemId: r.item_id, updatedAt: r.gh_updated_at });
       }
       if (!data || data.length < PAGE) break;
     }
