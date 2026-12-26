@@ -270,13 +270,12 @@ describe("asking for a document to be published to Confluence (issue #693 slice 
     expect(r.data.notes.join(" ")).toContain("already on a page");
   });
 
-  it("explains a bad space, parent, choice, a missing document and a workspace document, in words for Claude", async () => {
+  it("explains a bad space, parent, choice, a missing document, in words for Claude", async () => {
     const s = setup({ docs: [doc(), doc({ id: "w1", item_code: "", scope: "workspace" })] });
     expect((await s.call("request_confluence_publish", { document: "d1", space_key: "Go to market" })).text).toMatch(/short key/);
     expect((await s.call("request_confluence_publish", { document: "d1", parent_url: "https://acme.atlassian.net/wiki/x/short" })).text).toMatch(/\/pages\/12345\//);
     expect((await s.call("request_confluence_publish", { document: "d1", after_publishing: "forever" })).text).toMatch(/keep_in_sync/);
     expect((await s.call("request_confluence_publish", { document: "nope" })).text).toMatch(/No document "nope"/);
-    expect((await s.call("request_confluence_publish", { document: "w1" })).text).toMatch(/workspace itself/);
     expect(s.requested).toEqual([]);
   });
 
@@ -311,6 +310,26 @@ describe("asking for a document to be published to Confluence (issue #693 slice 
     const withBoth = doc({ confluence: { page_url: "https://acme.atlassian.net/wiki/spaces/X/pages/1", page_title: "PRD", source: "pv", direction: "to_confluence", space_key: "X", mode: "sync", linked: true, published_version: 1, out_of_date: false }, publish_request: { mode: "sync", space_key: "X", parent_url: null, title: null, note: null, requested_by: "Claude", ai_model: null } });
     const s = setup({ docs: [withBoth] });
     expect((await s.call("list_documents", { item: "R-01" })).data.documents[0]).toMatchObject({ confluence: { linked: true, space_key: "X" }, publish_request: { requested_by: "Claude" } });
+  });
+});
+
+describe("company documents and Confluence (issue #804)", () => {
+  const PAGE = "https://acme.atlassian.net/wiki/spaces/GTM/pages/42/Customers";
+  const ws = doc({ id: "w1", item_code: "", scope: "workspace", kind: "other" });
+
+  it("Claude may ask to publish one; nothing is sent and a person confirms under Documents", async () => {
+    const s = setup({ docs: [ws] });
+    const r = await s.call("request_confluence_publish", { document: "w1", space_key: "GTM" });
+    expect(r.data).toMatchObject({ status: "requested", nothing_sent: true });
+    expect(r.data.notes.join(" ")).toMatch(/Nothing was sent to Confluence.*under Documents.*Confluence….*confirms/);
+  });
+  it("request_confluence_import without an item records a company import: any page address, a workspace kind, nothing read", async () => {
+    const s = setup({ links: [] });
+    const r = await s.call("request_confluence_import", { url: PAGE, kind: "strategy", after_importing: "both_ways" });
+    expect(r.data).toMatchObject({ status: "requested", scope: "workspace", nothing_read: true });
+    expect(s.asked).toEqual([{ kind: "import", arg: null, r: { pageUrl: PAGE, docKind: "strategy", mode: "sync", direction: "both", note: null, aiModel: null } }]);
+    expect(s.created).toEqual([]);
+    expect((await s.call("request_confluence_import", { url: PAGE, kind: "go_to_market" })).isError).toBe(true);
   });
 });
 

@@ -14,7 +14,7 @@ export type PanelView = "state" | "setup" | "push" | "pull" | "merge";
  * both have text). A linked one opens on its state with one next action; that action's preview opens in the same place and closing it comes back to the state.
  * `start` goes straight to one step (an open request asks for it).
  */
-export function ConfluencePanel({ doc, itemId, start, onClose, onChanged }: { doc: DocView; itemId: string; start?: PanelView; onClose: () => void; onChanged: () => void }) {
+export function ConfluencePanel({ doc, itemId, start, onClose, onChanged }: { doc: Pick<DocView, "id" | "title" | "version" | "aiDraft" | "characters" | "confluence">; /** The initiative the document is on; null for a company document. */ itemId: string | null; start?: PanelView; onClose: () => void; onChanged: () => void }) {
   // decided once, when the panel opens: the document reloads after a write and the step on screen must not change under the person
   const [first] = useState<PanelView>(() => start ?? (doc.confluence?.linked ? "state" : "setup"));
   const [view, setView] = useState<PanelView>(first);

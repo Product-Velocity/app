@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { DOC_KINDS, DOC_KIND_LABEL, type DocKind } from "@pv/domain";
+import { DOC_KINDS, WORKSPACE_DOC_KINDS, docKindLabel, type DocKind } from "@pv/domain";
 import { ConfluencePageTree } from "./confluence-page-tree";
 import { ConfluenceSpacePicker, lastSpaceKey } from "./confluence-space-picker";
 
@@ -20,9 +20,11 @@ type Done = { message: string; page?: { url: string | null; version: number } };
  * document that is kept from a page for a newer version. Both show a preview first (the converted text and what could not be carried over) and write only after
  * a confirmation; the page is only ever read, never written. A document created here is "Do not share" until a person decides.
  */
-export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, onChanged }: {
+export function ConfluenceImportDialog({ mode, itemId, tenantId, doc, prefill, onClose, onChanged }: {
   mode: "import" | "refresh";
-  itemId: string;
+  /** The initiative the new document goes on; null for a company document, which then needs tenantId. */
+  itemId: string | null;
+  tenantId?: string;
   /** The document to refresh (mode refresh). */
   doc?: { id: string; title: string };
   /** An address and kind to start from (a link the person already has on the initiative). */
@@ -31,6 +33,9 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
   onChanged: () => void;
 }) {
   const titleId = useId();
+  const owner: Record<string, string> = itemId ? { item: itemId } : { tenant: tenantId ?? "" };
+  const ownerQuery = new URLSearchParams(owner).toString();
+  const kinds: readonly string[] = itemId ? DOC_KINDS : WORKSPACE_DOC_KINDS;
   const firstRef = useRef<HTMLInputElement>(null);
   const [pageUrl, setPageUrl] = useState(prefill?.pageUrl ?? "");
   const [kind, setKind] = useState<DocKind>(prefill?.kind ?? "other");
@@ -49,7 +54,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
   const openBrowse = async () => {
     setBrowse("loading"); setError(null);
     try {
-      const r = await fetch(`/api/documents/import-confluence/pages?item=${encodeURIComponent(itemId)}&spaces=1`);
+      const r = await fetch(`/api/documents/import-confluence/pages?${ownerQuery}&spaces=1`);
       const j = (await r.json().catch(() => ({}))) as { spaces?: { key: string; name: string }[]; siteUrl?: string; error?: string };
       if (!r.ok || !j.spaces || !j.siteUrl) { setBrowse(null); setError(j.error ?? "Confluence could not be read."); return; }
       setBrowse({ spaces: j.spaces, siteUrl: j.siteUrl }); { const last = lastSpaceKey(); setSpace(j.spaces.some((x: { key: string }) => x.key === last) ? (last as string) : (j.spaces[0]?.key ?? "")); }
@@ -66,7 +71,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
     } catch { setError("Product Velocity could not be reached. Nothing was changed."); return null; } finally { setBusy(false); }
   };
   const docUrl = doc ? `/api/documents/${doc.id}/confluence` : "";
-  const importBody = (extra: Record<string, unknown> = {}) => ({ item: itemId, pageUrl: pageUrl.trim(), kind, mode: after, ...(after === "sync" ? { direction: twoWay ? "both" : "from_confluence" } : {}), ...(title.trim() ? { title: title.trim() } : {}), ...extra });
+  const importBody = (extra: Record<string, unknown> = {}) => ({ ...owner, pageUrl: pageUrl.trim(), kind, mode: after, ...(after === "sync" ? { direction: twoWay ? "both" : "from_confluence" } : {}), ...(title.trim() ? { title: title.trim() } : {}), ...extra });
 
   useEffect(() => { firstRef.current?.focus(); }, []);
   // a refresh starts by reading the page: the person only decides after seeing what changed
@@ -103,7 +108,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
           <>
             {mode === "import" && (
               <>
-                <p className="muted">The text of the page is copied into a new document; importing does not change the page. The document is kept out of the tracker issue until you choose to share it. The conversion is not perfect (images, macros and merged cells do not carry over), and the preview says what was left out.</p>
+                <p className="muted">The text of the page is copied into a new document; importing does not change the page. {itemId ? "The document is kept out of the tracker issue until you choose to share it." : "Company documents are never sent to GitHub or Jira."}{" "}The conversion is not perfect (images, macros and merged cells do not carry over), and the preview says what was left out.</p>
                 {browse === null && <p><button type="button" className="btn" disabled={busy} onClick={() => void openBrowse()}>Browse Confluence</button> <span className="muted">or paste the address of the page below.</span></p>}
                 {browse === "loading" && <p role="status">Reading the spaces…</p>}
                 {browse && browse !== "loading" && (
@@ -111,7 +116,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
                     <ConfluenceSpacePicker spaces={browse.spaces} value={space} onChange={(k) => { setSpace(k); setChosen(null); setPageUrl(""); setImp(null); }} />
                     {space && (
                       <ConfluencePageTree
-                        key={space} pagesUrl={`/api/documents/import-confluence/pages?item=${encodeURIComponent(itemId)}`} spaceKey={space} spaceName={browse.spaces.find((x) => x.key === space)?.name} label="Page to read" selectedId={chosen}
+                        key={space} pagesUrl={`/api/documents/import-confluence/pages?${ownerQuery}`} spaceKey={space} spaceName={browse.spaces.find((x) => x.key === space)?.name} label="Page to read" selectedId={chosen}
                         onSelect={(pg) => { setChosen(pg?.id ?? null); setPageUrl(pg ? `${browse.siteUrl}/wiki/pages/viewpage.action?pageId=${pg.id}` : ""); setImp(null); }}
                       />
                     )}
@@ -121,7 +126,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
                 <input id={`${titleId}-u`} ref={firstRef} type="url" placeholder="Paste the address of the Confluence page" value={pageUrl} onChange={(e) => { setPageUrl(e.target.value); setChosen(null); setImp(null); }} />
                 <label className="dialog-label" htmlFor={`${titleId}-k`}>What kind of document is it</label>
                 <select id={`${titleId}-k`} value={kind} onChange={(e) => { setKind(e.target.value as DocKind); setImp(null); }}>
-                  {DOC_KINDS.map((k) => <option key={k} value={k}>{DOC_KIND_LABEL[k]}</option>)}
+                  {kinds.map((k) => <option key={k} value={k}>{docKindLabel(k)}</option>)}
                 </select>
                 <label className="dialog-label" htmlFor={`${titleId}-t`}>Document title (optional, the page title when left out)</label>
                 <input id={`${titleId}-t`} type="text" maxLength={200} value={title} onChange={(e) => { setTitle(e.target.value); setImp(null); }} />
@@ -140,7 +145,7 @@ export function ConfluenceImportDialog({ mode, itemId, doc, prefill, onClose, on
             {imp && (
               <div className="stack" role="region" aria-label="Preview">
                 <h3>Preview</h3>
-                <p><strong>{imp.title}</strong> · {DOC_KIND_LABEL[imp.kind]} · page version {imp.page.version} in space {imp.page.spaceKey} · {imp.characters.toLocaleString("en")} characters.</p>
+                <p><strong>{imp.title}</strong> · {docKindLabel(imp.kind)} · page version {imp.page.version} in space {imp.page.spaceKey} · {imp.characters.toLocaleString("en")} characters.</p>
                 {excerpt(imp.excerpt, imp.truncated)}
                 {lost(imp.lost)}
                 {imp.notes.map((n) => <p key={n} className="muted">{n}</p>)}

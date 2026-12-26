@@ -4,6 +4,9 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AI_TOOL_LABEL, canEditItems, docKindLabel, formatDate } from "@pv/domain";
 import { requireWorkspace } from "@/lib/session";
+import { CompanyDocConfluence } from "@/features/portfolio/company-confluence";
+import { companyConfluence } from "@/lib/confluence/company";
+import { confluenceSiteFor } from "@/lib/confluence/server";
 import { DocumentControls } from "./controls";
 
 const STATUS: Record<string, string> = { draft: "Draft", in_review: "In review", approved: "Approved" };
@@ -22,6 +25,8 @@ export default async function WorkspaceDocumentPage({ params }: { params: Promis
   const doc = d.data as Doc | null;
   if (!doc) notFound();
   const versions = (v.data ?? []) as Version[];
+  const canPublish = active.role === "creator" || active.role === "admin";
+  const [conf, site] = await Promise.all([companyConfluence(supabase, active.tenantId, [doc]), canPublish ? confluenceSiteFor(active.tenantId) : null]);
   const day = (iso: string) => formatDate(iso.slice(0, 10), new Date());
   const by = (t: string | null, m: string | null) => (t ? `${AI_TOOL_LABEL[t] ?? t}${m ? ` (${m})` : ""}` : "a person");
   return (
@@ -33,6 +38,12 @@ export default async function WorkspaceDocumentPage({ params }: { params: Promis
         {doc.ai_tool ? ` · written by ${by(doc.ai_tool, doc.ai_model)}` : ""}
       </p>
       {canEditItems(active.role) && <DocumentControls id={doc.id} status={doc.status} aiDraft={doc.ai_draft} />}
+      {canPublish && (site || conf.pages.has(doc.id)) && (
+        <CompanyDocConfluence
+          doc={{ id: doc.id, title: doc.title, version: doc.version, aiDraft: doc.ai_draft, characters: doc.body.length }}
+          confluence={conf.pages.get(doc.id) ?? null} publishRequest={conf.publish.get(doc.id) ?? null} refreshRequest={conf.refresh.get(doc.id) ?? null}
+        />
+      )}
       <div className="md-preview card" data-testid="workspace-document-body">
         {doc.body.trim() ? (
           <Markdown
@@ -53,7 +64,7 @@ export default async function WorkspaceDocumentPage({ params }: { params: Promis
           <li key={x.version} className="hint">Version {x.version} · {day(x.saved_at)} · {by(x.ai_tool, x.ai_model)}</li>
         ))}
       </ul>
-      <p className="hint">Documents of the workspace are never sent to GitHub or Jira. To change the text, ask your AI assistant to revise it.</p>
+      <p className="hint">Documents of the workspace are never sent to GitHub or Jira. To change the text, ask your AI assistant to revise it, or edit the Confluence page it is kept with.</p>
     </div>
   );
 }

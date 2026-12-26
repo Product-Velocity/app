@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { docKindLabel, formatDate, summarizeProfile, type ProfileSections } from "@pv/domain";
 import { requireWorkspace } from "@/lib/session";
+import { CompanyConfluenceImport } from "@/features/portfolio/company-confluence";
+import { confluenceStatus } from "@/features/portfolio/share-state";
+import { companyConfluence } from "@/lib/confluence/company";
+import { confluenceSiteFor } from "@/lib/confluence/server";
 
 export const metadata = { title: "Documents · Product Velocity" };
 
@@ -20,11 +24,14 @@ export default async function DocumentsPage() {
   const list = (docs.data ?? []) as Row[];
   const profile = (p.data as { status: string; version: number; ai_draft: boolean; researched_at: string | null; confirmed_at: string | null; updated_at: string; sections: ProfileSections } | null) ?? null;
   const sum = summarizeProfile(profile);
+  const canPublish = active.role === "creator" || active.role === "admin";
+  const [conf, site] = await Promise.all([companyConfluence(supabase, active.tenantId, list), canPublish ? confluenceSiteFor(active.tenantId) : null]);
   const day = (iso: string) => formatDate(iso.slice(0, 10), new Date());
   return (
     <div className="page-narrow">
       <h1>Documents</h1>
       <p className="muted">What your workspace has in writing: the company profile and the documents that belong to the whole workspace, such as vision, strategy, the north star and weekly updates. Documents on one initiative are on its Spec tab. Ask your AI assistant to write them with the <code>pv-</code> skills (type <code>pv-help</code> to see them).</p>
+      {site && <CompanyConfluenceImport tenantId={active.tenantId} requests={conf.imports} />}
       <ul className="list-plain" aria-label="Workspace documents">
         <li className="card">
           <Link href="/settings/company-profile"><strong>Company profile</strong></Link>
@@ -38,6 +45,8 @@ export default async function DocumentsPage() {
             <Link href={`/documents/${d.id}`}><strong>{d.title}</strong></Link>
             <p className="hint">
               {docKindLabel(d.kind)} · {STATUS[d.status] ?? d.status}{d.ai_draft ? " · AI draft" : ""} · version {d.version} · updated {day(d.updated_at)}
+              {conf.pages.get(d.id)?.linked ? ` · Confluence: ${confluenceStatus(conf.pages.get(d.id)!).chip}` : ""}
+              {conf.publish.has(d.id) || conf.refresh.has(d.id) ? " · Confluence request waiting" : ""}
             </p>
           </li>
         ))}

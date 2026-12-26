@@ -3,7 +3,7 @@
  * initiative. Documents never reach GitHub. Claude can write and revise them but never approves one (CLAUDE.md rule 3).
  */
 import { buildExtract, checkDocumentInput, checkImportRequest, checkPublishRequest, checkRefreshRequest, DOC_KINDS, MAX_DOCS_PER_ITEM, MAX_DOC_CHARS, SKILLS, skillExtract, WORKSPACE_DOC_KINDS } from "@pv/domain";
-import type { ToolDef } from "./rpc";
+import type { McpBackend as Backend, ToolDef } from "./rpc";
 import { ToolInputError } from "./tool-error";
 import { updateItems } from "./write-tools";
 
@@ -35,6 +35,15 @@ const PUBLISH_NOTES = [
   "Nothing was sent to Confluence. A person opens the document's menu on the Spec tab, chooses Confluence…, reviews the preview and confirms. Tell them where to find it.",
   "If Confluence is not connected yet, a workspace admin connects it under Settings, Integrations, Confluence.",
 ];
+const WORKSPACE_PUBLISH_NOTE = "Nothing was sent to Confluence. A person opens the document under Documents, chooses Confluence…, reviews the preview and confirms. Tell them where to find it.";
+const WORKSPACE_READ_NOTE = "Nothing was read into Product Velocity and nothing was changed. A person opens the request under Documents, sees a preview and confirms; you can never confirm it.";
+/** The initiative a document is on, or null for a document of the workspace itself (issue #804). */
+const itemIdOf = async (b: Backend, doc: { item_code: string; scope?: string }): Promise<string | null> => {
+  if (doc.scope === "workspace") return null;
+  const d = await b.read.itemDetail(doc.item_code);
+  if (!d) throw new ToolInputError(`No initiative "${doc.item_code}" in this workspace, or you cannot change it.`);
+  return d.row.id;
+};
 const requestView = (r: { mode: string; spaceKey: string | null; parentUrl: string | null; title: string | null; note: string | null }) => ({ mode: r.mode, space_key: r.spaceKey, parent_url: r.parentUrl, title: r.title, note: r.note });
 
 const listDocuments: ToolDef = {
@@ -282,7 +291,7 @@ const requestConfluencePublish: ToolDef = {
   name: "request_confluence_publish",
   title: "Ask for a document to be published to Confluence",
   description:
-    "Asks for a document of an initiative to be published to a Confluence page. This only records a request: NOTHING is sent to Confluence. A person opens the document's menu on the Spec tab (Confluence…), sees a preview with a warning for commercial text, and confirms; you can never confirm or send it. " +
+    "Asks for a document (of an initiative, or of the workspace itself) to be published to a Confluence page. This only records a request: NOTHING is sent to Confluence. A person opens the document's menu on the Spec tab (Confluence…), sees a preview with a warning for commercial text, and confirms; you can never confirm or send it. " +
     "Say where when you know: space_key (the short key such as PRD, not the name) and parent_url (the address of the page it goes under). Leave out what the person has not told you; they choose in the dialog. " +
     "after_publishing keep_in_sync (default) keeps the page up to date: when the document changes the page shows as out of date and a person confirms each update. once writes the page once and lets go of it. " +
     "Asking again for the same document replaces the open request. list_documents and get_document show the open request and the page the document is on. " + DATA,
@@ -295,11 +304,8 @@ const requestConfluencePublish: ToolDef = {
     if (!c.ok) throw new ToolInputError(c.error);
     const doc = await b.read.document(id);
     if (!doc) throw new ToolInputError(`No document "${id}" in this workspace, or you cannot read it. list_documents shows the ids.`);
-    if (doc.scope === "workspace") throw new ToolInputError("A document of the workspace itself cannot be published to Confluence yet; only a document on an initiative.");
-    const d = await b.read.itemDetail(doc.item_code);
-    if (!d) throw new ToolInputError(`No initiative "${doc.item_code}" in this workspace, or you cannot change it.`);
-    await b.write.publishRequests.set({ id: doc.id, itemId: d.row.id }, c.value);
-    const notes = [...PUBLISH_NOTES];
+    await b.write.publishRequests.set({ id: doc.id, itemId: await itemIdOf(b, doc) }, c.value);
+    const notes = doc.scope === "workspace" ? [WORKSPACE_PUBLISH_NOTE, PUBLISH_NOTES[1]!] : [...PUBLISH_NOTES];
     if (doc.confluence?.linked) notes.push(`This document is already on a page (${doc.confluence.page_url}). A person updates that page from the same menu, after a preview.`);
     return { status: "requested", document: { id: doc.id, item: doc.item_code, title: doc.title, kind: doc.kind, version: doc.version }, request: requestView(c.value), nothing_sent: true, notes };
   },
@@ -330,22 +336,27 @@ const requestConfluenceImport: ToolDef = {
   name: "request_confluence_import",
   title: "Ask for a Confluence page to be read into a document",
   description:
-    "Asks for a Confluence page that is already a link on an initiative to be copied into a new document. This only records a request: NOTHING is read into a document and no link is made. A person opens the Spec tab (Import from Confluence), sees a preview with what could not be carried over, and confirms; you can never confirm it. " +
-    "The page must be one of the initiative's links (add it first with add_link, with its kind, and tell the person). kind is what the document is (prd, go_to_market, business_case, ...); leave it out if unsure. " +
+    "Asks for a Confluence page to be copied into a new document: give item for a page that is already a link on that initiative, or leave item out for a company document (a customer list, strategy and so on). This only records a request: NOTHING is read into a document and no link is made. A person opens the Spec tab (Import from Confluence), sees a preview with what could not be carried over, and confirms; you can never confirm it. " +
+    "For an initiative the page must be one of its links (add it first with add_link, with its kind, and tell the person). kind is what the document is (prd, go_to_market, business_case, ...); leave it out if unsure. " +
     "after_importing keep_updated (default): the page stays the source and a person can update the document from it later, the page is never written. both_ways: also write changes made in Product Velocity back to the page, a person confirms each update. once: copy the text once, then let go. " +
     "Asking again for the same page replaces the open request. To read a linked page yourself without making a document, use read_confluence_page. " + DATA,
-  inputSchema: { type: "object", properties: { item: ITEM, url: { type: "string", maxLength: 2000, description: "The https address of the Confluence page; it must be one of the initiative's links (get_item lists them)." }, kind: { type: "string", enum: [...DOC_KINDS], description: "What kind of document it is. Leave out if you do not know." }, after_importing: { type: "string", enum: ["keep_updated", "both_ways", "once"] }, note: { type: "string", maxLength: 500, description: "One line for the person who confirms: why this page should be a document." }, ai_model: AI_MODEL_PROP }, required: ["item", "url"], additionalProperties: false },
+  inputSchema: { type: "object", properties: { item: ITEM, url: { type: "string", maxLength: 2000, description: "The https address of the Confluence page. With item it must be one of that initiative's links (get_item lists them)." }, kind: { type: "string", enum: [...new Set([...DOC_KINDS, ...WORKSPACE_DOC_KINDS])], description: "What kind of document it is (a company document takes a workspace kind). Leave out if you do not know." }, after_importing: { type: "string", enum: ["keep_updated", "both_ways", "once"] }, note: { type: "string", maxLength: 500, description: "One line for the person who confirms: why this page should be a document." }, ai_model: AI_MODEL_PROP }, required: ["url"], additionalProperties: false },
   annotations: CHANGE,
   mode: "write",
   run: async (b, a) => {
-    const c = checkImportRequest(a);
-    if (!c.ok) throw new ToolInputError(c.error);
     const code = str(a.item);
+    const c = checkImportRequest(a, { workspace: !code });
+    if (!c.ok) throw new ToolInputError(c.error);
+    const done = { status: "requested", page: c.value.pageUrl, kind: c.value.docKind, after_importing: a.after_importing ?? "keep_updated", note: c.value.note, nothing_read: true };
+    if (!code) {
+      await b.write.readRequests.setImport(null, c.value);
+      return { ...done, scope: "workspace", notes: [WORKSPACE_READ_NOTE, READ_NOTES[1]!] };
+    }
     const d = await b.read.itemDetail(code);
     if (!d) throw new ToolInputError(`No initiative "${code}" in this workspace, or you cannot change it.`);
     if (!d.links.some((l) => l.url === c.value.pageUrl)) throw new ToolInputError(`That address is not one of the links of ${String(d.row.item_code)}. Only a page someone linked on the initiative can be imported: add it with add_link (with its kind), then ask again.`);
     await b.write.readRequests.setImport(d.row.id, c.value);
-    return { status: "requested", item: String(d.row.item_code), page: c.value.pageUrl, kind: c.value.docKind, after_importing: a.after_importing ?? "keep_updated", note: c.value.note, nothing_read: true, notes: READ_NOTES };
+    return { ...done, item: String(d.row.item_code), notes: READ_NOTES };
   },
 };
 
@@ -364,20 +375,17 @@ const requestConfluenceRefresh: ToolDef = {
     if (!c.ok) throw new ToolInputError(c.error);
     const doc = await b.read.document(id);
     if (!doc) throw new ToolInputError(`No document "${id}" in this workspace, or you cannot read it. list_documents shows the ids.`);
-    if (doc.scope === "workspace") throw new ToolInputError("Only a document on an initiative can be kept from a Confluence page.");
     if (!doc.confluence?.linked) throw new ToolInputError("That document is not linked to a Confluence page. A person imports a page into a document first (request_confluence_import).");
-    if (doc.confluence.direction === "to_confluence") throw new ToolInputError("That document only writes to its page; it never reads it back. A person can change the direction on the Spec tab (Confluence…).");
-    const d = await b.read.itemDetail(doc.item_code);
-    if (!d) throw new ToolInputError(`No initiative "${doc.item_code}" in this workspace, or you cannot change it.`);
-    await b.write.readRequests.setRefresh({ id: doc.id, itemId: d.row.id }, c.value);
-    return { status: "requested", document: { id: doc.id, item: doc.item_code, title: doc.title, version: doc.version }, direction: doc.confluence.direction, note: c.value.note, nothing_read: true, notes: READ_NOTES };
+    if (doc.confluence.direction === "to_confluence") throw new ToolInputError("That document only writes to its page; it never reads it back. A person can change the direction in the document's Confluence… panel.");
+    await b.write.readRequests.setRefresh({ id: doc.id, itemId: await itemIdOf(b, doc) }, c.value);
+    return { status: "requested", document: { id: doc.id, item: doc.item_code, title: doc.title, version: doc.version }, direction: doc.confluence.direction, note: c.value.note, nothing_read: true, notes: doc.scope === "workspace" ? [WORKSPACE_READ_NOTE, READ_NOTES[1]!] : READ_NOTES };
   },
 };
 
 const withdrawConfluenceReadRequest: ToolDef = {
   name: "withdraw_confluence_read_request",
   title: "Withdraw a request to import or refresh from Confluence",
-  description: "Removes an open request to import a page (give item and url) or to update a document from its page (give document). It changes no document and no page. " + DATA,
+  description: "Removes an open request to import a page (give url, with item when it is for an initiative) or to update a document from its page (give document). It changes no document and no page. " + DATA,
   inputSchema: { type: "object", properties: { item: ITEM, url: { type: "string", maxLength: 2000, description: "The page address of the import request, with item." }, document: DOC }, additionalProperties: false },
   annotations: CHANGE,
   mode: "write",
@@ -391,7 +399,8 @@ const withdrawConfluenceReadRequest: ToolDef = {
     }
     const code = str(a.item);
     const url = str(a.url);
-    if (!code || !url) throw new ToolInputError("Give document (a refresh request), or item and url (an import request).");
+    if (!url) throw new ToolInputError("Give document (a refresh request), or url, with item for an initiative (an import request).");
+    if (!code) return { status: (await b.write.readRequests.withdraw({ itemId: null, pageUrl: url })) ? "withdrawn" : "none_open", scope: "workspace", page: url };
     const d = await b.read.itemDetail(code);
     if (!d) throw new ToolInputError(`No initiative "${code}" in this workspace, or you cannot change it.`);
     const removed = await b.write.readRequests.withdraw({ itemId: d.row.id, pageUrl: url });
