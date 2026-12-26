@@ -17,6 +17,7 @@ export const MACRO_CATALOG = {
   role: { kind: "text", fallback: "member", sample: "Creator", label: "Role offered" },
   requester: { kind: "text", fallback: "Someone", sample: "Jo Park", label: "Person asking for access" },
   code: { kind: "text", fallback: "", sample: "123456", label: "One-time code" },
+  change: { kind: "text", fallback: "A way to sign in to your account changed.", sample: "A passkey was added to your account.", label: "What changed about the sign-in" },
   session: { kind: "text", fallback: "the session", sample: "Q1 priorities", label: "Alignment session name" },
   closes: { kind: "text", fallback: "", sample: "12 Dec 2026", label: "Closing date" },
   expires: { kind: "text", fallback: "60 minutes", sample: "60 minutes", label: "How long the link or code works" },

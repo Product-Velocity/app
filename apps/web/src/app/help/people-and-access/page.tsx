@@ -18,6 +18,7 @@ export default function PeopleAndAccessHelp() {
         { id: "states", label: "How a person moves" },
         { id: "votes", label: "What a vote shows" },
         { id: "names", label: "Names and greetings" },
+        { id: "locked-out", label: "Somebody is locked out" },
         { id: "cases", label: "Use-cases" },
         { id: "claude", label: "Claude and other assistants" },
       ]}
@@ -68,6 +69,19 @@ export default function PeopleAndAccessHelp() {
             "In a drop-down a person appears as “Name, email”, so two people with the same name can be told apart. Cells, cards and reports show the name only.",
           ]}
         />
+      </HelpSection>
+
+      <HelpSection id="locked-out" title="Somebody lost their phone and is locked out">
+        <p>Two-factor sign-in asks for a code from an app on your phone. There are two ways back in when the phone is gone.</p>
+        <HelpList
+          items={[
+            "Use a recovery code: on the page that asks for the code, choose “Use a recovery code”. One code lets you in once. Then set up the app on your new phone; you get new codes with it.",
+            "No codes: ask an admin of your workspace. In Members, the Two-factor column has Reset. The admin should call you first, because anybody can write an email in your name.",
+            "“Reset by support” means the account also opens something outside this workspace. Then only Product Velocity support can reset it.",
+            "A reset signs the person out everywhere, AI assistants included, and we email them about it.",
+          ]}
+        />
+        <HelpWhere>Your account menu, then Security, to make or replace your recovery codes. They are shown only once.</HelpWhere>
       </HelpSection>
 
       <HelpSection id="cases" title="Use-cases">

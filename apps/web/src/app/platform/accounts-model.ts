@@ -41,6 +41,8 @@ export type MemberRow = {
   expires_at: string | null;
   email_status: string | null;
   ai_agents: string[];
+  /** Two-factor sign-in is on and staff may reset it. */
+  two_factor?: boolean;
 };
 
 export const CHIPS = [
@@ -148,6 +150,8 @@ export function memberErrorText(code: string | undefined): string {
     case "PV012": return "This account only invites people at its authorized domains.";
     case "PV003": return "An account must keep at least one active admin.";
     case "PV027": return "That change is not allowed for this person.";
+    case "PV041": return "Two-factor sign-in is already off for this person.";
+    case "PV042": return "You cannot reset your own two-factor sign-in.";
     case "22023": return "That invitation is no longer pending.";
     case "P0002": return "That account or person no longer exists.";
     default: return "That did not work. Please try again.";

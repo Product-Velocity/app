@@ -4,7 +4,7 @@ import { emailConfigured } from "@/lib/email/resend";
 import { MembersGrid, type GridRow } from "./members-grid";
 import { InviteForm } from "./forms";
 import { PeopleNotInvited, type NotInvitedPerson } from "./people-list";
-import { addPerson, changeMemberStatus, linkPerson, removePerson, setMemberGithubUsername, updateMember, updatePerson } from "./actions";
+import { addPerson, changeMemberStatus, linkPerson, removePerson, resetTwoFactor, setMemberGithubUsername, updateMember, updatePerson } from "./actions";
 import type { Role } from "@/lib/roles";
 
 export const metadata = { title: "Members · Product Velocity" };
@@ -35,8 +35,9 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   let rows: GridRow[] = [];
   if (isAdmin) {
-    const { data } = await supabase.rpc("members_grid", { p_tenant: active.tenantId });
-    rows = ((data ?? []) as GridRow[]).map((r) => (r.user_id ? { ...r, first_name: namesByUser.get(r.user_id)?.first ?? null, last_name: namesByUser.get(r.user_id)?.last ?? null } : r));
+    const [{ data }, { data: strong, error: strongError }] = await Promise.all([supabase.rpc("members_grid", { p_tenant: active.tenantId }), supabase.rpc("members_two_factor", { p_tenant: active.tenantId })]);
+    const twoFactor = new Map(((strong ?? []) as { member_id: string; can_reset: boolean }[]).map((s) => [s.member_id, s.can_reset ? "can-reset" as const : "on" as const]));
+    rows = ((data ?? []) as GridRow[]).map((r) => (r.user_id ? { ...r, two_factor: strongError ? null : twoFactor.get(r.member_id ?? "") ?? "off", first_name: namesByUser.get(r.user_id)?.first ?? null, last_name: namesByUser.get(r.user_id)?.last ?? null } : r));
   } else {
     // everyone else sees the active people only
     const { data: people } = await supabase.rpc("tenant_directory", { p_tenant: active.tenantId });
@@ -81,7 +82,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         workspaceName={active.tenantName}
         emailEnabled={emailConfigured()}
         initialFilter={initialFilter}
-        actions={{ changeMemberStatus, updateMember, setMemberGithubUsername }}
+        actions={{ changeMemberStatus, updateMember, setMemberGithubUsername, resetTwoFactor }}
         inviteForm={isAdmin ? <InviteForm workspaceName={active.tenantName} emailEnabled={emailConfigured()} /> : null}
       />
       {isAdmin && (

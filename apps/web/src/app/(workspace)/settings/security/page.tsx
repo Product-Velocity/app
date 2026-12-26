@@ -1,47 +1,28 @@
 import { requireUser } from "@/lib/session";
-import { EnrollTotp } from "./enroll";
-import { removeFactor } from "./actions";
 import { Passkeys } from "./passkeys";
+import { TwoFactor } from "./two-factor";
 
 export const metadata = { title: "Security · Product Velocity" };
 
-export default async function SecurityPage() {
+export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const { status } = await searchParams;
   const { supabase } = await requireUser("/settings/security");
-  const { data } = await supabase.auth.mfa.listFactors();
-  const verified = data?.totp ?? [];
+  const [{ data }, { data: left, error }] = await Promise.all([supabase.auth.mfa.listFactors(), supabase.rpc("recovery_codes_left")]);
+  const factors = (data?.totp ?? []).map((f) => ({ id: f.id, name: f.friendly_name ?? "Authenticator app" }));
 
   return (
     <div className="page-narrow">
       <h1>Security</h1>
+      {status === "recovered" && factors.length === 0 && (
+        <p className="notice" role="status">
+          <strong>You are back in. Two-factor sign-in is off.</strong> Set up your new authenticator app below; you get a new set of recovery codes with it. If you lost a
+          phone that had a passkey, remove that passkey too.
+        </p>
+      )}
       <h2>Passkeys</h2>
       <div className="card stack"><Passkeys /></div>
       <h2>Two-factor sign-in</h2>
-      <div className="card stack">
-        {verified.length > 0 ? (
-          <>
-            <p role="status">
-              <strong>On.</strong> You will be asked for a code from your authenticator app when you sign in,
-              except with a passkey, which already proves it is you.
-            </p>
-            {verified.map((f) => (
-              <form key={f.id} action={removeFactor}>
-                <input type="hidden" name="factorId" value={f.id} />
-                <button className="btn" type="submit">
-                  Turn off ({f.friendly_name ?? "Authenticator app"})
-                </button>
-              </form>
-            ))}
-          </>
-        ) : (
-          <>
-            <p>
-              <strong>Off.</strong> Two-factor sign-in is optional. It adds a code from your phone
-              when you sign in with a password, an email link, Google or GitHub. A passkey needs no code.
-            </p>
-            <EnrollTotp />
-          </>
-        )}
-      </div>
+      <div className="card stack"><TwoFactor factors={factors} codesLeft={error ? null : Number(left ?? 0)} /></div>
     </div>
   );
 }

@@ -17,7 +17,6 @@ export default async function MfaPage({ searchParams }: { searchParams: Promise<
     <main className="auth-page">
       <div className="card auth-card">
         <h1>Two-factor sign-in</h1>
-        <p className="muted">Open your authenticator app and enter the current 6-digit code.</p>
         <MfaForm next={next} />
         <form action="/auth/sign-out" method="post">
           <button className="link-button" type="submit">

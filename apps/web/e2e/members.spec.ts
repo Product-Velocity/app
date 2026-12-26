@@ -24,6 +24,22 @@ test.describe("Workspace Members grid", () => {
     await page.screenshot({ path: "../../docs/screenshots/members-grid.png" });
   });
 
+  test("an admin resets two-factor only where the database allows it, after confirming (issue #810)", async ({ page }) => {
+    await open(page);
+    await expect(row(page, "omar@meridian.test")).toContainText("Reset by support");
+    await expect(row(page, "omar@meridian.test").getByRole("button", { name: /Reset two-factor/ })).toHaveCount(0);
+    await expect(row(page, "ashu@meridian.test").getByRole("button", { name: /Reset two-factor/ })).toHaveCount(0);
+    const reset = row(page, "lena@meridian.test").getByRole("button", { name: "Reset two-factor sign-in for lena@meridian.test" });
+    const calls = () => page.evaluate(() => JSON.stringify((window as unknown as { __pv: { calls: unknown[] } }).__pv.calls));
+    page.once("dialog", (d) => d.dismiss());
+    await reset.click();
+    expect(await calls()).not.toContain("resetTwoFactor");
+    page.once("dialog", (d) => d.accept());
+    await reset.click();
+    await expect(row(page, "lena@meridian.test")).toContainText("Off (just reset; we emailed them)");
+    expect(await calls()).toContain('{"resetTwoFactor":"m1"}');
+  });
+
   test("first and last name have their own columns, and a member with no first name says so (emails greet by first name)", async ({ page }) => {
     await open(page);
     await expect(page.getByRole("columnheader", { name: "First name" })).toBeVisible();
