@@ -4,6 +4,7 @@ The version is shown at the bottom of the account menu ("app v0.30.0 · build ab
 
 | Version | Date | Key updates | PRs |
 |---|---|---|---|
+| 1.313.0 | 2026-12-26 | <!--type:improved--> **A clearer Sync screen.** A summary line counts what is new, what will be updated and what has no updates, and each count shows that section alone. Sections say what happens and where, each update names what changes, "In step" now reads "No updates", and the check and the writing show the Product Velocity loader with a count. | #830 |
 | 1.312.3 | 2026-12-26 | <!--type:security--> **Security updates.** Upgraded libraries with published security warnings, in the Excel export and in the build and test tools. No change to how the product works. | #828 |
 | 1.312.2 | 2026-12-26 | <!--type:improved--> **"Last used" on the sign-in page is now the green Product Velocity pill.** It sits on the top edge of the button you used before, so the button's text stays on one line. | #827 |
 | 1.312.1 | 2026-12-26 | <!--type:improved--> **Signing up with an address that already has an account now sends you an email that says so**, with a button to sign in, instead of sending nothing. The page still says the same for every address, so nobody can use it to find out who has an account. Migration `20261226144134_existing_account_notice.sql`. | #827 |
