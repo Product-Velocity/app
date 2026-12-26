@@ -12,6 +12,8 @@ import { SupabaseWorkspaceProvider } from "@/features/workspace/provider";
 import { canEditItems } from "@pv/domain";
 import { PlatformBanner } from "@/components/platform-banner";
 import { DemoBanner } from "@/components/demo-banner";
+import { PasskeyPrompt } from "@/components/passkey-prompt";
+import { signedInRecently } from "@/lib/account";
 import { LoadErrorNotice } from "@/components/load-error";
 import { PerfTracker } from "@/components/perf-tracker";
 import { LastLocationTracker, UserPrefsProvider } from "@/components/user-prefs";
@@ -79,6 +81,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       <LoadErrorNotice />
       {active.platform && <PlatformBanner platform={active.platform} accountName={active.tenantName} />}
       {active.isDemoAccount && <DemoBanner />}
+      {!active.platform && !active.isDemoAccount && <PasskeyPrompt fresh={signedInRecently(user.last_sign_in_at)} />}
       {requested > 0 && (
         <div className="notice-box" role="status">
           <Link href={withUxPrefix("/settings/members?status=requested", uxVersion)}>

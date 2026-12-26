@@ -4,6 +4,7 @@ import { safeNext } from "@/lib/auth/safe-next";
 import { isDemoEmail } from "@/lib/demo-account";
 import { PasswordForm } from "./sign-in-form";
 import { AuthShell } from "@/components/auth-shell";
+import { PasskeySignIn } from "@/components/passkey-sign-in";
 import { AuthProviders } from "@/components/auth-providers";
 
 export const metadata = { title: "Sign in · Product Velocity" };
@@ -39,6 +40,8 @@ export default async function SignInPage({
           {ERRORS[params.error]}
         </p>
       )}
+      {/* the quickest and safest first: a passkey (only where this device has one), then Google or GitHub, then email */}
+      {mode === "sign-in" && <PasskeySignIn next={next} />}
       <AuthProviders next={next} />
       <PasswordForm next={next} mode={mode} />
     </AuthShell>

@@ -71,6 +71,18 @@ export default function PeopleAndAccessHelp() {
         />
       </HelpSection>
 
+      <HelpSection id="quicker-sign-in" title="Signing in quicker with a passkey">
+        <p>A passkey lets you sign in with your face, fingerprint or PIN. No password, and no two-factor code.</p>
+        <HelpList
+          items={[
+            "After you sign in another way, we offer to add one. Choose “Add a passkey” only on a device that is yours. “Not now” hides the offer for 30 days; after a second “Not now” we stop asking.",
+            "On a device that has a passkey, “Sign in with a passkey” is the first button on the sign-in page.",
+            "“Last used” marks the way you signed in on this browser before. It is kept in the browser only and holds no name or address.",
+          ]}
+        />
+        <HelpWhere>Your account menu, then Security, to add or remove passkeys at any time.</HelpWhere>
+      </HelpSection>
+
       <HelpSection id="locked-out" title="Somebody lost their phone and is locked out">
         <p>Two-factor sign-in asks for a code from an app on your phone. There are two ways back in when the phone is gone.</p>
         <HelpList

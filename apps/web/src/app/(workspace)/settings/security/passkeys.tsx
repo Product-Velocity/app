@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { passkeyChanged } from "./actions";
-import { createPasskeyClient, passkeyErrorText, forgetPasskeyHere, passkeysSupported, recordPasskeyError, rememberPasskeyHere, passkeyDiagnostics, withPlatformPasskeys } from "@/lib/supabase/passkey";
+import { addPasskeyHere, createPasskeyClient, passkeyErrorText, forgetPasskeyHere, passkeysSupported, passkeyDiagnostics } from "@/lib/supabase/passkey";
 
 type Passkey = { id: string; friendly_name?: string | null; created_at: string; last_used_at?: string | null; unconfirmed?: boolean };
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -32,14 +32,11 @@ export function Passkeys() {
   const add = async () => {
     if (!client) return;
     setBusy(true); setMessage(null);
-    const { data: added, error } = await withPlatformPasskeys(() => client.auth.registerPasskey());
+    const { error, trusted: ok } = await addPasskeyHere(client);
     setBusy(false);
-    if (error) recordPasskeyError(error as { code?: string; name?: string });
     setDetails(passkeyDiagnostics());
-    if (error) { setMessage({ kind: "error", text: passkeyErrorText(error as { code?: string; name?: string }) }); return; }
-    rememberPasskeyHere();
+    if (error) { setMessage({ kind: "error", text: passkeyErrorText(error) }); return; }
     void passkeyChanged("added").catch(() => undefined); // the email never holds up the page
-    const ok = added?.id ? await confirm(added.id) : false;
     setMessage({ kind: "ok", text: ok ? "Passkey added." : "Passkey added. It still asks for the two-factor code: sign in with a passkey you already use, or with the code, then press Confirm." });
     await load();
   };

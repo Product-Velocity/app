@@ -110,6 +110,23 @@ export async function runPasskeyAutofill(client: AutofillClient, retries = 5): P
 /** Whether this browser can run a passkey ceremony at all. */
 export const passkeysSupported = () => typeof window !== "undefined" && typeof window.PublicKeyCredential !== "undefined";
 
+/** Whether this device itself (face, fingerprint, PIN) can hold a passkey, without a separate key. */
+export async function platformPasskeyAvailable(): Promise<boolean> {
+  try { return passkeysSupported() && (await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch { return false; }
+}
+
+type AddClient = Pick<ReturnType<typeof createPasskeyClient>, "auth" | "rpc">;
+export type AddedPasskey = { error: { code?: string; name?: string } | null; trusted: boolean };
+
+/** Adds a passkey on this device and marks it as the person's own; `trusted` is false when this sign-in did not prove enough for that. */
+export async function addPasskeyHere(client: AddClient): Promise<AddedPasskey> {
+  const { data, error } = await withPlatformPasskeys(() => client.auth.registerPasskey());
+  if (error) { recordPasskeyError(error as { code?: string; name?: string }); return { error: error as { code?: string; name?: string }, trusted: false }; }
+  rememberPasskeyHere();
+  const trusted = data?.id ? (await client.rpc("trust_sign_in_method", { p_kind: "passkey", p_id: data.id })).data === true : false;
+  return { error: null, trusted };
+}
+
 /** Plain words for the errors a person can run into. */
 export function passkeyErrorText(e: { code?: string; message?: string; name?: string } | null | undefined): string {
   switch (e?.code) {

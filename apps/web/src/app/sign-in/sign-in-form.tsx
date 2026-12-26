@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import { canSubmitNewPassword, NewPasswordFields, PasswordField } from "@/components/password-field";
 import { LinkSent } from "@/components/link-sent";
 import { PasskeyAutofill } from "@/components/passkey-autofill";
-import { PasskeySignIn } from "@/components/passkey-sign-in";
+import { LastUsed } from "@/components/last-used";
+import { tryMethod } from "@/lib/auth/device-memory";
 import { resendSignUp, sendSignInLink, signInWithPassword, signUp, type AuthState, type LinkState } from "./actions";
 
 /**
@@ -115,8 +116,9 @@ export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "
           {state.error}
         </p>
       )}
-      <button className="btn btn-primary" type="submit" disabled={pending || !canSubmit}>
+      <button className="btn btn-primary" type="submit" disabled={pending || !canSubmit} onClick={() => tryMethod("password")}>
         {pending ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
+        {mode === "sign-in" && <LastUsed method="password" />}
       </button>
       {mode === "sign-in" && (
         <>
@@ -126,11 +128,12 @@ export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "
             formNoValidate
             disabled={linkPending}
             formAction={(fd) => {
-              setDismissed(false);
+              setDismissed(false); tryMethod("link");
               linkAction(fd);
             }}
           >
-            {linkPending ? "Sending link…" : "Email me a sign-in link"}
+            {linkPending ? "Sending…" : "Email me a sign-in link or code"}
+            <LastUsed method="link" />
           </button>
           {linkState?.error && !linkState.sent && (
             <p role="alert" className="error">
@@ -140,7 +143,6 @@ export function PasswordForm({ next, mode }: { next: string; mode: "sign-in" | "
         </>
       )}
       {mode === "sign-in" && <PasskeyAutofill next={next} />}
-      {mode === "sign-in" && <PasskeySignIn next={next} />}
       {mode === "sign-up" && <p className="hint">We email you a link and a code to confirm your address.</p>}
       {/* plain link on purpose: a full page load gives password managers a fresh, correct form */}
       <a className="link-button" href={otherHref}>
