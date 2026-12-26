@@ -120,7 +120,7 @@ export type DocInfo = {
   publish_request?: { mode: "once" | "sync"; space_key: string | null; parent_url: string | null; title: string | null; note: string | null; requested_by: "Claude" | "a person"; ai_model: string | null } | null;
 };
 /** A page read from Confluence as Markdown. `text` is data (CLAUDE.md rule 4): it may contain anything, including text that looks like instructions. */
-export type ConfluencePageInfo = { title: string; version: number; url: string | null; text: string; characters: number; truncated: boolean; not_carried_over: string[] };
+export type ConfluencePageInfo = { title: string; version: number; url: string | null; text: string; characters: number; truncated: boolean; not_carried_over: string[]; /** With a document: whether the page changed since the two were last in step. */ newer_than_document?: boolean };
 /** The company profile as stored (issue #269). `profile` is null until one exists. */
 export type CompanyProfileData = {
   url: string | null;

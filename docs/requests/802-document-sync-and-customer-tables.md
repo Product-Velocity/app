@@ -1,6 +1,8 @@
 ---
 issue: 802
-status: open
+status: done
+done: 2026-12-26
+link: product-velocity/app#806
 logged: 2026-12-26
 title: One sync logic for all documents, customer list and adoption matrix
 ---

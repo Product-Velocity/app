@@ -79,6 +79,7 @@ Full examples of the generated text are in Appendix A (a document skill) and App
 | `pv-weekly` | Run the product | All initiatives, or the ones you name | Report (email, slides, document, Slack or chat); nothing saved unless asked | none | Live |
 | `pv-release-notes` | Launch | All initiatives, or the ones you name | Report (email, slides, document, Slack or chat); nothing saved unless asked | none | Live |
 | `pv-quarter` | Run the product | The whole workspace | Quarter plan document in Documents | none | Live |
+| `pv-adoption` | Run the product | The whole workspace | An answer in the chat; agreed additions go into the Adoption matrix document | none | Live |
 | `pv-business-case` | Decide | One initiative | Business case document on the initiative | `cost_of_not_doing` | Live |
 | `pv-pr-faq` | Define | One initiative | PR/FAQ document on the initiative | none | Live |
 | `pv-prototype` | Define | One initiative | Prototype document on the initiative | none | Live |
@@ -492,6 +493,19 @@ No "downloaded episode played offline" event exists. Smallest step: add it to th
 - kr_target: 3.8
 ```
 Claude then previews `apply_skill_extract`: the five key result fields are empty, so they would be filled after the person agrees.
+
+### `pv-adoption`: Adoption matrix
+
+*Which customers use what, the upsell and cross-sell gaps, where the matrix disagrees with the initiative plans, and additions to agree.*
+
+- **Stage**: Run the product. **Works on**: the whole workspace, or the products or customers you name. **You get**: an answer in the chat. **Status**: Live.
+- **Reads**: the company documents Customer list and Adoption matrix (and their Confluence page, saying when it is newer), and the initiatives behind the matrix columns.
+- **Fields it can fill**: none. Target Customers, Customers Live and % Adoption stay typed by a person.
+- **Writing**: only what you agree to, into blank cells or new rows and columns of the matrix; a filled cell is never overwritten.
+
+```
+pv-adoption
+```
 
 ### `pv-gtm`: Go-to-market plan
 
