@@ -26,6 +26,16 @@ One window, no numbered steps. It opens on the list and fills in as checks finis
 - One button that says what it will do. Results show on the same rows.
 - Nothing is written to a tracker or to Confluence without this preview and the person's press of the button (rule 3). Each Confluence write keeps its own preview token.
 
+## Filtering and triage of new tracker items (Ashu, 2026-12-26; required)
+"Create in Product Velocity" must keep the full filtered list, above all for a first sync or a newly connected repository with many items already there. "Filter and choose" opens it inside the Sync window; chosen rows return to the review screen as ticked rows.
+
+- Filters, combinable: search (title, number, label), tracker, type, label, repository or Jira project, status, last activity (age). **Status is new:** the Jira workflow status, or open and closed on GitHub.
+- Lists: New, Ignored (with reason, bring back), Already in (re-pull fills empty fields; GitHub only today, parity #365).
+- Bulk: select all matching the filter (not only the rows on screen), invert, clear, untick single rows; then add to sync (project and ownership) or ignore (optional reason, undo).
+- Kept from today's list: rules for future arrivals, "also ignore future issues like this", sub-issue notes and the offer to ignore sub-issues with their parent.
+- It opens by itself when a connection has many undecided items (first sync or new repository).
+- Slice 2 does not remove the current new-items step before this list is in the new screen.
+
 ## Changes to earlier decisions (confirmed by Ashu 2026-12-26, `docs/decisions/2026-12-26-sync-one-review-screen.md`)
 1. An unchosen conflict no longer blocks the button; it stays open for the next sync (`docs/21` section 7 step 5 blocks today).
 2. The one button also writes to Confluence (`docs/decisions/2026-11-26-sync-dialog-confluence-and-outgoing-links.md` gives Confluence its own button).
