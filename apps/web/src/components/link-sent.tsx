@@ -49,7 +49,7 @@ export function LinkSent({
   pending: boolean;
   onBack?: () => void;
   backLabel?: string;
-  /** Replaces the first sentence (default: "If <email> has an account, we sent a link{codeNext ? " and a code" : ""}."). */
+  /** Replaces the first sentence (default: "If <email> has an account, we sent a link."). */
   lead?: React.ReactNode;
   /** Shown under the notice, e.g. what to do next. */
   extra?: React.ReactNode;
@@ -71,7 +71,7 @@ export function LinkSent({
         <p className="sub">
           {lead ?? (
             <>
-              If <strong>{email}</strong> has an account, we sent a link.
+              If <strong>{email}</strong> has an account, we sent a link{codeNext ? " and a code" : ""}.
             </>
           )}{" "}
           {codeNext ? "Enter the code here, or open the link. Either one works once and expires" : "It works once and expires"} in {lifetime}.
