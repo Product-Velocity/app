@@ -189,3 +189,9 @@ Every row of the Outgoing stage that would send has a tick box, plus one box for
 - An unchosen conflict does not block the button: **that whole initiative** is left out of the confirm and waits for the next sync (both engines write nothing for an unsettled initiative).
 - Confluence pages are ticked like any other update; the screen shows no commercial-text warning (`docs/decisions/2026-12-26-sync-one-review-screen.md`). The document's own publish dialog is unchanged.
 - The step for new tracker issues still comes first; it moves into this screen with slice 4.
+
+## Faster checking (#808 slice 3, 2026-12-26; GitHub and Jira alike)
+- Every chosen initiative is listed at once, by ID and name, under **Still checking**; it moves to its group when its check is through. Nothing can be applied until all are checked.
+- The check runs in batches of 5, **3 batches side by side** (`POST /api/sync/check`, the same checks and writes as before; a route because Next.js runs a tab's server actions one at a time). A selection that spans GitHub and Jira reads the two side by side.
+- Initiatives edited in Product Velocity since their last send, or never sent, are checked **first**. Every initiative is still checked every time, so there is no separate "check everything" option.
+- The list is not filled from stored tracker state: the webhooks keep issue state, progress and the tracker lists current, but not the descriptions the comparison needs, so an edit made in the tracker is only seen by reading it.

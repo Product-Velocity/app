@@ -202,3 +202,17 @@ test("a new issue is ticked only for an initiative the person picked, and only t
   await expect(dialog.getByText("Left out because they were not ticked: R-2, R-3.")).toBeVisible();
   await expect(page.getByTestId("calls")).toHaveText("R-1");
 });
+
+test("every initiative is listed at once by name; rows fill in as the batches come back (#808)", async ({ page }) => {
+  await page.goto("/dev/sync?scenario=many");
+  await page.getByRole("button", { name: "Open sync" }).click();
+  const dialog = page.getByRole("dialog");
+  const waiting = dialog.getByRole("list", { name: "Still checking" }).getByRole("listitem");
+  // the two batches that are ready show while the third is still being read
+  await expect(dialog.getByText("In step (10)")).toBeVisible();
+  await expect(waiting).toHaveCount(2);
+  await expect(waiting.first()).toContainText("R-10");
+  await expect(dialog.getByRole("button", { name: "Checking…" })).toBeDisabled();
+  await expect(dialog.getByText("In step (12)")).toBeVisible();
+  await expect(waiting).toHaveCount(0);
+});

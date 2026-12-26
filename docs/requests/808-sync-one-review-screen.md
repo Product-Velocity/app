@@ -45,6 +45,8 @@ One window, no numbered steps. It opens on the list and fills in as checks finis
 - Show the list at once from what Product Velocity already knows, then refresh rows. **Check first** that webhooks keep enough of it current.
 - Changed items first, with "check everything" as an option.
 
+Built (slice 3): three batches side by side, both trackers side by side, every initiative listed at once by name, edited ones checked first. Found when checking: the webhooks keep no descriptions, so differences cannot be shown from what Product Velocity holds; every initiative is therefore still checked and no "check everything" option is needed.
+
 ## Slices
 1. Tick boxes on outgoing rows; a create is unticked unless the person selected that row. Today the outgoing list has no tick boxes and, with no rows selected, Sync takes every visible row (found by reading the code).
 2. The one screen and one button.

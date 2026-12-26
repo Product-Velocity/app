@@ -8,6 +8,7 @@ import type { NewItemsConfig } from "@/features/portfolio/new-items";
 import type { SyncApi } from "@/lib/tracker/sync-router";
 import type { PlanItem, ReceiveItem, RemovedApi, RemovedCard } from "@/lib/github/push-types";
 
+const MANY = Array.from({ length: 12 }, (_, n) => `00000000-0000-4000-8000-${String(n + 1).padStart(12, "0")}`);
 const IDS = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"];
 const CODES = ["R-1", "R-2", "R-3"];
 const card = (id: string, n: number): ReceiveItem => ({ id, code: CODES[n]!, name: `Initiative ${n + 1}`, status: "in_step", received: [], issueNumber: 100 + n, issueUrl: null });
@@ -85,7 +86,7 @@ function fakeGithubRemoved(onClose: (code: string, transition: string | null) =>
 }
 
 /**
- * Fake server calls for the dialog. Scenarios: `create` (R-1 and R-2 get a new issue, R-3 an update; the person picked R-1), `ok` (all three are written), `githubremoved` (as `ok`, with initiatives removed in Product Velocity), `fail` (R-2 fails the first time and works on Try again),
+ * Fake server calls for the dialog. Scenarios: `many` (12 initiatives, three batches; the last batch answers only after two seconds), `create` (R-1 and R-2 get a new issue, R-3 an update; the person picked R-1), `ok` (all three are written), `githubremoved` (as `ok`, with initiatives removed in Product Velocity), `fail` (R-2 fails the first time and works on Try again),
  * `stale` (GitHub changed for R-2: the dialog returns to the preview), `lost` (the connection drops while R-2 is written).
  */
 function fakeApi(scenario: string, onCall: (code: string) => void, removed?: SyncApi["removed"]): SyncApi {
@@ -93,7 +94,8 @@ function fakeApi(scenario: string, onCall: (code: string) => void, removed?: Syn
   const attempts = new Map<string, number>();
   return {
     ...(removed ? { removed } : {}),
-    start: async (ids) => scenario === "slow" ? new Promise<never>(() => undefined) : scenario === "readonly" ? { ok: true, account: "acme", received: ids.map((id) => ({ ...card(id, IDS.indexOf(id)), readOnly: true, message: "Read only: the listed epics were read, nothing was written to Jira." })), send: [] } : scenario === "jira" || scenario === "jiraready" ? jiraPreview(ids, scenario === "jiraready") : scenario === "githubready" ? { ok: true, account: "acme", received: ids.map((id) => card(id, IDS.indexOf(id))), send: ids.map((id) => { const n = IDS.indexOf(id); return { ...plan(id, n), ...(n === 0 ? { ready: { text: "Set Status to Ready", will: true } } : n === 1 ? { ready: { text: "The board's \"Status\" has no option \"Ready\": add Ready in GitHub, nothing was written for it.", will: false } } : {}) }; }) } : { ok: true, account: "acme", received: ids.map((id) => card(id, IDS.indexOf(id))), send: ids.map((id): PlanItem => { const n = IDS.indexOf(id); return scenario === "create" && n < 2 ? { ...plan(id, n), action: "create", issueNumber: null } : plan(id, n); }) },
+    ...(scenario === "many" || scenario === "slow" ? { list: async (ids: string[]) => ids.map((id, n) => ({ id, code: `R-${n + 1}`, name: `Initiative ${n + 1}`, changed: n === 11 })) } : {}),
+    start: async (ids) => scenario === "many" ? (await wait(ids.includes(MANY[9]!) ? 2000 : 100), { ok: true, account: "acme", received: ids.map((id) => { const n = MANY.indexOf(id); return { ...card(IDS[0]!, 0), id, code: `R-${n + 1}`, name: `Initiative ${n + 1}`, issueNumber: 100 + n }; }), send: [] }) : scenario === "slow" ? new Promise<never>(() => undefined) : scenario === "readonly" ? { ok: true, account: "acme", received: ids.map((id) => ({ ...card(id, IDS.indexOf(id)), readOnly: true, message: "Read only: the listed epics were read, nothing was written to Jira." })), send: [] } : scenario === "jira" || scenario === "jiraready" ? jiraPreview(ids, scenario === "jiraready") : scenario === "githubready" ? { ok: true, account: "acme", received: ids.map((id) => card(id, IDS.indexOf(id))), send: ids.map((id) => { const n = IDS.indexOf(id); return { ...plan(id, n), ...(n === 0 ? { ready: { text: "Set Status to Ready", will: true } } : n === 1 ? { ready: { text: "The board's \"Status\" has no option \"Ready\": add Ready in GitHub, nothing was written for it.", will: false } } : {}) }; }) } : { ok: true, account: "acme", received: ids.map((id) => card(id, IDS.indexOf(id))), send: ids.map((id): PlanItem => { const n = IDS.indexOf(id); return scenario === "create" && n < 2 ? { ...plan(id, n), action: "create", issueNumber: null } : plan(id, n); }) },
     board: async () => ({ ok: true, lines: {}, failed: false }),
     confirm: async (ids) => {
       const id = ids[0]!;
@@ -161,7 +163,7 @@ export function SyncHarness({ scenario, newIssues }: { scenario: string; newIssu
       <output data-testid="starts">{starts}</output>
       <output data-testid="reloads">{reloads}</output>
       <output data-testid="closed">{closed.join(",")}</output>
-      {open && <GithubPushDialog ids={scenario === "rerender" ? [...IDS] : IDS} pickedIds={scenario === "create" ? [IDS[0]!] : []} api={counted} newItems={newItems} trackersOf={trackersOf} onClose={() => setOpen(false)} onDone={() => setReloads((n) => n + 1)} />}
+      {open && <GithubPushDialog ids={scenario === "rerender" ? [...IDS] : scenario === "many" ? MANY : IDS} pickedIds={scenario === "create" ? [IDS[0]!] : []} api={counted} newItems={newItems} trackersOf={trackersOf} onClose={() => setOpen(false)} onDone={() => setReloads((n) => n + 1)} />}
     </main></div>
   );
 }

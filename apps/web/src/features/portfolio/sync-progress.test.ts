@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanItem, PushItemResult, ReceiveItem } from "@/lib/github/push-types";
-import { applyBoardLines, boardCandidates, chunk, CHECK_CHUNK, dropWritten, failedCard, groupOf, mergeChecked, unsentResult, replaceResults, writeAll, writingLabel, type WrittenOne } from "./sync-progress";
+import { applyBoardLines, boardCandidates, chunk, CHECK_CHUNK, dropWritten, failedCard, checkOrder, groupOf, inParallel, mergeChecked, unsentResult, replaceResults, writeAll, writingLabel, type WrittenOne } from "./sync-progress";
 
 const card = (id: string, status: ReceiveItem["status"] = "in_step"): ReceiveItem => ({ id, code: id.toUpperCase(), name: id, status, received: [], issueNumber: 1, issueUrl: null });
 const plan = (id: string): PlanItem => ({ id, action: "unchanged" }) as PlanItem;
@@ -126,5 +126,24 @@ describe("the groups of the one Sync screen (#808)", () => {
     expect(groupOf(card("a"), plan("blocked"), false)).toBe("problem");
     expect(groupOf(card("a"), plan("unchanged"), false)).toBe("instep");
     expect(groupOf({ ...card("a", "received"), received: [{ label: "Build Status", from: "x", to: "y" }] }, undefined, false)).toBe("instep");
+  });
+});
+
+describe("faster checking (#808)", () => {
+  it("checks what was edited here first, keeps the order otherwise, and drops nothing", () => {
+    expect(checkOrder(["a", "b", "c", "d"], [{ id: "a", changed: false }, { id: "c", changed: true }, { id: "d", changed: true }])).toEqual(["c", "d", "a", "b"]);
+    expect(checkOrder(["a", "b"], [])).toEqual(["a", "b"]);
+  });
+  it("runs at most the given number side by side and does every part", async () => {
+    let running = 0, most = 0;
+    const done: number[] = [];
+    await inParallel([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
+      most = Math.max(most, ++running);
+      await new Promise((r) => setTimeout(r, n % 3));
+      running--;
+      done.push(n);
+    });
+    expect(most).toBe(3);
+    expect(done.sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 });
