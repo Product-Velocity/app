@@ -119,19 +119,22 @@ function fakeApi(scenario: string, onCall: (code: string) => void, removed?: Syn
  * `new=hang` has some and the read of GitHub never answers; no value leaves the step out.
  */
 function fakeNewItems(which: string | undefined, onRefresh: () => void): NewItemsConfig | undefined {
-  if (which !== "0" && which !== "1" && which !== "err" && which !== "hang" && which !== "jira" && which !== "jira0") return undefined;
+  if (which !== "0" && which !== "1" && which !== "err" && which !== "hang" && which !== "jira" && which !== "jira0" && which !== "many") return undefined;
   const jira = which === "jira" || which === "jira0";
-  const source = new MemoryIncomingSource(which === "0" || which === "jira0" ? [] : jira ? JIRA_SAMPLE : undefined);
+  const source = new MemoryIncomingSource(which === "0" || which === "jira0" ? [] : jira ? JIRA_SAMPLE : which === "many" ? MANY_ISSUES : undefined);
   return {
     tracker: jira ? "jira" : "github", name: jira ? "Jira" : "GitHub", terms: jira ? JIRA_TERMS : GITHUB_TERMS,
     source,
     refresh: async () => { onRefresh(); if (which === "err") throw new Error("GitHub could not be read"); if (which === "hang") await new Promise(() => undefined); },
-    count: async () => (await source.load()).issues.filter((i) => i.pullState === "not_pulled").length,
+    epics: async () => ({ rows: [], initiatives: [], projects: [], lastRead: null }),
     projects: async () => [{ id: "p1", name: "Platform" }, { id: "p2", name: "Marketplace" }],
     canEdit: true,
     canAdmin: true,
   };
 }
+
+/** A first sync: more new issues than the screen keeps folded away. */
+const MANY_ISSUES: IncomingIssue[] = Array.from({ length: 30 }, (_, n) => ({ id: `m${n}`, repo: "acme/app", number: 500 + n, title: `Backlog item ${n + 1}`, issueType: n % 3 === 0 ? "Bug" : "Task", labels: [], state: "open", parentNumber: null, url: null, pullState: "not_pulled", ignoreReason: null, itemId: null, updatedAt: "2026-11-01T10:00:00Z" }));
 
 /** Jira-shaped issues for the test page: the project key is the group, the number is the key's number. */
 const JIRA_SAMPLE: IncomingIssue[] = [

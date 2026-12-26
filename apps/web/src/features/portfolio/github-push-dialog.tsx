@@ -1,16 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { checkBoard, confirmSync, listSync, syncTrackers } from "@/app/(workspace)/portfolio/sync";
 import type { KnownItem, SyncApi } from "@/lib/tracker/sync-router";
 import { parseAccountPath } from "@/lib/account-path";
 import { RemovedSection } from "./removed-section";
-import { ConfluenceRow, needsChoice, useConfluenceSync } from "./confluence-to-send";
+import { ConfluenceRequestItem, ConfluenceRow, needsChoice, useConfluenceSync } from "./confluence-to-send";
 import { keyOf, nameOf, SyncRow, type ItemDetail } from "./sync-row";
 import { closeRemovedInJira, listRemovedInJira } from "@/app/(workspace)/portfolio/jira-removed";
 import { closeRemovedInGithub, listRemovedInGithub } from "@/app/(workspace)/portfolio/github-removed";
-import { NewItemsStep, type NewItemsConfig } from "./new-items";
+import type { NewItemsConfig } from "./new-items";
+import { AUTO_BROWSE, NewItemsBrowse, NewItemsGroup, useNewItems } from "./sync-new-items";
 import { applyBoardLines, boardCandidates, checkOrder, chunk, CHECK_CHUNK, inParallel, PARALLEL_CHECKS, dropWritten, failedCard, groupOf, mergeChecked, replaceResults, tickedAtFirst, writeAll, writingLabel, type SyncGroup, type WrittenOne } from "./sync-progress";
 import type { PlanItem, PushItemResult, ReceiveItem, SyncChoice, SyncPreview, TakenOver } from "@/lib/github/push-types";
 
@@ -25,7 +26,7 @@ const check: SyncApi["start"] = async (ids) => {
 /** The three server calls the dialog makes, routed to the sync engine of each initiative's tracker; a test page passes fakes. */
 const REAL_API: SyncApi = { list: listSync, start: check, board: checkBoard, confirm: confirmSync, removed: { jira: { list: listRemovedInJira, close: closeRemovedInJira }, github: { list: listRemovedInGithub, close: closeRemovedInGithub } } };
 
-type Props = { ids: string[]; /** The initiatives the person picked themselves (selected rows, or the one whose panel they are in): only these start ticked for a NEW issue. */ pickedIds?: string[]; api?: SyncApi; /** Given, the sync opens with the issues that are new in the tracker (when there are any): decide on them first. */ newItems?: NewItemsConfig | NewItemsConfig[]; /** Which trackers the initiatives belong to; decides which new-items steps show. The real thing asks the server. */ trackersOf?: (ids: string[]) => Promise<string[]>; onClose: () => void; onDone?: () => void; /** Texts taken over from GitHub (already saved): the grid shows them and makes them one undo step. */ onTakenOver?: (changes: TakenOver[]) => void };
+type Props = { ids: string[]; /** The initiatives the person picked themselves (selected rows, or the one whose panel they are in): only these start ticked for a NEW issue. */ pickedIds?: string[]; api?: SyncApi; /** Given, the screen also offers what is new in the trackers, to choose from and add (#808 slice 4). */ newItems?: NewItemsConfig | NewItemsConfig[]; /** Which trackers the initiatives belong to, for the words on the screen. The real thing asks the server. */ trackersOf?: (ids: string[]) => Promise<string[]>; onClose: () => void; onDone?: () => void; /** Texts taken over from GitHub (already saved): the grid shows them and makes them one undo step. */ onTakenOver?: (changes: TakenOver[]) => void };
 type Cards = { received: ReceiveItem[]; send: PlanItem[] };
 /** What the screen showed when the person pressed the button: the rows stay where they are and get their result. */
 type Run = Cards & { todo: string[]; results: PushItemResult[]; details: Record<string, ItemDetail> };
@@ -61,25 +62,21 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
   const titleId = useId();
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
-  // step 1 (new issues in the tracker) comes first when asked for; the check of the initiatives already runs underneath it
   const configs = useMemo(() => (newItems ? (Array.isArray(newItems) ? newItems : [newItems]) : []), [newItems]);
-  const step = configs.some((c) => c.canEdit) ? "new" : "sync";
-  // the new-items steps to show: one per tracker the selected initiatives belong to (null while that is being found out)
-  const [queue, setQueue] = useState<NewItemsConfig[] | null>(null);
+  const items = useNewItems(configs);
+  // a first sync (or a newly connected repository) opens the list by itself, until the person goes back
+  const [browse, setBrowsing] = useState<boolean | null>(null);
+  const browsing = browse ?? (items.first ?? 0) > AUTO_BROWSE;
   const [trackerNames, setTrackerNames] = useState(""); // empty until the trackers are known: the window then says "Sync", not a guess
-  // the tracker names are always looked up (the title, steps and "Checking…" text must say Jira for a Jira project, also when there is no new-issues step)
+  // the tracker names are looked up so the "Checking…" text says Jira for a Jira project
   useEffect(() => {
-    const hasNew = configs.some((c) => c.canEdit);
     let live = true;
     trackersOf(ids).then(
-      (ts) => { if (!live) return; if (hasNew) setQueue(configs.filter((c) => ts.includes(c.tracker) && c.canEdit)); setTrackerNames(ts.length ? ts.map((t) => (t === "jira" ? "Jira" : t === "gitlab" ? "GitLab" : "GitHub")).join(" and ") : "GitHub"); },
-      () => { if (!live) return; setTrackerNames("GitHub"); if (hasNew) setQueue(configs.filter((c) => c.tracker === "github" && c.canEdit)); }, // cannot tell: behave as before (GitHub)
+      (ts) => { if (live) setTrackerNames(ts.length ? ts.map((t) => (t === "jira" ? "Jira" : t === "gitlab" ? "GitLab" : "GitHub")).join(" and ") : "GitHub"); },
+      () => { if (live) setTrackerNames("GitHub"); }, // cannot tell: behave as before (GitHub)
     );
     return () => { live = false; };
-  }, [configs, ids, trackersOf]);
-  const continueToSync = useCallback(() => setQueue((q) => (q ?? []).slice(1)), []);
-  // keyboard focus goes into the window when it opens (a stable callback, so typing in the filters does not pull it back)
-  const focusDialog = useCallback((el: HTMLDivElement | null) => { el?.focus(); }, []);
+  }, [ids, trackersOf]);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [choices, setChoices] = useState<Record<string, "pv" | "github">>({});
   const [place, setPlace] = useState<Place>("all"); // the filter by where a row lives
@@ -161,7 +158,7 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
   // has no choice is left out altogether and waits for the next sync (the engines write nothing for an unsettled initiative)
   const waits = new Set(unchosen.map(({ r }) => r.id));
   const actionIds = preview ? ids.filter((id) => !waits.has(id) && (sendIds.has(id) ? isTicked(id) : conflicts.some((x) => x.r.id === id))) : [];
-  const needsConfirm = actionIds.length > 0 || confluence.chosen.length > 0;
+  const needsConfirm = actionIds.length > 0 || confluence.chosen.length > 0 || confluence.creating.length > 0 || items.chosen.length > 0;
   const checking = progress !== null || confluence.loading;
   // what was read from the tracker is already saved when the preview shows, so leaving the window after a preview (Done, Cancel or Escape) reloads the grid and the open panels: nothing to send must not mean nothing to show
   const closeAfterPreview = () => { if (preview) onDone?.(); onClose(); };
@@ -171,8 +168,10 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
   // what the button says it will do
   const creates = (t: "GitHub" | "Jira") => actionIds.filter((id) => sendIds.has(id) && planOf(id)?.action === "create" && nameOf(preview?.received.find((r) => r.id === id)?.tracker) === t).length;
   const updates = actionIds.filter((id) => sendIds.has(id) && planOf(id)?.action !== "create").length + confluence.chosen.length;
-  const parts = [...(["Jira", "GitHub"] as const).flatMap((t) => (creates(t) ? [`create ${creates(t)} in ${t}`] : [])), ...(updates ? [`update ${updates}`] : [])];
-  const writesOut = actionIds.some((id) => sendIds.has(id)) || confluence.chosen.some((d) => d.state === "send");
+  const adds = items.chosen.length + confluence.creating.filter((q) => q.kind === "import").length;
+  const newPages = confluence.creating.filter((q) => q.kind === "publish").length;
+  const parts = [...(adds ? [`add ${adds} to Product Velocity`] : []), ...(["Jira", "GitHub"] as const).flatMap((t) => (creates(t) ? [`create ${creates(t)} in ${t}`] : [])), ...(newPages ? [`create ${newPages} in Confluence`] : []), ...(updates ? [`update ${updates}`] : [])];
+  const writesOut = actionIds.some((id) => sendIds.has(id)) || confluence.chosen.some((d) => d.state === "send") || newPages > 0;
   const buttonText = checking ? "Checking…" : !needsConfirm ? "Done" : parts.length ? `Apply: ${parts.join(" · ")}` : "Apply";
 
   // "Keep GitHub for all" skips the values that cannot be taken over from the board: those stay Keep Product Velocity
@@ -221,7 +220,8 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
       setChoices((prev) => ({ ...Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith(`${id}:`))), ...defaults(stale.received) }));
       setPhase({ kind: "preview", account: preview.account, ...open, notice: error, written: written.results });
     } else {
-      if (confluence.chosen.length > 0) await confluence.apply();
+      if (confluence.chosen.length > 0 || confluence.creating.length > 0) await confluence.apply();
+      if (items.chosen.length > 0) await items.apply();
       setPhase({ kind: "done", results: written.results, ...rows });
     }
     finish(written.taken);
@@ -240,24 +240,13 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
     if (o.kind === "result") finish(o.taken);
   };
 
-  // the steps are over when none is left to show (derived, so there is no state to keep in step)
-  if (step === "new" && configs.length > 0 && (queue === null || queue.length > 0)) {
-    const current = queue?.[0];
-    return (
-      <div className="dialog-backdrop" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
-        <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={focusDialog}>
-          <h2 id={titleId}>{TITLE}: new issues first</h2>
-          {current ? <NewItemsStep key={current.tracker} config={current} onContinue={continueToSync} onCancel={onClose} {...(onDone ? { onChanged: onDone } : {})} /> : <p role="status" className="muted">Checking for new issues…</p>}
-        </div>
-      </div>
-    );
-  }
-
   const groups: Record<SyncGroup, ReceiveItem[]> = { choice: [], create: [], update: [], problem: [], instep: [] };
   for (const r of cards?.received ?? []) groups[groupOf(r, r.readOnly ? undefined : planOf(r.id), sendIds.has(r.id))].push(r);
-  const places = [...new Set([...(cards?.received ?? []).map((r) => nameOf(r.tracker)), ...(confluence.docs.length ? ["Confluence" as const] : [])])];
+  const places = [...new Set([...(cards?.received ?? []).map((r) => nameOf(r.tracker)), ...items.staged.map((x) => (x.issue.tracker === "jira" ? ("Jira" as const) : ("GitHub" as const))), ...(confluence.docs.length + confluence.requests.length ? ["Confluence" as const] : [])])];
   const inPlace = (r: ReceiveItem) => place === "all" || place === nameOf(r.tracker);
   const pages = place === "all" || place === "Confluence" ? confluence.docs : [];
+  const asked = place === "all" || place === "Confluence" ? confluence.requests : [];
+  const askedRows = (kind: "publish" | "import") => asked.filter((q) => q.kind === kind).map((q) => <ConfluenceRequestItem key={q.key} q={q} sync={confluence} locked={Boolean(run)} />);
   const received = (cards?.received ?? []).filter((r) => r.received.length > 0);
   const row = (r: ReceiveItem) => (
     <SyncRow key={r.id} r={r} plan={r.readOnly ? undefined : planOf(r.id)} sends={sendIds.has(r.id)} ticked={isTicked(r.id)} onTick={(on) => setTicks((t) => ({ ...t, [r.id]: on }))}
@@ -297,7 +286,7 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
   const written = (o: PushItemResult["outcome"][]) => run?.results.filter((r) => o.includes(r.outcome)).length ?? 0;
 
   return (
-    <div className="dialog-backdrop" onKeyDown={(e) => { if (e.key === "Escape" && phase.kind !== "writing") { e.stopPropagation(); closeAfterPreview(); } }}>
+    <div className="dialog-backdrop" onKeyDown={(e) => { if (e.key === "Escape" && phase.kind !== "writing") { e.stopPropagation(); if (browsing) setBrowsing(false); else closeAfterPreview(); } }}>
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <h2 id={titleId}>{phase.kind === "done" ? TITLE_DONE : TITLE}</h2>
 
@@ -315,12 +304,13 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
           </>
         )}
 
-        {cards && (
+        {cards && browsing && preview && <NewItemsBrowse items={items} onBack={() => { setBrowsing(false); void items.recount(); }} {...(onDone ? { onChanged: onDone } : {})} />}
+        {cards && !(browsing && preview) && (
           <>
             {preview?.notice && <p role="alert" className="error"><strong>{preview.notice}</strong></p>}
             {preview?.written && preview.written.length > 0 && <p role="status" className="muted">Already written: {preview.written.map((w) => w.code).filter((c, i, a) => c && a.indexOf(c) === i).join(", ") || `${preview.written.length}`}. The ones below are still open.</p>}
             {preview && progress && <p role="status" aria-live="polite" className="muted">Checked {progress.done} of {progress.total}…</p>}
-            {phase.kind === "writing" && <p role="status" aria-live="polite"><strong>{phase.done >= phase.total && confluence.applying ? "Writing to Confluence…" : writingLabel(phase.done, phase.total)}</strong> · keep this window open.</p>}
+            {phase.kind === "writing" && <p role="status" aria-live="polite"><strong>{phase.done >= phase.total && confluence.applying ? "Writing to Confluence…" : phase.done >= phase.total && items.chosen.length > 0 ? "Adding to Product Velocity…" : writingLabel(phase.done, phase.total)}</strong> · keep this window open.</p>}
             {phase.kind === "done" && <p role="status"><strong>{written(["created", "updated"])} written</strong>{written(["unchanged"]) > 0 && <>, {written(["unchanged"])} already up to date</>}{written(["error", "missing", "blocked"]) > 0 && <>, <span className="error">{written(["error", "missing", "blocked"])} not written</span></>}.</p>}
 
             {places.length > 1 && (
@@ -353,6 +343,12 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
               )}
               {group("Needs your choice", "Needs your choice", groups.choice, pages.filter(needsChoice), "Changed on both sides. Left open if you do not choose.")}
               {group(`Create in ${createIn}`, "New issues", groups.create, [], "Ticked only if you picked the initiative yourself.", true)}
+              {askedRows("publish").length > 0 && (
+                <section className="sync-group" aria-label="Create in Confluence">
+                  <header className="sync-group-head"><h3>Create in Confluence ({askedRows("publish").length})</h3><span className="muted">Asked for, and created only if you tick it.</span></header>
+                  <ul className="push-list sync-list" aria-label="New pages">{askedRows("publish")}</ul>
+                </section>
+              )}
               {group("Updates", "Updates going out", groups.update, pages.filter((d) => !needsChoice(d)), "The arrow shows which way each one goes.", true)}
               {group("Could not sync", "Could not sync", groups.problem, [], "Nothing is written for these.")}
 
@@ -362,6 +358,9 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
                   {phase.results.filter((x) => !phase.received.some((r) => r.id === x.id)).map((x, i) => <li key={`${x.id}-${i}`} data-result={x.code}><strong>{x.code}</strong> · {x.outcome === "created" ? "Created" : x.outcome === "updated" ? "Updated" : x.outcome === "unchanged" ? "No change" : "Not written"}{x.message && <><br /><span className="muted">{x.message}</span></>}</li>)}
                 </ul>
               )}
+
+              <NewItemsGroup items={items} pages={askedRows("import")} hidden={(t) => place !== "all" && place !== t} locked={Boolean(run)} onBrowse={() => setBrowsing(true)} />
+              {phase.kind === "done" && items.addedOk.length > 0 && <p><button type="button" className="btn" onClick={() => void items.undo().then(() => onDone?.())}>Undo adding {items.addedOk.length}</button></p>}
 
               {preview && (["github", "jira"] as const).map((t) => {
                 const removedApi = api.removed?.[t];
@@ -388,7 +387,7 @@ export function GithubPushDialog({ ids: idsProp, pickedIds, api = REAL_API, newI
                   <summary>What is sent</summary>
                   {preview.received.some((r) => r.tracker === "jira") && <p className="muted">To Jira: only the name, description, links, links to documents and files you chose to share, labels starting with “pv:”, the due date (G2M Date) and, where the Jira site has them mapped, the start date and priority; value, confidence, customers, decisions and other commercial fields never leave the app. Status is written only where an admin switched that on. Jira keeps a description in its own format; it is rewritten only when its text changed since the last sync, so a table, macro or mention in Jira is never flattened otherwise.</p>}
                   {preview.received.some((r) => r.tracker !== "jira") && <p className="muted">To GitHub: only the name, summary, description, hypothesis, links, links to documents and files you chose to share (private repositories only), a few labels, a milestone and the fields of the linked GitHub Project board; value, confidence, customers, decisions and other commercial fields never leave the app. The repository may be public. Text you or engineers write in the issue outside the marked block is kept; the marked block is overwritten the next time you send.</p>}
-                  {confluence.docs.length > 0 && <p className="muted">To Confluence: only the text of the document, with no note and no link back to Product Velocity.</p>}
+                  {confluence.docs.length + confluence.requests.length > 0 && <p className="muted">To Confluence: only the text of the document, with no note and no link back to Product Velocity.</p>}
                 </details>
               )}
               {overwrites > 0 && preview && <p role="note" className="muted">Keep Product Velocity replaces the text in {trackerLabel} with Product Velocity’s when you press the button.{preview.received.some((r) => r.tracker !== "jira") ? " Anything outside the marked block stays." : ""}</p>}

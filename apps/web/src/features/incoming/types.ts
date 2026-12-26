@@ -17,6 +17,10 @@ export type IncomingIssue = {
   ignoreReason: string | null;
   itemId: string | null;
   updatedAt: string | null;
+  /** Which tracker it is from, when one list holds both. */
+  tracker?: "github" | "jira";
+  /** The tracker's own workflow status (Jira). GitHub has only open and closed. */
+  status?: string | null;
 };
 
 export type IncomingRule = { id: string; kind: "type" | "label" | "repo"; value: string };
@@ -48,7 +52,7 @@ export type IncomingTerms = {
   /** What the group filter is called: "Repository" or "Jira project". */
   groupLabel: string;
   /** How an issue is written: "#12" or "PLAT-12". */
-  ref: (i: Pick<IncomingIssue, "repo" | "number">) => string;
+  ref: (i: Pick<IncomingIssue, "repo" | "number" | "tracker">) => string;
   /** Saved rules for new arrivals exist for this tracker. */
   rules: boolean;
   /** Each issue goes into the project linked to its own tracker project; the person does not choose. */

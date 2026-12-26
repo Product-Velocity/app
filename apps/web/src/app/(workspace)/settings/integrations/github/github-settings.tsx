@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GithubRulesCard } from "@/features/incoming/github-rules-card";
 import { requireWorkspace } from "@/lib/session";
 import { githubSourceControl, type ConnectionRow } from "@/lib/github/server";
 import { readGithubCatalog } from "@/lib/github/catalog-server";
@@ -130,6 +131,7 @@ export async function GithubSettings({ section, searchParams }: { section: Exclu
               </p>
             )}
           </div>
+          {c?.state === "connected" && <GithubRulesCard tenantId={active.tenantId} canAdmin={isAdmin} />}
         </>
       )}
 

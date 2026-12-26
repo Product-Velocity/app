@@ -5,6 +5,7 @@ import { readTickedEpics } from "@/lib/atlassian/read-epics";
 import { ReconnectNeeded } from "@/lib/atlassian/token-provider";
 import { githubSourceControl } from "@/lib/github/server";
 import { readTickedGithubEpics } from "@/lib/github/read-epics";
+import { loadEpicCoverage, loadGithubEpicCoverage, type EpicCoverage } from "@/features/incoming/load-epics";
 
 export type RefreshEpicsResult = { ok: true; projects: number; epics: number; failed: number; truncated: boolean } | { ok: false; error: string };
 
@@ -43,4 +44,10 @@ export async function refreshGithubEpics(): Promise<RefreshGithubEpicsResult> {
   } catch {
     return { ok: false, error: "GitHub could not be read just now. Try again in a minute." };
   }
+}
+
+/** The Epics lists for the Sync screen (#808 slice 4): what the Epics tabs of Incoming show, read as the signed-in person (row-level security). Writes nothing. */
+export async function loadEpicsFor(tracker: "github" | "jira"): Promise<EpicCoverage> {
+  const { supabase, active } = await requireWorkspace("/portfolio");
+  return (tracker === "github" ? loadGithubEpicCoverage : loadEpicCoverage)(supabase, active.tenantId);
 }

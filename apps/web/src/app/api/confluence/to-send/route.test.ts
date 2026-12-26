@@ -79,3 +79,19 @@ describe("links that read the page too (issue #714 slice 2)", () => {
     expect(text).not.toContain("body");
   });
 });
+
+describe("what was asked for and waits for a person (#808 slice 4)", () => {
+  it("lists documents asked to be published and pages asked to be imported, by initiative code, without any text", async () => {
+    state.rows.item_document_pages = [];
+    state.rows.item_document_publish_requests = [{ document_id: D1, item_id: I1, space_key: "PROD", parent_url: null, page_title: null, sync_mode: "sync" }];
+    state.rows.item_confluence_read_requests = [{ id: "q1", item_id: I2, page_url: "https://a.atlassian.net/wiki/spaces/X/pages/7", doc_kind: null, sync_mode: "once", sync_direction: "from_confluence" }];
+    state.rows.item_documents = [{ id: D1, title: "PRD draft", kind: "prd" }];
+    const j = await (await get(`items=${I1},${I2}`)).json();
+    expect(j.documents).toEqual([]);
+    expect(j.requests.map((r: { kind: string; code: string }) => [r.kind, r.code])).toEqual([["import", "R-03"], ["publish", "R-12"]]);
+    expect(j.requests[1]).toMatchObject({ documentId: D1, title: "PRD draft", spaceKey: "PROD", mode: "sync" });
+    expect(j.requests[1].pageTitle).toContain("R-12 - Ticketing");
+    expect(JSON.stringify(j)).not.toContain("body");
+    expect(calls).toEqual([]); // listing reads nothing from Confluence
+  });
+});
