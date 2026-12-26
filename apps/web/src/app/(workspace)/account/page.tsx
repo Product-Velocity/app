@@ -1,5 +1,6 @@
 import { requireWorkspace } from "@/lib/session";
 import { canUnlink, LINKABLE, leaveMessage, PROVIDER_LABEL, profileFromMetadata, timeZones } from "@/lib/account";
+import { companyWorkspaces } from "@/lib/access-requests";
 import { EmailForm, GithubUsernameForm, LinkedEmails, PasswordForm, ProfileForm, type LinkedEmail } from "./forms";
 import { leaveWorkspace, linkProvider, signOutSessions, unlinkProvider } from "./actions";
 import { switchTenant } from "../actions";
@@ -42,6 +43,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const profile = profileFromMetadata(user.user_metadata);
   const { data: emailRows } = await supabase.rpc("my_emails");
   const emails = (emailRows ?? []) as LinkedEmail[];
+  const company = await companyWorkspaces(supabase);
   const { data: mine } = await supabase.from("tenant_members").select("github_username").eq("tenant_id", active.tenantId).eq("user_id", user.id).maybeSingle();
 
   return (
@@ -118,6 +120,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
         <p className="muted">A workspace always keeps at least one admin, so its last admin cannot leave. Leaving does not delete the work you did there.</p>
+        {company.length > 0 && <p className="notice">Your company also has <strong>{company.map((c) => c.tenantName).join(", ")}</strong> on Product Velocity. <Link href="/join">Join</Link></p>}
         <p><Link className="btn" href="/onboarding?new=1">+ New account</Link> You become its first admin and can invite people from Members in the account menu.</p>
       </div>
 

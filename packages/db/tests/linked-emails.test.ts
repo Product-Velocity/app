@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, createUser, errorCode, inviteRow, twoTenantFixture, type TestDb } from "./helpers";
+import { createTestDb, createUser, errorCode, inviteRow, twoTenantFixture, verifiedAddress, type TestDb } from "./helpers";
 
 // Issue #219 (R-111) phases 2 and 3: one identity with several memberships, linked verified emails. Two tenants everywhere (rule 1).
 let db: TestDb;
@@ -18,6 +18,8 @@ beforeAll(async () => {
   db = await createTestDb();
   f = await twoTenantFixture(db);
   await db.admin.query("update public.tenants set allowed_email_domains = array['acme.test'] where id = $1", [f.tenantA]);
+  await verifiedAddress(db, f.alice, "alice@acme.test");
+  await verifiedAddress(db, f.bob, "bob@beta.test");
   await db.admin.query("update public.tenants set allowed_email_domains = array['beta.test'] where id = $1", [f.tenantB]);
   // these tests cover the approval flow (Requested Access); auto-join, the default, is tested in domain-auto-join.test.ts
   await db.admin.query("update public.tenants set auto_join_authorized_domains = false where id = any($1)", [[f.tenantA, f.tenantB]]);

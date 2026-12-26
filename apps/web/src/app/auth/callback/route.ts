@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { parseCallbackParams } from "@/lib/auth/callback-params";
-import { rememberTenant } from "@/lib/session";
-import { needsSecondStep } from "@/lib/auth/second-step";
-import { acceptInviteToken, inviteTokenFromNext } from "@/lib/invite-accept";
+import { afterEmailProof } from "@/lib/auth/after-email-proof";
+import { inviteTokenFromNext } from "@/lib/invite-accept";
 
 /**
  * Return point for sign-in links.
@@ -50,13 +49,5 @@ export async function POST(request: NextRequest) {
     // used up or expired: an invitation goes back to its own page with the sign-in form; the invitation itself is still valid
     return go(inviteToken ? `/invite/${inviteToken}?link=used` : "/sign-in?error=callback");
   }
-  if (!inviteToken) return go(parsed.next);
-
-  // two-factor still comes first: the invitation page sends the person to the code step and then back to accept
-  if (await needsSecondStep(supabase)) return go(parsed.next);
-
-  const accepted = await acceptInviteToken(supabase, inviteToken);
-  if (!accepted.ok) return go(parsed.next); // the invitation page shows why (wrong address, already a member, expired)
-  await rememberTenant(accepted.tenantId);
-  return go("/onboarding/welcome");
+  return go(await afterEmailProof(supabase, parsed.next));
 }

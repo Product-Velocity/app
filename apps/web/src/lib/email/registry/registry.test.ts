@@ -108,7 +108,7 @@ describe("no send site without a registry entry", () => {
     for (const k of used) expect(keys, k).toContain(k);
   });
   it("every builder names a registry key, and every registry entry is sent by something", () => {
-    const built = src.filter((x) => !x.f.startsWith("lib/email/registry/")).flatMap((x) => [...x.s.matchAll(/buildEmail\(\s*"([^"]+)"/g)].map((m) => m[1]!));
+    const built = src.filter((x) => !x.f.startsWith("lib/email/registry/")).flatMap((x) => [...x.s.matchAll(/(?:buildEmail|templateByKey)\(\s*"([^"]+)"/g)].map((m) => m[1]!));
     for (const k of built) expect(keys, k).toContain(k);
     const alignment = ["alignment.invitation", "alignment.reminder"]; // chosen by the mailing kind in alignment-mail.ts and alignment-send.ts
     for (const t of EMAIL_TEMPLATES) {
@@ -146,6 +146,24 @@ describe("Send Email hook", () => {
       expect(u.searchParams.get("type")).toBe(type);
       expect(u.searchParams.get("next")).toBe("/invite/x");
     }
+  });
+  it("sign-up and sign-in emails carry the code next to the link; a link without a token still goes out", () => {
+    for (const action of ["signup", "magiclink"]) {
+      const p = planAuthEmail(payload(action), "https://app.test");
+      expect(p.ok && p.mails[0]!.mail.text, action).toContain("123456");
+      expect(p.ok && p.mails[0]!.mail.html, action).toContain("token_hash=hash-1");
+      expect(planAuthEmail(payload(action, { token: undefined }), "https://app.test").ok).toBe(true);
+    }
+    const reset = planAuthEmail(payload("recovery"), "https://app.test");
+    expect(reset.ok && reset.mails[0]!.mail.text).not.toContain("123456");
+  });
+  it("a sign-in link asked for on /join says it confirms the work address, and only from our own site (issue #810)", () => {
+    const to = (redirect_to: string) => planAuthEmail(payload("magiclink", { redirect_to }), "https://app.test");
+    const own = to("https://app.test/auth/callback?next=%2Fjoin");
+    expect(own.ok && own.mails[0]!.key).toBe("auth.confirm-work-email");
+    expect(own.ok && own.mails[0]!.mail.text).toContain("123456");
+    const off = to("https://evil.test/auth/callback?next=%2Fjoin");
+    expect(off.ok && off.mails[0]!.key).toBe("auth.sign-in-link");
   });
   it("the plan names the registry key of each email", () => {
     const p = planAuthEmail(payload("recovery"), "https://app.test");

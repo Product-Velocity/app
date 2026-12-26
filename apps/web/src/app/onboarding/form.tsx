@@ -20,7 +20,7 @@ export function CreateTenantForm({ suggestedDomain, countries, currencies, timeZ
         <label htmlFor="domains">Authorized email domains</label>
         <input id="domains" name="domains" defaultValue={suggestedDomain} placeholder="yourcompany.com" aria-describedby="domains-help" required={suggestedDomain !== ""} />
         <p id="domains-help" className="hint">
-          People who sign up with an address at one of these domains can ask to join. They get no access until you approve them.
+          Colleagues who confirm an address at one of these domains join as Viewer, or ask you first if you change that in Workspace settings. Only list your own company: a domain works once an admin has a confirmed address there.
           Separate several with commas. Free email providers such as gmail.com are not accepted.
           {suggestedDomain === "" && " You signed up with a personal address, so you can leave this empty and add a company domain later."}
         </p>

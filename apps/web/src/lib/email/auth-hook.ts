@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { firstNameOfUser } from "@/lib/founder-rules";
-import { renderTemplate, templateForAction, type EmailKey, type Rendered, type TemplateText } from "./registry/registry";
+import { renderTemplate, templateByKey, templateForAction, type EmailKey, type EmailTemplate, type Rendered, type TemplateText } from "./registry/registry";
 
 /**
  * Supabase Send Email hook (issue #370). Supabase signs hook calls with the Standard Webhooks scheme: headers webhook-id,
@@ -27,6 +27,25 @@ export type HookPayload = {
   email_data?: { token?: unknown; token_hash?: unknown; redirect_to?: unknown; site_url?: unknown; email_action_type?: unknown; token_hash_new?: unknown; token_new?: unknown };
 };
 
+/** The `next` path of our own callback in the redirect Supabase hands over; an off-site or malformed redirect gives null. */
+function nextOf(payload: HookPayload, base: string): string | null {
+  try {
+    const to = payload.email_data?.redirect_to;
+    const r = typeof to === "string" ? new URL(to) : null;
+    return r && r.origin === new URL(base).origin ? r.searchParams.get("next") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Which email a hook call asks for. A sign-in link asked for on /join confirms a work address (issue #810), so it says that instead of "sign in". */
+export function templateForPayload(payload: HookPayload, appUrl: string): EmailTemplate | undefined {
+  const action = payload?.email_data?.email_action_type;
+  if (typeof action !== "string") return undefined;
+  if (action === "magiclink" && nextOf(payload, appUrl) === "/join") return templateByKey("auth.confirm-work-email");
+  return templateForAction(action);
+}
+
 export type HookPlan = { ok: true; mails: { key: EmailKey; to: string; mail: Rendered }[] } | { ok: false; reason: "bad-payload" | "unsupported-action" };
 
 /**
@@ -40,14 +59,10 @@ export function planAuthEmail(payload: HookPayload, appUrl: string, override?: P
   const d = payload.email_data;
   const action = d?.email_action_type;
   if (typeof to !== "string" || !to.includes("@") || !d || typeof action !== "string") return { ok: false, reason: "bad-payload" };
-  const t = templateForAction(action);
+  const t = templateForPayload(payload, appUrl);
   if (!t) return { ok: false, reason: "unsupported-action" };
   const base = appUrl.replace(/\/+$/, "");
-  let next: string | null = null;
-  try {
-    const r = typeof d.redirect_to === "string" ? new URL(d.redirect_to) : null;
-    next = r && r.origin === new URL(base).origin ? r.searchParams.get("next") : null;
-  } catch { /* ignore a malformed redirect */ }
+  const next = nextOf(payload, base);
   const link = (hash: unknown): string | null => {
     if (typeof hash !== "string" || !hash || !t.linkType) return null;
     const u = new URL(`${base}/auth/callback`);
@@ -72,7 +87,7 @@ export function planAuthEmail(payload: HookPayload, appUrl: string, override?: P
       const second = link(d.token_hash_new);
       mails.push(make(newTo, second ?? first, null));
       if (second) mails.push(make(to, first, null));
-    } else mails.push(make(to, first, null));
+    } else mails.push(make(to, first, t.macros.includes("code") && typeof d.token === "string" && d.token ? d.token : null)); // the same one-time token as the link, to type in
     return { ok: true, mails };
   }
   const code = typeof d.token === "string" ? d.token : null;

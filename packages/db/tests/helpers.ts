@@ -92,14 +92,19 @@ export async function createTestDb(opts: { migrations?: boolean } = {}): Promise
 export async function createUser(
   db: TestDb,
   email: string,
-  opts: { confirmed?: boolean } = {},
+  opts: { confirmed?: boolean; provider?: "email" | "google" | "github" } = {},
 ): Promise<string> {
   const { rows } = await db.admin.query(
     "insert into auth.users (email, email_confirmed_at) values ($1, $2) returning id",
     [email, opts.confirmed === false ? null : new Date()],
   );
+  await db.admin.query("insert into auth.identities (user_id, provider) values ($1, $2)", [rows[0].id, opts.provider ?? "email"]);
   return rows[0].id as string;
 }
+
+/** Gives a person a second, verified address: a listed company domain works only while an admin has one there (issue #810). */
+export const verifiedAddress = (db: TestDb, user: string, email: string) =>
+  db.admin.query("insert into identity.emails (user_id, email, verified_at) values ($1, $2, now())", [user, email]);
 
 /** Fixture: tenant A (alice admin, carol viewer) and tenant B (bob admin); dave has no tenant. */
 export async function twoTenantFixture(db: TestDb) {

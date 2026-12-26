@@ -5,9 +5,10 @@ import { addDomains, domainsToField, removeDomain } from "@/lib/domain-chips";
 
 /**
  * The authorized email domains as chips (issue #784). Enter, comma, space or leaving the box adds what was typed; a paste of several works too.
- * The chips travel in one hidden field, so the save action reads them as before. Domains are not verified by DNS yet, and the chips say so.
+ * The chips travel in one hidden field, so the save action reads them as before. Each saved chip says whether the domain
+ * works: it does only while an active admin has a confirmed address there (issue #810).
  */
-export function DomainChips({ initial, disabled, onChange }: { initial: string[]; disabled: boolean; onChange: () => void }) {
+export function DomainChips({ initial, states, disabled, onChange }: { initial: string[]; states: Record<string, boolean>; disabled: boolean; onChange: () => void }) {
   const id = useId();
   const [domains, setDomains] = useState(initial);
   const [draft, setDraft] = useState("");
@@ -27,9 +28,9 @@ export function DomainChips({ initial, disabled, onChange }: { initial: string[]
       {domains.length > 0 ? (
         <ul className="chip-list" aria-label="Authorized email domains">
           {domains.map((d) => (
-            <li key={d} className="chip" title="Not verified by DNS yet">
+            <li key={d} className="chip">
               <span>{d}</span>
-              <span className="muted"> · not verified</span>
+              <span className="muted"> · {d in states ? (states[d] ? "active" : "no admin there yet") : "save to check"}</span>
               {!disabled && <button type="button" className="chip-remove" aria-label={`Remove ${d}`} onClick={() => { setDomains(removeDomain(domains, d)); setError(null); onChange(); }}>×</button>}
             </li>
           ))}
@@ -51,7 +52,7 @@ export function DomainChips({ initial, disabled, onChange }: { initial: string[]
       )}
       {error && <p role="alert" className="error">{error}</p>}
       <p id={`${id}-help`} className="hint">
-        Who may join with a confirmed address at one of these domains is set by the switches below. Domains are not verified by DNS yet, so only list domains you own.
+        Who may join with a confirmed address at one of these domains is set by the switches below. A domain works only while an active admin of this workspace has a confirmed address at it; an admin can add theirs under Account, Linked emails.
         Free email providers are not accepted.
       </p>
     </div>

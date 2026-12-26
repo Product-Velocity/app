@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, createUser, errorCode, twoTenantFixture, type TestDb } from "./helpers";
+import { createTestDb, createUser, errorCode, twoTenantFixture, verifiedAddress, type TestDb } from "./helpers";
 
 // Issue #216: member statuses, domain-gated access requests and the unified members grid. Two tenants everywhere (rule 1).
 let db: TestDb;
@@ -9,6 +9,8 @@ beforeAll(async () => {
   db = await createTestDb();
   f = await twoTenantFixture(db);
   await db.admin.query("update public.tenants set allowed_email_domains = array['acme.test'] where id = $1", [f.tenantA]);
+  await verifiedAddress(db, f.alice, "alice@acme.test");
+  await verifiedAddress(db, f.bob, "bob@other.test");
   await db.admin.query("update public.tenants set allowed_email_domains = array['other.test'] where id = $1", [f.tenantB]);
   // these tests cover the approval flow (Requested Access); auto-join, the default, is tested in domain-auto-join.test.ts
   await db.admin.query("update public.tenants set auto_join_authorized_domains = false where id = any($1)", [[f.tenantA, f.tenantB]]);

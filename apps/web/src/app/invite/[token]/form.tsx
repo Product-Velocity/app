@@ -57,18 +57,19 @@ function CheckEmail({ token, email }: { token: string; email: string }) {
       email={email}
       lead={
         <>
-          We sent a link to <strong>{email}</strong>.
+          We sent a link and a code to <strong>{email}</strong>.
         </>
       }
       lifetime="60 minutes"
       resendAction={resendAction}
       resendFields={<input type="hidden" name="token" value={token} />}
       pending={resending}
+      codeNext={`/invite/${token}`}
       extra={
         <ol className="invite-steps" aria-label="Next steps">
           <li>
             <span className="wizard-dot" aria-hidden="true">1</span>
-            <span>Open the link in the email and press Continue.</span>
+            <span>Enter the code above, or open the link in the email and press Continue.</span>
           </li>
           <li>
             <span className="wizard-dot" aria-hidden="true">2</span>
@@ -102,6 +103,7 @@ export function InviteSignIn({ token, email, mode, notice }: { token: string; em
         resendAction={linkAction}
         resendFields={<input type="hidden" name="token" value={token} />}
         pending={linkPending}
+        codeNext={next}
         onBack={() => setDismissed(true)}
         backLabel="Use a password instead"
       />

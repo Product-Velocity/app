@@ -39,6 +39,8 @@ export default async function WorkspaceSettingsPage({ searchParams }: { searchPa
     const trashedBy = count(trashed as { home_project_id: string }[] | null);
     projectRows = ((ps ?? []) as { id: string; name: string; tracker: string | null; alignment_coins_total: number; alignment_coins_max_per_item: number }[]).map((p) => ({ id: p.id, name: p.name, tracker: p.tracker === "jira" || p.tracker === "github" ? p.tracker : null, live: liveBy.get(p.id) ?? 0, trashed: trashedBy.get(p.id) ?? 0, coinsTotal: p.alignment_coins_total, coinsMax: p.alignment_coins_max_per_item }));
   }
+  const { data: states } = tab === "general" ? await supabase.rpc("workspace_domain_states", { p_tenant: active.tenantId }) : { data: null };
+  const domainStates = Object.fromEntries(((states ?? []) as { domain: string; works: boolean }[]).map((d) => [d.domain, d.works]));
   const { data: usage } = await supabase.rpc("workspace_admin_stats", { p_tenant: active.tenantId });
   const stats = (usage ?? null) as WorkspaceStats | null;
   const canEdit = active.role === "admin" && !active.platform;
@@ -61,6 +63,7 @@ export default async function WorkspaceSettingsPage({ searchParams }: { searchPa
           <p className="muted">The organization profile and who can ask to join it.{active.role !== "admin" && " Platform staff can read these; only the account's admins change them."}</p>
           <WorkspaceForm
             canEdit={active.role === "admin"}
+            domainStates={domainStates}
             countries={countryOptions()}
             currencies={currencyOptions()}
             timeZones={timeZoneOptions()}

@@ -7,7 +7,7 @@ import { renderMacros, sampleValues, type MacroName, type MacroValues } from "./
  * code and can never be edited; only the text fields below can (phase 4, through a published override, falling back to these defaults).
  */
 export type EmailKey =
-  | "auth.confirm-signup" | "auth.sign-in-link" | "auth.reset-password" | "auth.reauthentication" | "auth.invite" | "auth.email-change"
+  | "auth.confirm-signup" | "auth.confirm-work-email" | "auth.sign-in-link" | "auth.reset-password" | "auth.reauthentication" | "auth.invite" | "auth.email-change"
   | "app.invitation" | "app.new-workspace" | "app.welcome-personal" | "app.followup-personal" | "app.access-request" | "app.domain-join" | "app.access-approved" | "app.link-code" | "site.early-access" | "site.contact"
   | "alignment.invitation" | "alignment.reminder" | "alignment.new-link";
 
@@ -58,15 +58,33 @@ export const EMAIL_TEMPLATES: readonly EmailTemplate[] = [
     confirmFirst: false,
     limits: "Supabase's own pause per address and hourly cap on auth emails (Authentication > Rate Limits)",
     alwaysOn: true,
-    macros: ["firstname", "link", "expires", "product"],
+    macros: ["firstname", "link", "code", "expires", "product"],
     authAction: "signup",
     linkType: "signup",
     subject: "Confirm your email for {{product}}",
     preheader: "One step left: confirm your email address.",
     heading: "Confirm your email",
-    body: "Hi {{firstname}},\n\nOne step left. Confirm that this is your address and your account is ready. The link works once and expires in {{expires}}.",
+    body: "Hi {{firstname}},\n\nOne step left: confirm that this is your address. Enter this code on the page you came from, or use the button. Either one works once and expires in {{expires}}.",
     button: "Confirm email",
-    note: "If you did not create a {{product}} account, you can ignore this email.",
+    note: "If you did not create a {{product}} account, you can ignore this email. Never share the code with anyone.",
+  },
+  {
+    key: "auth.confirm-work-email",
+    name: "Confirm work email to join a company workspace",
+    trigger: "Someone who signed in with Google or GitHub asks to join their company's workspace",
+    recipient: "The address on the account",
+    path: "Supabase Send Email hook, action magiclink, asked for on /join",
+    confirmFirst: false,
+    limits: "Supabase's own pause per address and hourly cap on auth emails (Authentication > Rate Limits)",
+    alwaysOn: true,
+    macros: ["firstname", "link", "code", "expires", "product"],
+    linkType: "email",
+    subject: "Confirm your work email for {{product}}",
+    preheader: "Confirm your address to join your company's workspace.",
+    heading: "Confirm your work email",
+    body: "Hi {{firstname}},\n\nYou asked to join your company's workspace. Confirm that this is your address: enter this code on the page you came from, or use the button. Either one works once and expires in {{expires}}.",
+    button: "Confirm work email",
+    note: "If you did not ask for this, you can ignore this email. Never share the code with anyone.",
   },
   {
     key: "auth.sign-in-link",
@@ -77,15 +95,15 @@ export const EMAIL_TEMPLATES: readonly EmailTemplate[] = [
     confirmFirst: false,
     limits: "Supabase's own pause per address and hourly cap on auth emails (Authentication > Rate Limits)",
     alwaysOn: true,
-    macros: ["firstname", "link", "expires", "product"],
+    macros: ["firstname", "link", "code", "expires", "product"],
     authAction: "magiclink",
     linkType: "email",
     subject: "Your {{product}} sign-in link",
     preheader: "Your one-time link to sign in. It works once.",
     heading: "Sign in to {{product}}",
-    body: "Hi {{firstname}},\n\nUse the button to sign in. The link works once and expires in {{expires}}.",
+    body: "Hi {{firstname}},\n\nEnter this code on the page you came from, or use the button to sign in. Either one works once and expires in {{expires}}.",
     button: "Sign in",
-    note: "If you did not ask for this link, you can ignore this email. Nobody can sign in without it.",
+    note: "If you did not ask for this, you can ignore this email. Never share the code with anyone.",
   },
   {
     key: "auth.reset-password",
