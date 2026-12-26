@@ -26,6 +26,13 @@ export async function confirmEnrollment(factorId: string, code: string): Promise
   if (!/^\d{6}$/.test(clean)) return { ok: false, error: "Enter the 6-digit code." };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: clean });
   if (error) return { ok: false, error: "That code is not correct. Try the newest code." };
+  // added from this signed-in session: it counts from now on (the database refuses when the session itself did not prove enough)
+  const { data: trusted } = await supabase.rpc("trust_sign_in_method", { p_kind: "totp", p_id: factorId });
+  if (trusted !== true) {
+    // never leave an app that does not count: its codes would open nothing
+    await supabase.auth.mfa.unenroll({ factorId });
+    return { ok: false, error: "This sign-in cannot add an app. Sign out, sign in with your passkey, and set it up again." };
+  }
   revalidatePath(PATH);
   return { ok: true };
 }

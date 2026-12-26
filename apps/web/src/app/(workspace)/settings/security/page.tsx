@@ -20,8 +20,8 @@ export default async function SecurityPage() {
         {verified.length > 0 ? (
           <>
             <p role="status">
-              <strong>On.</strong> You will be asked for a code from your authenticator app each
-              time you sign in.
+              <strong>On.</strong> You will be asked for a code from your authenticator app when you sign in,
+              except with a passkey, which already proves it is you.
             </p>
             {verified.map((f) => (
               <form key={f.id} action={removeFactor}>
@@ -36,7 +36,7 @@ export default async function SecurityPage() {
           <>
             <p>
               <strong>Off.</strong> Two-factor sign-in is optional. It adds a code from your phone
-              to your password.
+              when you sign in with a password, an email link, Google or GitHub. A passkey needs no code.
             </p>
             <EnrollTotp />
           </>

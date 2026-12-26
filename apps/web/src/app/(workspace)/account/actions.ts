@@ -3,12 +3,13 @@
 import { createHash, randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { createClient as createPlainClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { canUnlink, LINKABLE, signedInRecently, validateProfile } from "@/lib/account";
 import { checkPassword } from "@/lib/password";
 import { githubUsernameMessage } from "@/lib/github-username";
 import { loadMemberships, requireUser, requireWorkspace } from "@/lib/session";
 import { siteUrl } from "@/lib/site-url";
+import { supabaseEnv } from "@/lib/supabase/env";
 import { emailConfigured } from "@/lib/email/resend";
 import { sendLogged } from "@/lib/email/send";
 import { loadEmailOverride } from "@/lib/email/override";
@@ -34,7 +35,11 @@ async function reauthenticate(supabase: SupabaseClient, user: User, password: st
   const hasPassword = (user.identities ?? []).some((i) => i.provider === "email");
   if (hasPassword) {
     if (!password) return "Enter your current password.";
-    const { error } = await supabase.auth.signInWithPassword({ email: user.email ?? "", password });
+    // on a separate client: signing in on the person's own client would replace their finished two-factor session with a password-only one
+    const { url, anonKey } = supabaseEnv();
+    const check = createPlainClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    const { error } = await check.auth.signInWithPassword({ email: user.email ?? "", password });
+    if (!error) await check.auth.signOut({ scope: "local" }); // only the session this check opened
     return error ? "That is not your current password." : null;
   }
   return signedInRecently(user.last_sign_in_at) ? null : "For your safety, sign out and sign in again, then try this within 15 minutes.";
