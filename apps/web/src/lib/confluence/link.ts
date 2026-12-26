@@ -55,7 +55,7 @@ async function read(d: LinkDeps, input: LinkInput): Promise<(LinkPreview & { rea
     if (!m.ok) return { ok: false, kind: "too_long", message: m.error };
     chunks = m.chunks; conflicts = m.conflicts;
     notes.push("The merged text becomes a new version of the document and is written to the page. The text each side had stays as a previous version and in the page history.");
-    if (p.lost.length > 0) notes.push(`Writing the page removes what could not be read from it: ${p.lost.join(" ")}`);
+    if (p.atRisk) notes.push(p.atRisk);
   } else {
     notes.push(`The document takes the page's text. Its text now is kept as version ${d.doc.version}.`);
     if (p.lost.length > 0) notes.push(`Not carried over from the page: ${p.lost.join(" ")}`);

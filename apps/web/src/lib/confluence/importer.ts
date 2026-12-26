@@ -1,4 +1,4 @@
-import { DOC_KINDS, MAX_DOCS_PER_ITEM, MAX_DOC_CHARS, MAX_DOC_TITLE, pageIdFromUrl, storageToMarkdown, stripManagedBanner, type DocKind, type SyncDirection } from "@pv/domain";
+import { atRiskNote, DOC_KINDS, MAX_DOCS_PER_ITEM, MAX_DOC_CHARS, MAX_DOC_TITLE, pageIdFromUrl, storageToMarkdown, stripManagedBanner, type DocKind, type SyncDirection } from "@pv/domain";
 import { getPageWithText, getSpaceById, type ConfluenceFail, type ConfluenceRequest } from "./client";
 
 // Reading a Confluence page into Product Velocity (issue #693 slice A2). A written document whose text comes from a page: the page is the source and
@@ -10,7 +10,7 @@ import { getPageWithText, getSpaceById, type ConfluenceFail, type ConfluenceRequ
 export type Fail = { ok: false; kind: ConfluenceFail["kind"] | "invalid" | "changed" | "too_long" | "not_recorded" | "edited_here"; message: string };
 type Saved = { ok: true } | { ok: false; error: string };
 
-export type ReadPage = { pageId: string; title: string; version: number; url: string | null; spaceId: string | null; markdown: string; lost: string[]; characters: number };
+export type ReadPage = { pageId: string; title: string; version: number; url: string | null; spaceId: string | null; markdown: string; lost: string[]; characters: number; /** The note on what writing the page would remove, or null. */ atRisk: string | null };
 
 /** One page as Markdown. `pageUrl` must be an address on the connected site; a short link or another site is refused. */
 export async function readPageByUrl(call: ConfluenceRequest, siteUrl: string | null, pageUrl: string): Promise<{ ok: true; page: ReadPage } | Fail> {
@@ -28,7 +28,7 @@ export async function readPageById(call: ConfluenceRequest, siteUrl: string | nu
   const got = await getPageWithText(call, pageId, siteUrl);
   if (!got.ok) return got;
   const c = storageToMarkdown(stripManagedBanner(got.page.storage)); // a page Product Velocity wrote starts with its own notice: that is not part of the text
-  return { ok: true, page: { pageId: got.page.id, title: got.page.title, version: got.page.version, url: got.page.url, spaceId: got.page.spaceId, markdown: c.markdown, lost: c.lost, characters: c.markdown.length } };
+  return { ok: true, page: { pageId: got.page.id, title: got.page.title, version: got.page.version, url: got.page.url, spaceId: got.page.spaceId, markdown: c.markdown, lost: c.lost, characters: c.markdown.length, atRisk: atRiskNote(got.page.storage) } };
 }
 
 const EXCERPT = 2000;
