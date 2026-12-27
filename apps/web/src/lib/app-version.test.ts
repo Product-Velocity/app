@@ -46,6 +46,23 @@ describe("app-version helpers", () => {
     expect(out).toEqual({ title: "Dark mode", summary: "Dark mode. Switch it on in Settings.", body: "Switch it on in Settings.", type: "new" });
   });
 
+  it("does not start the description with the comma when the sentence runs on after the title", () => {
+    const out = splitReleaseCell("**Signing up twice now sends an email**, with a button to sign in. The page says the same.");
+    expect(out.title).toBe("Signing up twice now sends an email");
+    expect(out.body).toBe("With a button to sign in. The page says the same.");
+    expect(out.summary).toBe("Signing up twice now sends an email, with a button to sign in. The page says the same.");
+  });
+
+  it("leaves out migration notes, which mean nothing to the reader, and keeps the text around them", () => {
+    const body = (cell: string) => splitReleaseCell(`**Title.** ${cell}`).body;
+    expect(body("You are back on the page. Migration `20261226141920_sign_in_age.sql`.")).toBe("You are back on the page.");
+    expect(body("It works. Migrations `a_one.sql` (already live) and `b_two.sql`. More text.")).toBe("It works. More text.");
+    expect(body("New document kinds (migration `a_kinds.sql`). Help lists them.")).toBe("New document kinds. Help lists them.");
+    expect(body("Read faster. No migration.")).toBe("Read faster.");
+    expect(body("The Migration gate check now runs.")).toBe("The Migration gate check now runs.");
+    expect(splitReleaseCell("**Title.** Text. Migration `a.sql`.").summary).toBe("Title. Text.");
+  });
+
   it("classifies entries without a mark from their wording", () => {
     expect(inferReleaseType("Fix: the button was invisible")).toBe("fixed");
     expect(inferReleaseType("Fixed sign in")).toBe("fixed");
