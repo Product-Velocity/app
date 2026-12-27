@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   compareVersions,
   groupReleases,
@@ -204,7 +205,8 @@ export function VersionUpdateBanner() {
         </div>
       )}
 
-      {whatsNewOpen && (
+      {/* Rendered beside the page, not inside the top bar: the bar keeps its text on one line and sits under the phone's bottom bar. */}
+      {whatsNewOpen && createPortal(
         <div
           className="dialog-backdrop"
           onClick={(e) => {
@@ -219,56 +221,59 @@ export function VersionUpdateBanner() {
                 : "The latest improvements to Product Velocity."}
             </p>
 
-            {updateAvailable && (
-              <div className="version-dialog-callout" role="region" aria-label="Update available">
-                <div>
-                  <strong>New version v{targetVersion} is ready.</strong>{" "}
-                  {newest ? <span>{newest.title}.</span> : null}
+            {/* Only this part scrolls: the title above and the buttons below stay in view. */}
+            <div className="version-dialog-body" role="region" aria-label="Release notes" tabIndex={0}>
+              {updateAvailable && (
+                <div className="version-dialog-callout" role="region" aria-label="Update available">
+                  <div>
+                    <strong>New version v{targetVersion} is ready.</strong>{" "}
+                    {newest ? <span>{newest.title}.</span> : null}
+                  </div>
+                  <button type="button" className="btn btn-primary" onClick={reloadApp}>
+                    Refresh to v{targetVersion}
+                  </button>
                 </div>
-                <button type="button" className="btn btn-primary" onClick={reloadApp}>
-                  Refresh to v{targetVersion}
-                </button>
-              </div>
-            )}
+              )}
 
-            {releases.length === 0 ? (
-              <p className="muted">No release notes found.</p>
-            ) : (
-              <div className="version-notes">
-                {groupReleases(releases).map((day) => (
-                  <section key={day.date} className="version-day" aria-label={day.label}>
-                    <h3 className="version-day-head">{day.label}</h3>
-                    {day.groups.map((group) => (
-                      <div key={group.type} className="version-group">
-                        <h4 className={`version-group-head version-group-${group.type}`}>{group.label}</h4>
-                        <ul className="version-entry-list">
-                          {group.entries.map((r) => {
-                            const isNewer = compareVersions(r.version, clientVersion) > 0;
-                            const isCurrent = r.version === clientVersion;
-                            return (
-                              <li key={r.version} className={`version-entry${isNewer ? " is-new" : ""}`}>
-                                <p className="version-entry-title">
-                                  {r.title}
-                                  {isNewer && <span className="version-badge-new">New update</span>}
-                                  {isCurrent && !isNewer && <span className="version-badge-current">You are here</span>}
-                                </p>
-                                {r.body && <p className="version-entry-body">{r.body}</p>}
-                                <p className="version-entry-ver">Version {r.version}</p>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                  </section>
-                ))}
-              </div>
-            )}
+              {releases.length === 0 ? (
+                <p className="muted">No release notes found.</p>
+              ) : (
+                <div className="version-notes">
+                  {groupReleases(releases).map((day) => (
+                    <section key={day.date} className="version-day" aria-label={day.label}>
+                      <h3 className="version-day-head">{day.label}</h3>
+                      {day.groups.map((group) => (
+                        <div key={group.type} className="version-group">
+                          <h4 className={`version-group-head version-group-${group.type}`}>{group.label}</h4>
+                          <ul className="version-entry-list">
+                            {group.entries.map((r) => {
+                              const isNewer = compareVersions(r.version, clientVersion) > 0;
+                              const isCurrent = r.version === clientVersion;
+                              return (
+                                <li key={r.version} className={`version-entry${isNewer ? " is-new" : ""}`}>
+                                  <p className="version-entry-title">
+                                    {r.title}{" "}
+                                    <span className="version-entry-ver"><span className="sr-only">Version </span>{r.version}</span>
+                                    {isNewer && <span className="version-badge-new">New update</span>}
+                                    {isCurrent && !isNewer && <span className="version-badge-current">You are here</span>}
+                                  </p>
+                                  {r.body && <p className="version-entry-body">{r.body}</p>}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </section>
+                  ))}
+                </div>
+              )}
 
-            <p className="muted version-dialog-foot">
-              You are on version {clientVersion}
-              {clientBuild ? ` (build ${clientBuild})` : ""}.
-            </p>
+              <p className="muted version-dialog-foot">
+                You are on version {clientVersion}
+                {clientBuild ? ` (build ${clientBuild})` : ""}.
+              </p>
+            </div>
 
             <div className="dialog-actions">
               {updateAvailable && (
@@ -286,7 +291,8 @@ export function VersionUpdateBanner() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.querySelector(".shell") ?? document.body,
       )}
     </>
   );

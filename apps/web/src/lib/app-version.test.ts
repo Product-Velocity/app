@@ -46,6 +46,13 @@ describe("app-version helpers", () => {
     expect(out).toEqual({ title: "Dark mode", summary: "Dark mode. Switch it on in Settings.", body: "Switch it on in Settings.", type: "new" });
   });
 
+  it("does not start the description with the comma when the sentence runs on after the title", () => {
+    const out = splitReleaseCell("**Signing up twice now sends an email**, with a button to sign in. The page says the same.");
+    expect(out.title).toBe("Signing up twice now sends an email");
+    expect(out.body).toBe("With a button to sign in. The page says the same.");
+    expect(out.summary).toBe("Signing up twice now sends an email, with a button to sign in. The page says the same.");
+  });
+
   it("classifies entries without a mark from their wording", () => {
     expect(inferReleaseType("Fix: the button was invisible")).toBe("fixed");
     expect(inferReleaseType("Fixed sign in")).toBe("fixed");

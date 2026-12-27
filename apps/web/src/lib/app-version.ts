@@ -63,8 +63,12 @@ export function splitReleaseCell(rawCell: string): { title: string; summary: str
   const boldMatch = /^\*\*(.+?)\*\*\s*(.*)$/.exec(unescaped);
   if (boldMatch) {
     const title = cleanMarkdown(boldMatch[1] ?? "").replace(/\.$/, "");
-    const body = cleanMarkdown(boldMatch[2] ?? "");
-    const summary = body ? `${title}. ${body}` : `${title}.`;
+    const rest = cleanMarkdown(boldMatch[2] ?? "");
+    // "**Title**, with more": the sentence runs on after the bold part, so the description must not start with the comma.
+    const runsOn = /^[,;:]/.test(rest);
+    const tail = runsOn ? rest.replace(/^[,;:]\s*/, "") : rest;
+    const body = runsOn ? tail.charAt(0).toUpperCase() + tail.slice(1) : rest;
+    const summary = runsOn ? `${title}${rest}` : body ? `${title}. ${body}` : `${title}.`;
     return { title, summary, body, type: marked ?? inferReleaseType(title) };
   }
   const summary = cleanMarkdown(unescaped);
