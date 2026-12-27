@@ -78,7 +78,7 @@ export default async function ConsentPage({
                     <>
                       {" · AI assistants are switched off here. "}
                       {c.role === "admin" ? (
-                        <a href="/settings/claude">Switch it on under Connect an AI assistant</a>
+                        <a href="/settings/claude?tab=rules">Switch it on under Connect an AI assistant, Workspace rules</a>
                       ) : (
                         "A workspace admin can switch it on."
                       )}

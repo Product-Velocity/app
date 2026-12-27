@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { AI_TOOL_LABEL, canEditItems, docKindLabel, formatDate } from "@pv/domain";
+import { DocText } from "@/components/doc-text";
 import { requireWorkspace } from "@/lib/session";
 import { CompanyDocConfluence } from "@/features/portfolio/company-confluence";
 import { companyConfluence } from "@/lib/confluence/company";
@@ -45,18 +44,7 @@ export default async function WorkspaceDocumentPage({ params }: { params: Promis
         />
       )}
       <div className="md-preview card" data-testid="workspace-document-body">
-        {doc.body.trim() ? (
-          <Markdown
-            remarkPlugins={[remarkGfm]}
-            skipHtml
-            components={{
-              a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer nofollow">{children}</a>,
-              img: ({ alt }) => <span className="muted">[image{alt ? `: ${alt}` : ""}]</span>,
-            }}
-          >
-            {doc.body}
-          </Markdown>
-        ) : <p className="muted">This document has no text yet.</p>}
+        {doc.body.trim() ? <DocText text={doc.body} /> : <p className="muted">This document has no text yet.</p>}
       </div>
       <h2>Versions</h2>
       <ul className="list-plain">
