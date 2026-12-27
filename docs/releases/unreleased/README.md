@@ -8,7 +8,7 @@ File name: `YYYYMMDD-short-slug.md` (fragments become versions in file-name orde
 ---
 bump: minor
 ---
-**Title in bold.** What changed, for the person who uses the product, in a few sentences. Mention a migration by name when there is one.
+**Title in bold.** What changed, for the person who uses the product, in a few sentences. Mention a migration by name when there is one, as its own last sentence ("Migration `name`."): the release log keeps it and the What's new window leaves it out.
 ```
 
 Optional: `type: new`, `improved`, `fixed`, `retired` or `security` sets the group the update appears under in the What's new window (left out, it is worked out from the title: "Fix..." is Fixed, "New..." is New, anything else Improved).

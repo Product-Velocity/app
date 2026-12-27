@@ -42,6 +42,14 @@ function cleanMarkdown(text: string): string {
     .trim();
 }
 
+/** Migration names are for the release log, not for readers of the app: drops "Migration `x`.", "No migration." and "(migration `x`)". */
+function dropMigrationNotes(cell: string): string {
+  return cell
+    .replace(/\s*\((?:needs the )?migrations? `[^`]+`[^)]*\)/gi, "")
+    .replace(/(?<=^|[.!?)*"]\s+)(?:Needs the migration|Migrations?) `[^`]+`(?:[^.`]|`[^`]*`)*\.(?=\s|$)/g, "")
+    .replace(/(?<=^|[.!?)*"]\s+)No migration\.(?=\s|$)/g, "");
+}
+
 const TYPE_MARK_RE = /^<!--\s*type:\s*(new|improved|fixed|retired|security)\s*-->\s*/i;
 
 /** Older entries carry no type: "Fix..." reads as Fixed, "New..." and "Introducing..." as New, anything else as Improved. */
@@ -60,6 +68,7 @@ export function splitReleaseCell(rawCell: string): { title: string; summary: str
     marked = (mark[1] ?? "").toLowerCase() as ReleaseType;
     unescaped = unescaped.slice(mark[0].length);
   }
+  unescaped = dropMigrationNotes(unescaped).trim();
   const boldMatch = /^\*\*(.+?)\*\*\s*(.*)$/.exec(unescaped);
   if (boldMatch) {
     const title = cleanMarkdown(boldMatch[1] ?? "").replace(/\.$/, "");
