@@ -43,5 +43,5 @@ export async function submitRecoveryCode(_prev: MfaState, form: FormData): Promi
   await supabase.auth.signOut({ scope: "others" });
   await supabase.auth.refreshSession(); // the signed-in session forgets the removed app
   await tellMe(data.user, "code-used");
-  redirect("/settings/security?status=recovered");
+  redirect("/account?tab=security&status=recovered");
 }

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rememberTenant } from "@/lib/session";
 import { parseTenantName } from "@/lib/validation";
 import { parseWorkspaceProfile } from "@/lib/workspace-profile";
+import { loadManagedAddress } from "@/lib/managed-address";
 import { domainOfEmail, isFreeMailDomain } from "@pv/domain";
 
 export type OnboardingState = { error?: string } | null;
@@ -14,6 +15,8 @@ export async function createTenant(_prev: OnboardingState, form: FormData): Prom
   if (!name) return { error: "Enter a name of 1 to 120 characters." };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
+  const managed = await loadManagedAddress(supabase);
+  if (managed.workspaces.length > 0) return { error: `Your address is managed by ${managed.workspaces.join(", ")}, so it cannot start another workspace. Ask an admin there.` };
   const domain = auth.user?.email ? domainOfEmail(auth.user.email) : null;
   // a work address means at least one authorized domain (FR-1.2); a personal address may start without one
   const profile = parseWorkspaceProfile(form, { requireDomain: !!domain && !isFreeMailDomain(domain) });

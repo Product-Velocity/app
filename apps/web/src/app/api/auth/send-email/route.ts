@@ -1,4 +1,5 @@
-import { planAuthEmail, templateForPayload, verifyHookSignature } from "@/lib/email/auth-hook";
+import { tellSignInChange } from "@/lib/auth/sign-in-change";
+import { addressChangeNotice, planAuthEmail, templateForPayload, verifyHookSignature } from "@/lib/email/auth-hook";
 import { sendLogged } from "@/lib/email/send";
 import { loadEmailOverride } from "@/lib/email/override";
 
@@ -31,5 +32,7 @@ export async function POST(request: Request) {
       return Response.json({ error: { http_code: 500, message: "The email could not be sent." } }, { status: 500 });
     }
   }
+  const tell = addressChangeNotice(payload, plan.mails);
+  if (tell) await tellSignInChange(tell, "address-asked"); // never fails the hook
   return Response.json({});
 }

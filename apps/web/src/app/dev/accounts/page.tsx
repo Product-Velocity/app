@@ -5,13 +5,17 @@ import { AuditView } from "@/components/audit-view";
 import { AccountsGrid } from "@/app/platform/accounts-grid";
 import type { AccountRow, MemberRow } from "@/app/platform/accounts-model";
 import { LinkedEmails } from "@/app/(workspace)/account/forms";
+import { AccountHeader, ProfileTab, SecurityTab, WorkspacesTab } from "@/app/(workspace)/account/view";
+import { parseAccountTab } from "@/lib/account-tabs";
+import { managedAddress } from "@/lib/managed-address";
+import { profileFromMetadata } from "@/lib/account";
 import type { AuditRow } from "@/lib/audit-log";
 import { HarnessShell } from "./shell";
 
 /**
  * Test page for R-111 with fictional data (Meridian Media and friends): the account switcher, the platform banner, the audit log table
  * and the All accounts console. Disabled unless the build sets NEXT_PUBLIC_E2E_HARNESS=1.
- * ?accounts=1 (one account) | 3 (default); ?platform=1 (platform admin, rw) | ro (read-only entry); ?view=audit|console|emails
+ * ?accounts=1 (one account) | 3 (default); ?platform=1 (platform admin, rw) | ro (read-only entry); ?view=audit|console|emails|account (with ?tab= and ?managed=1); ?create=0 (may not start a workspace)
  */
 const A = "0b6f2a1c-3d4e-4f50-8a9b-1c2d3e4f5a6b", B = "f1e2d3c4-b5a6-4978-8a69-5b4c3d2e1f00", C = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 const ALL = [
@@ -46,11 +50,13 @@ export default async function AccountsHarness({ searchParams }: { searchParams: 
   const accounts = ALL.slice(0, q.accounts === "1" ? 1 : 3);
   const platform = q.platform === "1" || q.platform === "ro";
   const view = q.view ?? "header";
+  const tab = parseAccountTab(q.tab);
+  const managed = managedAddress(q.managed === "1" ? [{ tenant_name: "Meridian Media", domains: ["meridian.test"], allowed_until: null }] : []);
   return (
     <HarnessShell>
     <div className="shell" data-ux="v2">
       <AppHeader
-        tenantName="Meridian Media" accounts={accounts} activeTenantId={A} isPlatformAdmin={platform}
+        tenantName="Meridian Media" accounts={accounts} activeTenantId={A} isPlatformAdmin={platform} canCreateWorkspace={q.create !== "0"}
         email="lena@meridian.test" roleLabel={platform ? "Platform admin" : "Admin"} isApprover={false} current="grid" showAudit
       />
       {platform && (
@@ -67,6 +73,14 @@ export default async function AccountsHarness({ searchParams }: { searchParams: 
           <div className="page-wide">
             <h1>All accounts</h1>
             <AccountsGrid rows={CONSOLE_ROWS} emailEnabled fixtureMembers={CONSOLE_MEMBERS} />
+          </div>
+        )}
+        {view === "account" && (
+          <div className="page-narrow account-page">
+            <AccountHeader email="lena@meridian.test" managedBy={managed.workspaces} current={tab} />
+            {tab === "profile" && <ProfileTab profile={profileFromMetadata({ full_name: "Lena Ortiz" })} zones={["UTC", "Europe/Amsterdam"]} githubUsername="" workspace="Meridian Media" />}
+            {tab === "security" && <SecurityTab email="lena@meridian.test" managed={managed} identities={[{ provider: "email" }, { provider: "google" }]} emails={[{ email: "lena@meridian.test", is_sign_in: true, verified: true, use_for_notifications: true }]} factors={[]} codesLeft={0} hasPasskey={false} recovered={false} passkeys={<p className="muted">Passkeys need a sign-in service, which this page does not have.</p>} />}
+            {tab === "workspaces" && <WorkspacesTab activeId={A} company={[]} memberships={[{ tenantId: A, tenantName: "Meridian Media", role: "creator", isApprover: true }, { tenantId: B, tenantName: "Northwind Agency", role: "viewer", isApprover: false }]} />}
           </div>
         )}
         {view === "emails" && (

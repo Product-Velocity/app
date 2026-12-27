@@ -30,9 +30,9 @@ type MenuProps = {
 
 /**
  * The avatar menu (issue #286). Four sections, in this order, each a labelled group; a section a person may not use is not shown:
- *  1. This workspace: what every member works with (read only pages for people who cannot change them).
- *  2. You: your own login, security and AI assistants.
- *  3. Workspace admin: settings, audit log and integrations (admins only).
+ *  1. This workspace: what every member works with. People is the list without addresses (issue #831); staff inside an account see the admin pages read only.
+ *  2. You: your account (sign-in and security included) and AI assistants.
+ *  3. Workspace admin: settings, members, groups, audit log and integrations (admins only).
  *  4. Platform owner: the cross-account console (platform admins only).
  * It closes on a click anywhere else, on Escape, and as soon as a link in it is used.
  */
@@ -64,8 +64,8 @@ export function AccountMenu({ email, roleLabel, isApprover, showTrash, isAdmin, 
           <p className="menu-heading" id="menu-workspace">This workspace</p>
           {!isDemo && <Link href={uxHref("/incoming")} className="menu-link">Incoming issues</Link>}
           {showTrash && <Link href={uxHref("/trash")} className="menu-link">Trash</Link>}
-          <Link href={uxHref("/settings/members")} className="menu-link">Members</Link>
-          <Link href={uxHref("/settings/groups")} className="menu-link">Initiative Groups</Link>
+          {!isAdmin && <Link href={uxHref("/settings/members")} className="menu-link">{showAudit ? "Members" : "People"}</Link>}
+          {!isAdmin && showAudit && <Link href={uxHref("/settings/groups")} className="menu-link">Initiative Groups</Link>}
           <Link href={uxHref("/documents")} className="menu-link">Documents</Link>
           <Link href={uxHref("/settings/company-profile")} className="menu-link">Company profile</Link>
         </div>
@@ -73,7 +73,6 @@ export function AccountMenu({ email, roleLabel, isApprover, showTrash, isAdmin, 
         <div role="group" aria-labelledby="menu-you">
           <p className="menu-heading" id="menu-you">You</p>
           <Link href={uxHref("/account")} className="menu-link">Account</Link>
-          <Link href={uxHref("/settings/security")} className="menu-link">Security</Link>
           <Link href={uxHref("/settings/claude")} className="menu-link">Connect an AI assistant</Link>
         </div>
         )}
@@ -81,6 +80,8 @@ export function AccountMenu({ email, roleLabel, isApprover, showTrash, isAdmin, 
           <div role="group" aria-labelledby="menu-admin">
             <p className="menu-heading" id="menu-admin">Workspace admin</p>
             <Link href={uxHref("/settings/workspace")} className="menu-link">Workspace settings</Link>
+            <Link href={uxHref("/settings/members")} className="menu-link">Members</Link>
+            <Link href={uxHref("/settings/groups")} className="menu-link">Initiative Groups</Link>
             <Link href={uxHref("/settings/audit")} className="menu-link">Audit log</Link>
             <Link href={uxHref("/settings/integrations/github")} className="menu-link">GitHub</Link>
             <Link href={uxHref("/settings/integrations/jira")} className="menu-link">Jira</Link>

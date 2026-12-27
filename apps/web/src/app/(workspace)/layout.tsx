@@ -6,6 +6,7 @@ import { isPlatformAdmin, loginIsStale, requestedUx, requireWorkspace, strongSig
 import { ROLE_LABEL } from "@/lib/roles";
 import { DatePrefs } from "@/components/date-prefs";
 import { profileFromMetadata } from "@/lib/account";
+import { loadManagedAddress } from "@/lib/managed-address";
 import { AppHeader } from "@/components/app-header";
 import { UxVersionProvider } from "@/components/ux-version";
 import { SupabaseWorkspaceProvider } from "@/features/workspace/provider";
@@ -30,7 +31,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   const staleLogin = !active.platform && loginIsStale(active.lastLoginAt);
   const adminOpensRequests = active.role === "admin" && !active.platform;
   // one batch: the header's counts used to be read after this one, one after the other
-  const [{ data: projects }, platformAdmin, { data: brandData }, brandPlan, requestedRes, decisionsRes] = await Promise.all([
+  const [{ data: projects }, platformAdmin, { data: brandData }, brandPlan, requestedRes, decisionsRes, managed] = await Promise.all([
     supabase.from("projects").select("id, name").eq("tenant_id", active.tenantId).order("name"),
     isPlatformAdmin(supabase),
     supabase.from("workspace_brand").select("status, use_in_app, primary_color, accent_color, display_name, logo_path, public_token").eq("tenant_id", active.tenantId).maybeSingle(),
@@ -41,6 +42,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       : Promise.resolve(null),
     // gate requests waiting for a decision: the number on the Decisions tab (fast count on the open-request index)
     supabase.from("gate_reviews").select("id", { count: "exact", head: true }).eq("tenant_id", active.tenantId).eq("kind", "decision").is("decided_at", null).is("withdrawn_at", null),
+    loadManagedAddress(supabase),
     // last login is per account (R-111): opening an account records it, at most once a minute
     staleLogin ? supabase.rpc("touch_membership_login", { p_tenant: active.tenantId }) : Promise.resolve(null),
   ]);
@@ -70,6 +72,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
         accounts={memberships.map((m) => ({ tenantId: m.tenantId, tenantName: m.tenantName, lastLoginAt: m.lastLoginAt }))}
         activeTenantId={active.tenantId}
         isPlatformAdmin={platformAdmin}
+        canCreateWorkspace={!active.isDemoAccount && managed.workspaces.length === 0}
         email={user.email ?? ""}
         roleLabel={active.platform ? "Platform admin" : ROLE_LABEL[active.role]}
         isApprover={active.isApprover}

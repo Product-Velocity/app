@@ -18,6 +18,7 @@ export default function PeopleAndAccessHelp() {
         { id: "states", label: "How a person moves" },
         { id: "votes", label: "What a vote shows" },
         { id: "names", label: "Names and greetings" },
+        { id: "company-address", label: "An address your company manages" },
         { id: "locked-out", label: "Somebody is locked out" },
         { id: "cases", label: "Use-cases" },
         { id: "claude", label: "Claude and other assistants" },
@@ -37,6 +38,7 @@ export default function PeopleAndAccessHelp() {
         <HelpTable caption="What each role can and cannot do" table={ROLE_TABLE} />
         <HelpList
           items={[
+            "Everybody sees People in the account menu: who is here, their role and who approves. Members, with addresses and statuses, is for admins, and so is Initiative Groups.",
             "Roles are set by an admin in Members and change at once; there is nothing to sign out of.",
             "Anyone can be paused or revoked without losing what they created.",
             "Platform staff are not members. They can enter a workspace on purpose to give support and to recover data or access, and they can change people and roles there. What they do is recorded by Product Velocity, not shown in your audit log. They can never approve a gate, send as you, or read your integration secrets.",
@@ -80,10 +82,10 @@ export default function PeopleAndAccessHelp() {
             "After the 14 days you are asked to add one before you go on. Your account and your work stay as they are.",
             "Signing in with Google or GitHub is not enough by itself, unless your admin accepts it in the same settings.",
             "One account opens all your workspaces, so the strictest workspace decides.",
-            "Do you use a passkey without an authenticator app? Make recovery codes under Security, in case you lose the device.",
+            "Do you use a passkey without an authenticator app? Make recovery codes under Account, Sign-in & security, in case you lose the device.",
           ]}
         />
-        <HelpWhere>Your account menu, then Security.</HelpWhere>
+        <HelpWhere>Your account menu, then Account, Sign-in &amp; security.</HelpWhere>
       </HelpSection>
 
       <HelpSection id="stay-signed-in" title="How long you stay signed in">
@@ -106,7 +108,7 @@ export default function PeopleAndAccessHelp() {
             "“Last used” marks the way you signed in on this browser before. It is kept in the browser only and holds no name or address.",
           ]}
         />
-        <HelpWhere>Your account menu, then Security, to add or remove passkeys at any time.</HelpWhere>
+        <HelpWhere>Your account menu, then Account, Sign-in &amp; security, to add or remove passkeys at any time.</HelpWhere>
       </HelpSection>
 
       <HelpSection id="already-an-account" title="You sign up and we say you already have an account">
@@ -119,6 +121,20 @@ export default function PeopleAndAccessHelp() {
         />
       </HelpSection>
 
+      <HelpSection id="company-address" title="An address your company manages">
+        <p>If you are not an admin and you sign in with an address at your workspace’s authorized domain, the workspace manages that address.</p>
+        <HelpList
+          items={[
+            "You cannot change it yourself. Ask an admin: in Members they choose “Allow address change” under your address. You then have 7 days to change it once, on your Account page.",
+            "Only another address at the company’s domain also signs you in. A private address can still get your notifications.",
+            "You cannot start another workspace with it. The company’s admins decide about that.",
+            "Everybody else can change their own address. We send a link to the new address and tell the old one.",
+            "Every change is in the audit log of your workspaces.",
+          ]}
+        />
+        <HelpWhere>Your account menu, then Account, Sign-in &amp; security.</HelpWhere>
+      </HelpSection>
+
       <HelpSection id="locked-out" title="Somebody lost their phone or passkey and is locked out">
         <p>If your account needs an app or a passkey and the device is gone, there are two ways back in.</p>
         <HelpList
@@ -129,7 +145,7 @@ export default function PeopleAndAccessHelp() {
             "A reset signs the person out everywhere, AI assistants included, and we email them about it.",
           ]}
         />
-        <HelpWhere>Your account menu, then Security, to make or replace your recovery codes. They are shown only once.</HelpWhere>
+        <HelpWhere>Your account menu, then Account, Sign-in &amp; security, to make or replace your recovery codes. They are shown only once.</HelpWhere>
       </HelpSection>
 
       <HelpSection id="cases" title="Use-cases">

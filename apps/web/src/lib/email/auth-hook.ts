@@ -49,6 +49,16 @@ export function templateForPayload(payload: HookPayload, appUrl: string): EmailT
 export type HookPlan = { ok: true; mails: { key: EmailKey; to: string; mail: Rendered }[] } | { ok: false; reason: "bad-payload" | "unsupported-action" };
 
 /**
+ * Whom to tell that a change of sign-in address was asked for (issue #831): the current address, unless Supabase already asks it to confirm.
+ * Sent from the hook, so it also goes out when somebody calls the sign-in service without the app.
+ */
+export function addressChangeNotice(payload: HookPayload, mails: { to: string }[]): { email: string; name: string | null } | null {
+  const email = payload.user?.email, name = payload.user?.user_metadata?.full_name;
+  if (payload.email_data?.email_action_type !== "email_change" || typeof email !== "string" || mails.some((m) => m.to === email)) return null;
+  return { email, name: typeof name === "string" ? name : null };
+}
+
+/**
  * Pure: payload in, emails out (one, or two for an email change that must be confirmed at both addresses). The link goes to our own
  * /auth/callback with the one-time token hash; an off-site redirect is ignored.
  * [SPIKE] which hash goes to which address on an email change (token_hash to the current address, token_hash_new to the new one) is

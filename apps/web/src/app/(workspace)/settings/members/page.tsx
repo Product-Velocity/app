@@ -4,10 +4,11 @@ import { emailConfigured } from "@/lib/email/resend";
 import { MembersGrid, type GridRow } from "./members-grid";
 import { InviteForm } from "./forms";
 import { PeopleNotInvited, type NotInvitedPerson } from "./people-list";
-import { addPerson, changeMemberStatus, linkPerson, removePerson, resetTwoFactor, setMemberGithubUsername, updateMember, updatePerson } from "./actions";
+import { addPerson, allowAddressChange, changeMemberStatus, linkPerson, removePerson, resetTwoFactor, setMemberGithubUsername, updateMember, updatePerson } from "./actions";
+import { PeopleRoster, rosterName } from "./people-roster";
 import type { Role } from "@/lib/roles";
 
-export const metadata = { title: "Members · Product Velocity" };
+export const metadata = { title: "People · Product Velocity" };
 
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status } = await searchParams;
@@ -16,7 +17,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     // the real tenant's members (including their email addresses) are not shown to an anonymous public visitor (issue #559)
     return (
       <div className="page-wide">
-        <h1>Members</h1>
+        <h1>People</h1>
         <p className="notice">Member details are not shown in the read-only demo.</p>
       </div>
     );
@@ -33,13 +34,23 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     if (n.user_id) namesByUser.set(n.user_id, { first: n.first_name, last: n.last_name });
   }
 
+  if (active.role !== "admin" && !active.platform) {
+    const { data: people } = await supabase.rpc("tenant_directory", { p_tenant: active.tenantId });
+    const roster = ((people ?? []) as { member_id: string; user_id: string; email: string; role: Role; is_approver: boolean; is_service_account: boolean }[])
+      .filter((p) => !p.is_service_account)
+      .map((p) => ({ id: p.member_id, name: rosterName(namesByUser.get(p.user_id)?.first, namesByUser.get(p.user_id)?.last, p.email), role: p.role, isApprover: p.is_approver, self: p.user_id === user.id }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return <div className="page-narrow"><PeopleRoster rows={roster} workspaceName={active.tenantName} /></div>;
+  }
+
   let rows: GridRow[] = [];
   if (isAdmin) {
-    const [{ data }, { data: strong, error: strongError }] = await Promise.all([supabase.rpc("members_grid", { p_tenant: active.tenantId }), supabase.rpc("members_two_factor", { p_tenant: active.tenantId })]);
+    const [{ data }, { data: strong, error: strongError }, { data: managed }] = await Promise.all([supabase.rpc("members_grid", { p_tenant: active.tenantId }), supabase.rpc("members_two_factor", { p_tenant: active.tenantId }), supabase.rpc("members_managed_address", { p_tenant: active.tenantId })]);
     const twoFactor = new Map(((strong ?? []) as { member_id: string; can_reset: boolean }[]).map((s) => [s.member_id, s.can_reset ? "can-reset" as const : "on" as const]));
-    rows = ((data ?? []) as GridRow[]).map((r) => (r.user_id ? { ...r, two_factor: strongError ? null : twoFactor.get(r.member_id ?? "") ?? "off", first_name: namesByUser.get(r.user_id)?.first ?? null, last_name: namesByUser.get(r.user_id)?.last ?? null } : r));
+    const address = new Map(((managed ?? []) as { member_id: string; allowed_until: string | null }[]).map((m) => [m.member_id, m.allowed_until ?? "locked"]));
+    rows = ((data ?? []) as GridRow[]).map((r) => (r.user_id ? { ...r, address: address.get(r.member_id ?? "") ?? null, two_factor: strongError ? null : twoFactor.get(r.member_id ?? "") ?? "off", first_name: namesByUser.get(r.user_id)?.first ?? null, last_name: namesByUser.get(r.user_id)?.last ?? null } : r));
   } else {
-    // everyone else sees the active people only
+    // platform staff inside the account: the active people, read only
     const { data: people } = await supabase.rpc("tenant_directory", { p_tenant: active.tenantId });
     const { data: extra } = await supabase.from("active_tenant_members").select("user_id, github_username, created_at").eq("tenant_id", active.tenantId);
     const more = new Map(((extra ?? []) as { user_id: string; github_username: string | null; created_at: string }[]).map((m) => [m.user_id, m]));
@@ -82,7 +93,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         workspaceName={active.tenantName}
         emailEnabled={emailConfigured()}
         initialFilter={initialFilter}
-        actions={{ changeMemberStatus, updateMember, setMemberGithubUsername, resetTwoFactor }}
+        actions={{ changeMemberStatus, updateMember, setMemberGithubUsername, resetTwoFactor, allowAddressChange }}
         inviteForm={isAdmin ? <InviteForm workspaceName={active.tenantName} emailEnabled={emailConfigured()} /> : null}
       />
       {isAdmin && (
