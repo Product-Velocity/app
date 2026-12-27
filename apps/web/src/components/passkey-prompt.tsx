@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { passkeyChanged } from "@/app/(workspace)/settings/security/actions";
 import { confirmMethod, mayAskForPasskey, passkeyAskDeclined } from "@/lib/auth/device-memory";
@@ -14,7 +14,8 @@ type State = "hidden" | "ask" | "busy" | "done" | "confirm";
  */
 export function PasskeyPrompt({ fresh }: { fresh: boolean }) {
   const [state, setState] = useState<State>("hidden");
-  const onSecurity = usePathname().endsWith("/settings/security"); // that page has its own button and list
+  const tab = useSearchParams().get("tab");
+  const onSecurity = usePathname().endsWith("/account") && tab === "security"; // that page has its own button and list
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export function PasskeyPrompt({ fresh }: { fresh: boolean }) {
   if (state === "hidden" || onSecurity) return null;
   if (state === "done") return <div className="notice-box" role="status">Passkey added. Next time, choose <strong>Sign in with a passkey</strong>.</div>;
 
-  if (state === "confirm") return <div className="notice-box" role="status">Passkey added. Open <a href="/settings/security">Security</a> to confirm it is yours.</div>;
+  if (state === "confirm") return <div className="notice-box" role="status">Passkey added. Open <a href="/account?tab=security">Sign-in &amp; security</a> to confirm it is yours.</div>;
 
   const add = async () => {
     setState("busy"); setError(null);

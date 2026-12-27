@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { planAuthEmail, verifyHookSignature } from "../auth-hook";
+import { addressChangeNotice, planAuthEmail, verifyHookSignature } from "../auth-hook";
 import { MACRO_CATALOG, macrosIn, renderMacros, validateMacros, validatePlainText } from "./macros";
 import { EMAIL_TEMPLATES, previewTemplate, renderTemplate, templateForAction } from "./registry";
 
@@ -180,6 +180,11 @@ describe("Send Email hook", () => {
   it("an email change goes to the new address with its own link, and to the current one when Supabase sends a second hash", () => {
     const one = planAuthEmail({ user: { email: "old@b.test", new_email: "new@b.test" }, email_data: { token_hash: "h1", email_action_type: "email_change" } }, "https://app.test");
     expect(one.ok && one.mails.map((m) => m.to)).toEqual(["new@b.test"]);
+    // the current address is told, once
+    const change = { user: { email: "old@b.test", new_email: "new@b.test", user_metadata: { full_name: "Ada Vos" } }, email_data: { email_action_type: "email_change" } };
+    expect(addressChangeNotice(change, one.ok ? one.mails : [])).toEqual({ email: "old@b.test", name: "Ada Vos" });
+    expect(addressChangeNotice(change, [{ to: "new@b.test" }, { to: "old@b.test" }])).toBeNull();
+    expect(addressChangeNotice(payload("recovery"), [])).toBeNull();
     const two = planAuthEmail({ user: { email: "old@b.test", new_email: "new@b.test" }, email_data: { token_hash: "h1", token_hash_new: "h2", email_action_type: "email_change" } }, "https://app.test");
     expect(two.ok && two.mails.map((m) => m.to)).toEqual(["new@b.test", "old@b.test"]);
     expect(two.ok && two.mails[0]!.mail.html).toContain("token_hash=h2");

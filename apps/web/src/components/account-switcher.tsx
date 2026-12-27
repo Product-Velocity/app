@@ -15,11 +15,11 @@ const RECENT = 3;
 
 /**
  * First breadcrumb segment (R-111 FR-1): the accounts this person can open, with search, a Recent section and, for platform admins, a link
- * to the All accounts console. The page keeps its tab: /w/{account}/gantt becomes /w/{other}/gantt. A person with one account (and no
- * platform role) just sees the name.
+ * to the All accounts console. The page keeps its tab: /w/{account}/gantt becomes /w/{other}/gantt. A person with one account
+ * who may not make another one (their company manages the address, issue #831) just sees the name.
  */
-export function AccountSwitcher({ accounts, activeId, activeName, isPlatformAdmin }: {
-  accounts: SwitcherAccount[]; activeId: string; activeName: string; isPlatformAdmin: boolean;
+export function AccountSwitcher({ accounts, activeId, activeName, isPlatformAdmin, canCreate }: {
+  accounts: SwitcherAccount[]; activeId: string; activeName: string; isPlatformAdmin: boolean; canCreate: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -36,7 +36,7 @@ export function AccountSwitcher({ accounts, activeId, activeName, isPlatformAdmi
   const shown = filterOptions(accounts.map((a) => ({ a, label: a.tenantName })), query).map((x) => x.a);
   const shownRecent = searching ? [] : recent;
 
-  if (accounts.length <= 1 && !isPlatformAdmin) return <span data-testid="account-name">{activeName}</span>;
+  if (accounts.length <= 1 && !isPlatformAdmin && !canCreate) return <span data-testid="account-name">{activeName}</span>;
 
   const items = () => Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? []);
   const close = (refocus = false) => { setOpen(false); if (refocus) ref.current?.querySelector<HTMLElement>(".scope-chip")?.focus(); };
@@ -74,10 +74,10 @@ export function AccountSwitcher({ accounts, activeId, activeName, isPlatformAdmi
             {shownRecent.map((a) => row(a, `r-${a.tenantId}`))}
             {shown.length > 0 && <p className="scope-head">{accounts.length === 1 ? "Your account" : "All your accounts"}</p>}
             {shown.map((a) => row(a, a.tenantId))}
-            {!searching && (
+            {!searching && (canCreate || isPlatformAdmin) && (
               <>
                 <p className="scope-head">More</p>
-                <Link role="menuitem" href="/onboarding?new=1" className="scope-item scope-link" data-testid="new-account-link" onClick={() => close()}>+ New account</Link>
+                {canCreate && <Link role="menuitem" href="/onboarding?new=1" className="scope-item scope-link" data-testid="new-account-link" onClick={() => close()}>+ New workspace</Link>}
                 {isPlatformAdmin && (
                   <Link role="menuitem" href="/platform" className="scope-item scope-link" data-testid="all-accounts-link" onClick={() => close()}>All accounts console (platform admins)</Link>
                 )}

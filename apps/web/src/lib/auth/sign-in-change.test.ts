@@ -20,7 +20,7 @@ describe("the email about a sign-in change", () => {
       expect(m.msg.to).toBe("ada@acme.test");
       expect(m.msg.text).toContain("Hi Ada,");
       expect(m.msg.text).toContain(SIGN_IN_CHANGES[c]);
-      expect(m.msg.text).toContain("https://app.example/settings/security");
+      expect(m.msg.text).toContain("https://app.example/account?tab=security");
       expect(m.msg.text).not.toContain("{{");
     }
   });

@@ -14,6 +14,7 @@ export type MemberActions = {
   updateMember: (memberId: string, role: string, isApprover: boolean) => Promise<SaveResult>;
   setMemberGithubUsername: (userId: string, username: string) => Promise<SaveResult>;
   resetTwoFactor: (memberId: string) => Promise<{ ok: true; emailed: boolean } | { ok: false; error: string }>;
+  allowAddressChange: (memberId: string) => Promise<{ ok: true; until: string } | { ok: false; error: string }>;
 };
 
 export type GridRow = {
@@ -35,6 +36,8 @@ export type GridRow = {
   expires_at: string | null;
   email_status: string | null;
   /** Two-factor sign-in or a passkey, for admins: "can-reset" is on and this admin may reset it; "on" is on, but only support may. */
+  /** This workspace manages the sign-in address (issue #831): "locked", or the date until which the person may change it. */
+  address?: "locked" | string | null;
   two_factor?: "off" | "on" | "can-reset" | null;
 };
 
@@ -243,7 +246,7 @@ function GridRowView(props: {
           <input type="checkbox" aria-label={`Select ${r.email}`} checked={props.selected} disabled={!props.selectable} onChange={props.onToggle} title={self ? "You cannot change your own status" : r.is_service_account ? "Service account" : undefined} />
         </td>
       )}
-      <td>{display}{self ? <span className="muted"> (you)</span> : null}</td>
+      <td>{display}{self ? <span className="muted"> (you)</span> : null}{isAdmin && r.address && r.status === "active" && <AddressChange r={r} allow={props.actions.allowAddressChange} />}</td>
       <td>{invited || r.is_service_account ? <span className="muted">—</span> : r.first_name ? r.first_name : <span className="muted" title="No first name yet: emails to this person start with “Hi there”">missing</span>}</td>
       <td>{invited || r.is_service_account ? <span className="muted">—</span> : r.last_name ?? ""}</td>
       <td>
@@ -282,6 +285,25 @@ function GridRowView(props: {
       {isAdmin && <td>{invited || r.is_service_account || !r.two_factor ? <span className="muted">—</span> : <TwoFactorCell r={r} self={self} reset={props.actions.resetTwoFactor} />}</td>}
       {isAdmin && <td>{invited && r.invitation_id ? (props.renderResend ?? ((id) => <ResendControls id={id} emailEnabled={props.emailEnabled} />))(r.invitation_id) : null}</td>}
     </tr>
+  );
+}
+
+function AddressChange({ r, allow }: { r: GridRow; allow: MemberActions["allowAddressChange"] }) {
+  const [address, setAddress] = useState(r.address);
+  const [note, setNote] = useState("");
+  const [pending, startTransition] = useTransition();
+  const run = () => {
+    if (!window.confirm(`Let ${r.email} change their sign-in address?\n\nThey can change it once in the next 7 days, on their Account page, with their own password. They keep their role, also at a private address. Tell them yourself; we do not email them.`)) return;
+    startTransition(async () => {
+      const res = await allow(r.member_id!);
+      if (res.ok) { setAddress(res.until); setNote(""); } else setNote(res.error);
+    });
+  };
+  return (
+    <div className="hint">
+      {address === "locked" ? <button type="button" className="bulk-link" disabled={pending} onClick={run} aria-label={`Allow ${r.email} to change their address`}>{pending ? "Saving…" : "Allow address change"}</button> : <span>May change address until {day(address ?? null)}</span>}
+      <span role="status" aria-live="polite"> {note}</span>
+    </div>
   );
 }
 

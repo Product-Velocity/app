@@ -17,9 +17,14 @@ import { loadEmailOverride } from "@/lib/email/override";
 import { buildLinkCodeEmail } from "@/lib/email/access";
 import { notifyAdminsOfRequests } from "@/lib/access-requests";
 import { firstNameOfUser } from "@/lib/founder-rules";
+import { accountTabHref } from "@/lib/account-tabs";
+import { loadManagedAddress } from "@/lib/managed-address";
 
 export type FormState = { ok?: string; error?: string } | null;
 const PATH = "/account";
+const SECURITY = accountTabHref("security");
+const security = (status: string) => accountTabHref("security", status);
+const workspaces = (status: string) => accountTabHref("workspaces", status);
 const DEMO_ERROR = "This is the shared read-only demo account.";
 
 /** The shared demo account (issue #559) cannot change its own profile, email, password or sign-in methods. */
@@ -73,9 +78,12 @@ export async function changeEmail(_prev: FormState, form: FormData): Promise<For
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return { error: "Enter a valid email address." };
   if (email === (user.email ?? "").toLowerCase()) return { error: "That is already your email address." };
+  // the database refuses it too (PV045), whoever calls the sign-in service; this only says why
+  const managed = await loadManagedAddress(supabase);
+  if (managed.locked) return { error: `${managed.workspaces.join(", ")} manages your address. Ask a workspace admin to allow a change.` };
   const why = await reauthenticate(supabase, user, String(form.get("current_password") ?? ""));
   if (why) return { error: why };
-  const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(PATH)}` });
+  const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(SECURITY)}` });
   if (error) return { error: "We could not start the change. The address may already be in use." };
   return { ok: `We sent a confirmation link to ${email}. Your email changes when you open it.` };
 }
@@ -96,35 +104,35 @@ export async function changePassword(_prev: FormState, form: FormData): Promise<
 
 export async function linkProvider(form: FormData): Promise<void> {
   const { supabase, user } = await requireUser(PATH);
-  if (await isDemoAccount(supabase, user)) redirect(`${PATH}?status=bad-provider`);
+  if (await isDemoAccount(supabase, user)) redirect(security("bad-provider"));
   const provider = String(form.get("provider"));
-  if (!(LINKABLE as readonly string[]).includes(provider)) redirect(`${PATH}?status=bad-provider`);
-  const { data, error } = await supabase.auth.linkIdentity({ provider: provider as "google" | "github", options: { redirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(PATH)}` } });
-  if (error || !data?.url) redirect(`${PATH}?status=link-failed`);
+  if (!(LINKABLE as readonly string[]).includes(provider)) redirect(security("bad-provider"));
+  const { data, error } = await supabase.auth.linkIdentity({ provider: provider as "google" | "github", options: { redirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(SECURITY)}` } });
+  if (error || !data?.url) redirect(security("link-failed"));
   redirect(data.url);
 }
 
 export async function unlinkProvider(form: FormData): Promise<void> {
   const { supabase, user } = await requireUser(PATH);
-  if (await isDemoAccount(supabase, user)) redirect(`${PATH}?status=unlink-failed`);
+  if (await isDemoAccount(supabase, user)) redirect(security("unlink-failed"));
   const provider = String(form.get("provider"));
   const { data } = await supabase.auth.getUserIdentities();
   const identities = data?.identities ?? [];
-  if (!canUnlink(identities, provider)) redirect(`${PATH}?status=last-method`);
+  if (!canUnlink(identities, provider)) redirect(security("last-method"));
   const identity = identities.find((i) => i.provider === provider)!;
   const { error } = await supabase.auth.unlinkIdentity(identity);
   revalidatePath(PATH);
-  redirect(`${PATH}?status=${error ? "unlink-failed" : "unlinked"}`);
+  redirect(security(error ? "unlink-failed" : "unlinked"));
 }
 
 /** Signs the person out of every other device (scope "others"), or of everything including this browser (scope "global"). */
 export async function signOutSessions(form: FormData): Promise<void> {
   const { supabase, user } = await requireUser(PATH);
-  if (await isDemoAccount(supabase, user)) redirect(`${PATH}?status=leave-failed`);
+  if (await isDemoAccount(supabase, user)) redirect(security("leave-failed"));
   const scope = form.get("scope") === "global" ? "global" : "others";
   await supabase.auth.signOut({ scope });
   if (scope === "global") redirect("/sign-in");
-  redirect(`${PATH}?status=signed-out-others`);
+  redirect(security("signed-out-others"));
 }
 
 export async function leaveWorkspace(form: FormData): Promise<void> {
@@ -132,12 +140,12 @@ export async function leaveWorkspace(form: FormData): Promise<void> {
   const tenantId = String(form.get("tenant_id"));
   const memberships = await loadMemberships(supabase, user.id);
   const member = memberships.find((m) => m.tenantId === tenantId);
-  if (!member) redirect(`${PATH}?status=leave-failed`);
-  if (member.isDemoAccount) redirect(`${PATH}?status=leave-failed`);
+  if (!member) redirect(workspaces("leave-failed"));
+  if (member.isDemoAccount) redirect(workspaces("leave-failed"));
   const { error } = await supabase.from("tenant_members").delete().eq("tenant_id", tenantId).eq("user_id", user.id);
   revalidatePath(PATH);
-  if (error) redirect(`${PATH}?status=${error.code === "PV003" ? "last-admin" : "leave-failed"}`);
-  redirect(`${PATH}?status=left`);
+  if (error) redirect(workspaces(error.code === "PV003" ? "last-admin" : "leave-failed"));
+  redirect(workspaces("left"));
 }
 
 /* ---- Linked verified emails (R-111 FR-4) ---- */
@@ -198,12 +206,12 @@ export async function removeLinkedEmail(form: FormData): Promise<void> {
   const { supabase } = await requireUser(PATH);
   const { data, error } = await supabase.rpc("remove_linked_email", { p_email: String(form.get("email") ?? "") });
   revalidatePath(PATH);
-  redirect(`${PATH}?status=${error ? "email-failed" : Number(data) > 0 ? "email-removed-review" : "email-removed"}`);
+  redirect(security(error ? "email-failed" : Number(data) > 0 ? "email-removed-review" : "email-removed"));
 }
 
 export async function chooseNotificationEmail(form: FormData): Promise<void> {
   const { supabase } = await requireUser(PATH);
   const { error } = await supabase.rpc("set_notification_email", { p_email: String(form.get("email") ?? "") });
   revalidatePath(PATH);
-  redirect(`${PATH}?status=${error ? "email-failed" : "notify-saved"}`);
+  redirect(security(error ? "email-failed" : "notify-saved"));
 }

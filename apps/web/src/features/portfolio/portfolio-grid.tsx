@@ -162,7 +162,7 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
     () => (ux === "v2" && typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 1240px)").matches : false),
     () => false,
   );
-  const { views, defaults, scopes, projects, ready, isDemo } = useWorkspace();
+  const { views, defaults, scopes, projects, ready, isDemo, canAdmin: canAdminPeople } = useWorkspace();
   const scope = useScope();
   const apiRef = useRef<GridApi<GridItem> | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -706,8 +706,8 @@ export function PortfolioGrid({ controller, lookups, initialBase = PRIORITISATIO
     }
     out.push({ id: "go:attention", label: "Go to Needs attention", group: "Go to", keywords: "attention suggestions stalled blocked build done hold conditions", run: () => router.push(uxHref("/attention")) });
     out.push({ id: "go:decisions", label: "Go to Decisions", group: "Go to", keywords: "gate approve approval request waiting decide", run: () => router.push(uxHref("/decisions")) });
-    out.push({ id: "go:members", label: "Open Members", group: "Go to", run: () => router.push(uxHref("/settings/members")) });
-    out.push({ id: "go:security", label: "Open Security", group: "Go to", run: () => router.push(uxHref("/settings/security")) });
+    out.push({ id: "go:members", label: canAdminPeople ? "Open Members" : "Open People", group: "Go to", keywords: "members people roles", run: () => router.push(uxHref("/settings/members")) });
+    out.push({ id: "go:security", label: "Open Sign-in & security", group: "Go to", keywords: "account password passkey two-factor", run: () => router.push(uxHref("/account?tab=security")) });
     return out;
     // the commands are rebuilt when what they act on changes
     // eslint-disable-next-line react-hooks/exhaustive-deps

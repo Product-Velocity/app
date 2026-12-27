@@ -153,8 +153,8 @@ fieldset.stack > legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 .btn:hover { background: var(--grey-3); }
 .btn:disabled { opacity: 0.6; cursor: default; }
 a.btn { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
-.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
-.btn-primary:hover { background: var(--blue-text); }
+.btn-primary { background: var(--blue); border-color: var(--blue); color: var(--on-brand); }
+.btn-primary:hover:not(:disabled), a.btn.btn-primary:hover { background: var(--blue-text); color: #fff; }
 /* Confirm (green): only the few actions that send or decide something others will see. Everything else stays blue or white. */
 .btn-confirm { background: var(--confirm); border-color: var(--confirm); color: #fff; }
 .btn-confirm:hover:not(:disabled) { background: var(--confirm-hover); border-color: var(--confirm-hover); }
@@ -463,7 +463,6 @@ input.sw-input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2
 .ip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .ip-nav .btn, .ip-actions .btn { height: 28px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; color: var(--text, inherit); text-decoration: none; }
 /* brand buttons keep their own colours inside the header: primary is blue with white text, quiet danger is red text on white */
-.ip-actions .btn-primary { color: #fff; }
 .ip-actions .btn-danger-quiet { color: var(--danger); }
 .ip-actions .btn-danger-quiet:hover:not(:disabled) { background: var(--danger-tint); }
 .ip-trackers:not(:empty) { margin-top: 6px; }
@@ -1658,7 +1657,7 @@ button.share-chip { cursor: pointer; }
 .sub-tab-active { font-weight: 600; border-bottom-color: var(--blue); }
 .sub-tab-locked { color: #6b7280; cursor: not-allowed; }
 .sub-tab-n { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--grey-2); color: #374151; font-size: 11px; font-weight: 600; }
-.sub-tab-active .sub-tab-n { background: var(--blue); color: #fff; }
+.sub-tab-active .sub-tab-n { background: var(--blue); color: var(--on-brand); }
 .status-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; border: 1px solid var(--grey-1); border-radius: 8px; background: var(--bg); }
 .status-header h1 { margin: 0; font-size: 18px; line-height: 24px; }
 .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 600; }
@@ -1670,7 +1669,7 @@ button.share-chip { cursor: pointer; }
 .status-chips li { font-size: 13px; }
 .status-chips .chip-warn { color: var(--amber-text); font-weight: 600; }
 .status-next { margin-left: auto; }
-a.btn.btn-primary { color: #fff; }
+a.btn.btn-primary { color: var(--on-brand); }
 .steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .steps li { display: flex; align-items: center; gap: 10px; }
 .step-mark { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--grey-2); font-size: 12px; font-weight: 600; }
@@ -2446,3 +2445,17 @@ a.tool-btn { text-decoration: none; display: inline-flex; align-items: center; c
 @keyframes sync-in { from { transform: translateY(8px); } to { transform: none; } }
 @keyframes sync-bump { 40% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .sync-bump, .sync-screen .sync-list > li { animation: none; } }
+
+/* Account (issue #831): one line per setting; its form opens under the line */
+.account-page > * + * { margin-top: 12px; }
+.account-page .card h2 { margin: 0; font-size: 15px; line-height: 20px; }
+.account-page .card p { margin: 0; }
+.account-page .plain-list { padding-left: 0; }
+.setting-row + .setting-row { border-top: 1px solid var(--grey-1); }
+.setting-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 36px; padding: 8px 0; }
+.setting-name { flex: 0 0 150px; font-weight: 600; }
+.setting-value { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.setting-note { display: block; }
+.setting-panel { padding: 4px 0 16px 166px; }
+.setting-buttons { display: flex; gap: 8px; }
+@media (max-width: 640px) { .setting-panel { padding-left: 0; } .setting-name { flex-basis: 100%; } }

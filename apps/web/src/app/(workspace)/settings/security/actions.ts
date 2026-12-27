@@ -12,7 +12,8 @@ export type Result = { ok: true } | { ok: false; error: string };
 /** `codes` is shown once and kept nowhere; null when the app was added but the codes could not be saved. */
 export type EnrollResult = { ok: true; codes: string[] | null } | { ok: false; error: string };
 
-const PATH = "/settings/security";
+const PATH = "/account?tab=security";
+const PAGE = "/account";
 const SETUP = { whileSettingUp: true }; // also used by /set-up-sign-in, before the person has any method
 
 export async function startEnrollment(): Promise<EnrollStart> {
@@ -51,7 +52,7 @@ export async function confirmEnrollment(factorId: string, code: string): Promise
   }
   const codes = await saveNewCodes(supabase);
   await tellMe(user, "app-added");
-  revalidatePath(PATH);
+  revalidatePath(PAGE);
   return { ok: true, codes };
 }
 
@@ -60,7 +61,7 @@ export async function makeRecoveryCodes(): Promise<EnrollResult> {
   const codes = await saveNewCodes(supabase);
   if (!codes) return { ok: false, error: "The codes could not be made, and any old codes still work. If you use a passkey, sign out, sign in with it, and try again." };
   await tellMe(user, "codes-made");
-  revalidatePath(PATH);
+  revalidatePath(PAGE);
   return { ok: true, codes };
 }
 
@@ -70,7 +71,7 @@ export async function removeFactor(factorId: string): Promise<Result> {
   // Supabase lets only a session that entered the code remove the app; a passkey sign-in does not count for it
   if (error) return { ok: false, error: "This sign-in cannot turn it off. Sign out, sign in with your password or an email link and the code from your app, then try again." };
   await tellMe(user, "app-removed");
-  revalidatePath(PATH);
+  revalidatePath(PAGE);
   return { ok: true };
 }
 

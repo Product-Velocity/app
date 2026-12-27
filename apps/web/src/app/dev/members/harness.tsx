@@ -16,7 +16,7 @@ const person = (i: number, o: Partial<GridRow>): GridRow => ({
 
 const ROWS: GridRow[] = [
   person(0, { member_id: "m0", user_id: "me", email: "ashu@meridian.test", name: "Ashu Mathura", first_name: "Ashu", last_name: "Mathura", role: "admin", is_approver: true, two_factor: "on" }),
-  person(1, { email: "lena@meridian.test", name: "Lena Ortiz", first_name: "Lena", last_name: "Ortiz", role: "creator", two_factor: "can-reset" }),
+  person(1, { email: "lena@meridian.test", name: "Lena Ortiz", first_name: "Lena", last_name: "Ortiz", role: "creator", two_factor: "can-reset", address: "locked" }),
   person(2, { email: "omar@meridian.test", name: "Omar Haddad", first_name: "Omar", last_name: "Haddad", role: "creator", is_approver: true, two_factor: "on" }),
   person(3, { status: "paused", two_factor: "off" }),
   person(4, { status: "revoked", last_login_at: null }),
@@ -49,6 +49,7 @@ export function HarnessMembers({ admin }: { admin: boolean }) {
       return memberId === "m2" ? { ok: false as const, error: "A workspace must keep at least one admin." } : { ok: true as const };
     },
     async setMemberGithubUsername() { return { ok: true as const }; },
+    async allowAddressChange(memberId) { state.current.calls.push({ allowAddressChange: memberId }); return { ok: true as const, until: "2027-01-02T10:00:00Z" }; },
     async resetTwoFactor(memberId) { state.current.calls.push({ resetTwoFactor: memberId }); return { ok: true as const, emailed: true }; },
   };
   useEffect(() => { (window as unknown as { __pv: unknown }).__pv = state.current; }, [state]);

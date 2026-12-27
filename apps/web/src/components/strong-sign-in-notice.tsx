@@ -7,7 +7,7 @@ export function StrongSignInNotice({ dueAt, ux }: { dueAt: string; ux: UxVersion
   return (
     <div className="notice-box" role="status">
       <strong>From {day} your account needs a passkey or an authenticator app to sign in.</strong> It takes about a minute.{" "}
-      <Link href={withUxPrefix("/settings/security", ux)}>Set it up now</Link>
+      <Link href={withUxPrefix("/account?tab=security", ux)}>Set it up now</Link>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // R-111 (issue #219): account switcher, platform banner, audit log table, All accounts console, linked emails. Fictional data (/dev/accounts).
 const A = "0b6f2a1c-3d4e-4f50-8a9b-1c2d3e4f5a6b", B = "f1e2d3c4-b5a6-4978-8a69-5b4c3d2e1f00";
@@ -34,7 +34,13 @@ test.describe("account switcher (FR-1)", () => {
     await expect(page.getByRole("menuitemradio").first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("account-menu")).toHaveCount(0);
-    await page.goto("/dev/accounts?accounts=1");
+    await page.goto("/dev/accounts?accounts=1"); // one workspace, free to start another
+    await page.getByTestId("account-chip").click();
+    await expect(page.getByTestId("new-account-link")).toHaveText("+ New workspace");
+    await page.goto("/dev/accounts?accounts=3&create=0"); // the company manages the address (issue #831)
+    await page.getByTestId("account-chip").click();
+    await expect(page.getByTestId("new-account-link")).toHaveCount(0);
+    await page.goto("/dev/accounts?accounts=1&create=0");
     await expect(page.getByTestId("account-chip")).toHaveCount(0);
     await expect(page.getByTestId("account-name")).toHaveText("Meridian Media");
   });
@@ -181,6 +187,48 @@ test.describe("linked emails (FR-4)", () => {
     await expect(page.getByLabel("6-digit code")).toBeVisible(); // a pending address offers the code form
     await expect(page.getByRole("button", { name: "Send code" })).toBeVisible();
     await page.screenshot({ path: "../../docs/screenshots/linked-emails.png" });
+  });
+});
+
+test.describe("Account page (issue #831)", () => {
+  const open = async (page: Page, tab: string, more = "") => { await page.goto(`/dev/accounts?view=account&tab=${tab}${more}`); await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible(); };
+  const axe = async (page: Page) => { const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze(); expect(r.violations.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 120)}`)).toEqual([]); };
+
+  test("three sections; a form opens under its row, by keyboard", async ({ page }) => {
+    await open(page, "profile");
+    await expect(page.getByRole("navigation", { name: "Account sections" }).getByRole("link")).toHaveText(["Profile", "Sign-in & security", "Workspaces"]);
+    await axe(page);
+    await open(page, "security");
+    await expect(page.getByLabel("New email")).toBeHidden();
+    await page.getByRole("button", { name: "Change: Email address" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("New email")).toBeVisible();
+    await page.getByRole("button", { name: "Change: Password" }).click();
+    await expect(page.getByText("At least 12 characters")).toBeVisible();
+    await axe(page);
+  });
+
+  test("a managed address has no change button and says whom to ask", async ({ page }) => {
+    await open(page, "security", "&managed=1");
+    await expect(page.getByText("Managed by Meridian Media", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ask a workspace admin")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Change: Email address" })).toHaveCount(0);
+    await axe(page);
+  });
+
+  test("workspaces: leaving asks first; no way to start a workspace here; no sideways scroll on a phone", async ({ page }) => {
+    await open(page, "workspaces");
+    let asked = "";
+    page.once("dialog", (d) => { asked = d.message(); void d.dismiss(); });
+    await page.getByRole("button", { name: "Leave Northwind Agency" }).click();
+    expect(asked).toContain("Leave Northwind Agency?");
+    await expect(page.locator("main").getByText(/New (account|workspace)/)).toHaveCount(0);
+    await axe(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    for (const t of ["profile", "security", "workspaces"]) {
+      await open(page, t);
+      expect(await page.locator(".account-page").evaluate((e) => e.scrollWidth - e.clientWidth), t).toBeLessThanOrEqual(0);
+    }
   });
 });
 

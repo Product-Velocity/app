@@ -106,11 +106,31 @@ test.describe("Workspace Members grid", () => {
     await expect(bar).toHaveCount(0);
   });
 
-  test("non-admins see a read-only list of active people", async ({ page }) => {
-    await open(page, "?role=viewer");
+  test("staff inside an account get the grid read only", async ({ page }) => {
+    await open(page, "?role=staff");
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Create new invite" })).toHaveCount(0);
     await expect(page.locator("select")).toHaveCount(0);
+  });
+
+  test("everybody who is not an admin gets People: names, roles and approvers, no address (issue #831)", async ({ page }) => {
+    await page.goto("/dev/members?role=viewer");
+    await expect(page.getByRole("heading", { name: "People" })).toBeVisible();
+    await expect(page.getByRole("columnheader")).toHaveText(["Name", "Role", "Approver"]);
+    await expect(page.getByRole("row", { name: /sam\.lee \(you\)/ })).toBeVisible(); // no name yet: the part before the @
+    await expect(page.locator("main")).not.toContainText("@");
+  });
+
+  test("an admin allows a change of a managed address, after confirming (issue #831)", async ({ page }) => {
+    await open(page);
+    await expect(row(page, "omar@meridian.test").getByRole("button", { name: /change their address/ })).toHaveCount(0);
+    const allow = row(page, "lena@meridian.test").getByRole("button", { name: "Allow lena@meridian.test to change their address" });
+    page.once("dialog", (d) => d.dismiss());
+    await allow.click();
+    await expect(allow).toBeVisible();
+    page.once("dialog", (d) => d.accept());
+    await allow.click();
+    await expect(row(page, "lena@meridian.test")).toContainText("May change address until 2027-01-02");
   });
 
   test("Create new invite opens the invitation form", async ({ page }) => {

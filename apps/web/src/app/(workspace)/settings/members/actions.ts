@@ -206,6 +206,19 @@ export async function resetTwoFactor(memberId: string): Promise<{ ok: true; emai
   return { ok: true, emailed };
 }
 
+const ALLOW_ERROR: Record<string, string> = { PV046: "This workspace does not manage that address, so they can change it themselves." };
+
+/** Lets a member change the sign-in address this workspace manages, once, for 7 days (issue #831). The admin never sets the address: that would be a way into the account. */
+export async function allowAddressChange(memberId: string): Promise<{ ok: true; until: string } | { ok: false; error: string }> {
+  const { supabase, active } = await requireWorkspace(PATH);
+  if (active.role !== "admin" || active.platform) return { ok: false, error: "Only admins can allow this." };
+  const { data, error } = await supabase.rpc("allow_address_change", { p_member: memberId });
+  await confirmIfAsked(error, PATH);
+  if (error || typeof data !== "string") return { ok: false, error: ALLOW_ERROR[error?.code ?? ""] ?? "Could not allow it. Please try again." };
+  revalidatePath(PATH);
+  return { ok: true, until: data };
+}
+
 export type StatusResult = { key: string; email: string | null; ok: boolean; reason?: string; emailed?: boolean };
 export type StatusOutcome = { ok: true; results: StatusResult[] } | { ok: false; error: string };
 

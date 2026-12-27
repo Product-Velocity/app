@@ -16,6 +16,8 @@ type Props = {
   accounts?: SwitcherAccount[];
   activeTenantId?: string;
   isPlatformAdmin?: boolean;
+  /** May start another workspace: not in the demo, and not with an address their company manages (issue #831). */
+  canCreateWorkspace?: boolean;
   email: string;
   roleLabel: string;
   isApprover: boolean;
@@ -36,7 +38,7 @@ type Props = {
 };
 
 /** Top bar following prototype boards 20 and 1: logo, workspace and scope, tabs, then the notifications and help icons beside the account menu. */
-export function AppHeader({ tenantName, brand, accounts, activeTenantId, isPlatformAdmin, email, roleLabel, isApprover, textSize, current, decisionsWaiting, showTrash, showAudit, isAdmin, isDemo }: Props) {
+export function AppHeader({ tenantName, brand, accounts, activeTenantId, isPlatformAdmin, canCreateWorkspace, email, roleLabel, isApprover, textSize, current, decisionsWaiting, showTrash, showAudit, isAdmin, isDemo }: Props) {
   return (
     <header className="topbar">
       <span className="brand-lockup">
@@ -52,7 +54,7 @@ export function AppHeader({ tenantName, brand, accounts, activeTenantId, isPlatf
       <div className="scope">
         <span className="scope-emblem" aria-hidden="true" />
         {activeTenantId && accounts ? (
-          <AccountSwitcher accounts={accounts} activeId={activeTenantId} activeName={tenantName} isPlatformAdmin={!!isPlatformAdmin} />
+          <AccountSwitcher accounts={accounts} activeId={activeTenantId} activeName={tenantName} isPlatformAdmin={!!isPlatformAdmin} canCreate={!!canCreateWorkspace} />
         ) : (
           <span className="scope-plain-name">{tenantName}</span>
         )}

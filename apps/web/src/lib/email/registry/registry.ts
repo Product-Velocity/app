@@ -355,7 +355,7 @@ export const EMAIL_TEMPLATES: readonly EmailTemplate[] = [
   {
     key: "app.sign-in-change",
     name: "Sign-in method changed",
-    trigger: "An authenticator app, passkey, password or set of recovery codes changes, a recovery code is used, or two-factor is reset",
+    trigger: "An authenticator app, passkey, password or set of recovery codes changes, a change of sign-in address is asked for, a recovery code is used, or two-factor is reset",
     recipient: "The person whose account it is",
     path: "tellSignInChange (lib/auth/sign-in-change.ts)",
     confirmFirst: false,

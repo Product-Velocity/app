@@ -14,7 +14,8 @@ test.describe("account menu sections", () => {
     await open(page, "viewer");
     expect(await headings(page)).toEqual(["This workspace", "You"]);
     await expect(group(page, "This workspace")).toContainText("Incoming issues");
-    await expect(group(page, "This workspace")).toContainText("Members");
+    await expect(group(page, "This workspace")).toContainText("People");
+    await expect(page.getByRole("link", { name: /^Members$|^Initiative Groups$|^Security$/ })).toHaveCount(0); // issue #831
     await expect(group(page, "This workspace")).not.toContainText("Trash");
     await expect(group(page, "You")).toContainText("Connect an AI assistant");
     await expect(page.getByRole("link", { name: /GitHub|Jira|Audit log|Workspace settings|All accounts/ })).toHaveCount(0);
@@ -30,7 +31,7 @@ test.describe("account menu sections", () => {
   test("an admin also gets Workspace admin: settings, audit log, GitHub and Jira, and no platform link", async ({ page }) => {
     await open(page, "admin");
     expect(await headings(page)).toEqual(["This workspace", "You", "Workspace admin"]);
-    for (const name of ["Workspace settings", "Audit log", "GitHub", "Jira"]) await expect(group(page, "Workspace admin").getByRole("link", { name })).toBeVisible();
+    for (const name of ["Workspace settings", "Members", "Initiative Groups", "Audit log", "GitHub", "Jira"]) await expect(group(page, "Workspace admin").getByRole("link", { name })).toBeVisible();
     await expect(page.getByRole("link", { name: /All accounts console|Platform audit log|Access settings/ })).toHaveCount(0);
     await expect(group(page, "This workspace")).not.toContainText("Workspace settings");
   });

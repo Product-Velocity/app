@@ -14,6 +14,7 @@ export const SIGN_IN_CHANGES = {
   "codes-made": "New recovery codes were made. The old ones no longer work.",
   "code-used": "A recovery code was used to sign in. Set up an authenticator app or a passkey again.",
   "password-changed": "Your password was changed.",
+  "address-asked": "Somebody signed in to your account asked to use another address for signing in. It changes when the link we sent to the new address is opened.",
   "reset-by-admin": "An admin of your workspace reset how you prove it is you. You are signed out everywhere. Sign in and add an authenticator app or a passkey again.",
   "reset-by-staff": "Product Velocity support reset how you prove it is you. You are signed out everywhere. Sign in and add an authenticator app or a passkey again.",
 } as const;
@@ -24,7 +25,7 @@ export async function tellSignInChange(to: { email?: string | null; name?: strin
   if (!to.email) return false;
   try {
     const site = await siteUrl();
-    const mail = buildSignInChangeEmail({ firstname: firstNameOf(to.name ?? "") || undefined, change: SIGN_IN_CHANGES[change], link: `${site}/settings/security`, siteUrl: site, override: await loadEmailOverride("app.sign-in-change") });
+    const mail = buildSignInChangeEmail({ firstname: firstNameOf(to.name ?? "") || undefined, change: SIGN_IN_CHANGES[change], link: `${site}/account?tab=security`, siteUrl: site, override: await loadEmailOverride("app.sign-in-change") });
     return (await sendLogged("app.sign-in-change", { to: to.email, ...mail })).ok;
   } catch {
     console.error(JSON.stringify({ signInChange: "email-failed", change }));
