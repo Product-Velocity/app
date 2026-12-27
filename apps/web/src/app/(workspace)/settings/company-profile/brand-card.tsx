@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { derivePalette, normalizeHex } from "@pv/domain";
 import { useRouter } from "next/navigation";
+import { SettingRow } from "../../account/setting-row";
 import { detectFromWebsite, removeLogo, removeThemeFile, saveBrand, setBrandStatus, uploadLogo, useLogoFromUrl, type BrandState, type Proposal } from "./brand-actions";
 
 export type BrandRow = {
@@ -64,20 +65,29 @@ export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit, themes, ten
   const status = brand?.status ?? null;
 
   return (
-    <section className="card stack" aria-labelledby="brand-title" id="brand">
-      <h2 id="brand-title">Brand</h2>
-      <p className="muted">
-        Your logo, colours and fonts. A confirmed brand can dress the voting screens and the voter emails, and, where you switch it on, the whole interface for your workspace. It is never sent to GitHub or Jira.{!canEdit && " Only admins can change it."}
-      </p>
-      <p role="status">
-        {!brand && <strong>Not set up yet.</strong>}
-        {status === "draft" && <strong>{brand?.ai_draft ? "AI proposal, not confirmed." : "Draft, not confirmed."} It is not used anywhere yet.</strong>}
-        {status === "confirmed" && <strong>Confirmed. Used {brand?.use_on_voting ? "on voting screens" : "nowhere yet"}{brand?.use_in_app ? " and in the interface" : ""}.</strong>}
-      </p>
-
-      {canEdit && (
-        <div className="stack">
-          <h3>Find it</h3>
+    <>
+      <section className="card stack" aria-labelledby="brand-title" id="brand">
+        <h2 id="brand-title">Your brand</h2>
+        <p className="muted">
+          Your logo, colours and fonts, on voting screens, voter emails and, if you want, the whole interface. It is never sent to GitHub or Jira.{!canEdit && " Only admins can change it."}
+        </p>
+        <p role="status">
+          {!brand && <strong>Not set up yet.</strong>}
+          {status === "draft" && <strong>{brand?.ai_draft ? "AI proposal, not confirmed." : "Draft, not confirmed."} It is not used anywhere yet.</strong>}
+          {status === "confirmed" && <strong>Confirmed. Used {[brand?.use_on_voting && "on voting screens", brand?.use_in_app && "in the interface"].filter(Boolean).join(" and ") || "nowhere yet"}.</strong>}
+        </p>
+      {canEdit && brand && (
+        <form action={setStatus} className="stack">
+          <input type="hidden" name="status" value={status === "confirmed" ? "draft" : "confirmed"} />
+          <div><button className={status === "confirmed" ? "btn" : "btn btn-primary"} type="submit" disabled={settingStatus}>{status === "confirmed" ? "Reopen as a draft" : "Confirm this brand"}</button></div>
+          <p className="hint">Only an admin confirms. Claude can propose a brand but never confirm it, and a change by Claude sends a confirmed brand back to draft.</p>
+        </form>
+      )}
+        <Msg s={statusState} />
+        {canEdit && (
+          <details open={!brand || undefined}>
+            <summary>Find it on your website or in a file</summary>
+            <div className="stack">
           <form action={detectSite} className="row-form" aria-label="Read the website">
             <div className="field">
               <label htmlFor="brand-url">Company website</label>
@@ -155,64 +165,13 @@ export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit, themes, ten
             </div>
           )}
         </div>
-      )}
-
-      <h3>Logo</h3>
-      <div className="row-form">
-        {logoDataUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoDataUrl} alt="The company logo" className="brand-logo-preview" />
-        ) : <p className="muted">No logo yet. The voting screens then show your name as text.</p>}
-        {canEdit && logoDataUrl && (
-          <form action={remove}><button className="btn btn-danger-quiet" type="submit" disabled={removing}>Remove the logo</button></form>
+          </details>
         )}
-      </div>
-      {canEdit && (
-        <form action={upload} className="row-form" aria-label="Upload a logo">
-          <div className="field">
-            <label htmlFor="brand-logo">Upload a logo (PNG, JPG, WebP or SVG, up to 1 MB)</label>
-            <input id="brand-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
-          </div>
-          <button className="btn" type="submit" disabled={uploading}>{uploading ? "Saving…" : "Upload"}</button>
-        </form>
-      )}
-      <Msg s={logoState} /><Msg s={urlLogoState} /><Msg s={removeState} />
+      </section>
 
-      <h3>Document and presentation templates</h3>
-      <p className="muted">The PowerPoint and Word files your documents and presentations should start from. They also work as a source: reading one proposes its colours and fonts, and nothing is applied until you use it. When an AI co-worker is asked for slides or a document, it is told to use these (Product Velocity cannot force an assistant to, but it names the file and its colours and fonts). Macro-enabled files are not accepted.</p>
-      {(["pptx", "docx"] as const).map((kind) => {
-        const row = themes.find((x) => x.kind === kind);
-        const label = kind === "pptx" ? "PowerPoint" : "Word";
-        return (
-          <div key={kind} className="stack" role="group" aria-label={`${label} theme`}>
-            <p><strong>{label}:</strong> {row ? <>{row.file_name}{row.theme.fonts?.major || row.theme.fonts?.minor ? <span className="muted"> · {[row.theme.fonts?.major, row.theme.fonts?.minor].filter(Boolean).join(" / ")}</span> : null}</> : <span className="muted">none yet</span>}</p>
-            {row && row.theme.colors && (
-              <ul className="brand-swatches" style={{ gridAutoFlow: "column", justifyContent: "start" }}>
-                {["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"].map((s) => row.theme.colors?.[s] ? <li key={s}><span className="brand-swatch" style={{ background: row.theme.colors[s] }} role="img" aria-label={`${s} ${row.theme.colors[s]}`} /></li> : null)}
-              </ul>
-            )}
-            {canEdit && (
-              <form onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; setSavingTheme(kind); setThemeState(await postFile(f, "save")); setSavingTheme(null); router.refresh(); }} className="row-form" aria-label={`Upload a ${label} theme`}>
-                <div className="field">
-                  <label htmlFor={`theme-${kind}`}>{row ? `Replace the ${label} file` : `Upload a ${label} file`}</label>
-                  <input id={`theme-${kind}`} name="file" type="file" accept={kind === "pptx" ? ".pptx,.potx" : ".docx,.dotx"} />
-                </div>
-                <button className="btn" type="submit" disabled={savingTheme !== null}>{savingTheme === kind ? "Saving…" : "Save as the theme"}</button>
-              </form>
-            )}
-            {canEdit && row && (
-              <form action={removeTheme}>
-                <input type="hidden" name="kind" value={kind} />
-                <button className="btn btn-danger-quiet" type="submit" disabled={removingTheme}>Remove the {label} theme</button>
-              </form>
-            )}
-          </div>
-        );
-      })}
-      <Msg s={themeState} /><Msg s={removeThemeState} />
-
+      <section className="card stack" aria-labelledby="brand-form">
+        <h2 id="brand-form">Name, colours and fonts</h2>
       <form action={save} className="stack">
-        <h3>Name, colours and fonts</h3>
         <input type="hidden" name="source" value={source.source} />
         <input type="hidden" name="source_note" value={source.note} />
         <input type="hidden" name="detected" value={source.detected ? "1" : "0"} />
@@ -267,15 +226,64 @@ export function BrandCard({ brand, companyUrl, logoDataUrl, canEdit, themes, ten
         {saveState?.notes?.map((n) => <p key={n} className="muted">{n}</p>)}
         {canEdit && <div><button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save as a draft"}</button></div>}
       </form>
+      </section>
 
-      {canEdit && brand && (
-        <form action={setStatus} className="stack">
-          <input type="hidden" name="status" value={status === "confirmed" ? "draft" : "confirmed"} />
-          <Msg s={statusState} />
-          <div><button className={status === "confirmed" ? "btn" : "btn btn-primary"} type="submit" disabled={settingStatus}>{status === "confirmed" ? "Reopen as a draft" : "Confirm this brand"}</button></div>
-          <p className="hint">Only an admin confirms. Claude can propose a brand but never confirm it, and a change by Claude sends a confirmed brand back to draft.</p>
+      <section className="card stack" aria-labelledby="brand-files">
+        <h2 id="brand-files">Logo and templates</h2>
+        <div className="setting-rows">
+          <SettingRow title="Logo" action={canEdit ? (logoDataUrl ? "Change" : "Add") : undefined} value={logoDataUrl
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={logoDataUrl} alt="The company logo" className="brand-logo-preview" />
+            : <span className="muted">None yet. Voting screens show your name as text.</span>}>
+            {canEdit && (
+              <div className="stack">
+                <form action={upload} className="row-form" aria-label="Upload a logo">
+          <div className="field">
+            <label htmlFor="brand-logo">Upload a logo (PNG, JPG, WebP or SVG, up to 1 MB)</label>
+            <input id="brand-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+          </div>
+          <button className="btn" type="submit" disabled={uploading}>{uploading ? "Saving…" : "Upload"}</button>
         </form>
-      )}
-    </section>
+                {logoDataUrl && <form action={remove}><button className="btn btn-danger-quiet" type="submit" disabled={removing}>Remove the logo</button></form>}
+              </div>
+            )}
+          </SettingRow>
+          {(["pptx", "docx"] as const).map((kind) => {
+            const row = themes.find((x) => x.kind === kind);
+            const label = kind === "pptx" ? "PowerPoint" : "Word";
+            const fonts = [row?.theme.fonts?.major, row?.theme.fonts?.minor].filter(Boolean).join(" / ");
+            const colors = ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6"].map((k) => row?.theme.colors?.[k]).filter((c): c is string => Boolean(c));
+            return (
+              <SettingRow key={kind} title={`${label} template`} action={canEdit ? (row ? "Change" : "Add") : undefined} value={row ? (
+                <>
+                  {row.file_name}
+                  <span className="hint setting-note">{fonts}{colors.length > 0 && <span className="brand-dots" role="img" aria-label={`Colours ${colors.join(", ")}`}>{colors.map((c, n) => <span key={n} className="brand-swatch" style={{ background: c }} />)}</span>}</span>
+                </>
+              ) : <span className="muted">None yet</span>}>
+                {canEdit && (
+                  <div className="stack">
+                    <form onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; setSavingTheme(kind); setThemeState(await postFile(f, "save")); setSavingTheme(null); router.refresh(); }} className="row-form" aria-label={`Upload a ${label} theme`}>
+                      <div className="field">
+                        <label htmlFor={`theme-${kind}`}>{row ? `Replace the ${label} file` : `Upload a ${label} file`}</label>
+                        <input id={`theme-${kind}`} name="file" type="file" accept={kind === "pptx" ? ".pptx,.potx" : ".docx,.dotx"} />
+                      </div>
+                      <button className="btn" type="submit" disabled={savingTheme !== null}>{savingTheme === kind ? "Saving…" : "Save as the theme"}</button>
+                    </form>
+                    {row && (
+                      <form action={removeTheme}>
+                        <input type="hidden" name="kind" value={kind} />
+                        <button className="btn btn-danger-quiet" type="submit" disabled={removingTheme}>Remove the {label} theme</button>
+                      </form>
+                    )}
+                  </div>
+                )}
+              </SettingRow>
+            );
+          })}
+        </div>
+        <Msg s={logoState} /><Msg s={urlLogoState} /><Msg s={removeState} /><Msg s={themeState} /><Msg s={removeThemeState} />
+        <p className="hint">An AI co-worker asked for slides or a document is told to start from these templates; Product Velocity cannot force it to. Macro-enabled files are not accepted.</p>
+      </section>
+    </>
   );
 }

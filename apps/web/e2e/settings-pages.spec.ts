@@ -1,0 +1,98 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+// The five settings pages of issue #833, on the test page /dev/settings (fictional data).
+const open = (q: string) => `/dev/settings?page=${q}`;
+
+test("Connect an AI assistant shows one assistant's steps at a time and keeps the rules for admins", async ({ page }) => {
+  await page.goto(open("ai"));
+  const nav = page.getByRole("navigation", { name: "Connect an AI assistant sections" });
+  await expect(nav.getByRole("link")).toHaveText(["Connect", "Your connections", "Workspace rules"]);
+  await expect(page.getByRole("textbox", { name: "Connector URL" })).toHaveValue("https://pv.test/mcp");
+  await expect(page.getByRole("heading", { name: /^Claude \(/ })).toBeVisible();
+  await page.getByRole("button", { name: "ChatGPT", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "ChatGPT", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Claude \(/ })).toHaveCount(0);
+  await page.goto(open("ai&tab=rules"));
+  await expect(page.getByRole("button", { name: "Switch off AI assistants" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Revoke ChatGPT for sam@meridian.test" })).toBeVisible();
+  await page.goto(open("ai&role=member&tab=rules"));
+  await expect(nav.getByRole("link")).toHaveText(["Connect", "Your connections"]);
+  await expect(page.getByRole("button", { name: "Switch off AI assistants" })).toHaveCount(0);
+});
+
+test("the company profile reads as text and opens one part at a time", async ({ page }) => {
+  await page.goto(open("profile"));
+  await expect(page.getByRole("listitem").filter({ hasText: "live matches" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm this profile" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit Industry and space" }).click();
+  const box = page.getByRole("textbox", { name: "Industry and space" });
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue("Streaming media for sports fans.");
+  // the other parts travel with the save, so none of them is emptied
+  await expect(page.locator('input[type="hidden"][name="glossary"]')).toHaveValue("Second screen: a phone used while watching.");
+  await expect(page.locator('input[type="hidden"][name="version"]')).toHaveValue("3");
+  await expect(page.getByRole("button", { name: "Edit Glossary" })).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Edit Glossary" })).toBeEnabled();
+  await page.goto(open("profile&role=member"));
+  await expect(page.getByRole("button", { name: /^(Edit|Add|Confirm)/ })).toHaveCount(0);
+});
+
+test("the brand keeps its forms, opened from one line each", async ({ page }) => {
+  await page.goto(open("profile&tab=brand"));
+  await expect(page.getByLabel("Main colour", { exact: true })).toHaveValue("#113355");
+  await expect(page.getByLabel("Replace the PowerPoint file")).toBeHidden();
+  await page.getByRole("button", { name: "Change: PowerPoint template" }).click();
+  await expect(page.getByLabel("Replace the PowerPoint file")).toBeVisible();
+  await page.getByText("Find it on your website or in a file").click();
+  await expect(page.getByRole("button", { name: "Read the website" })).toBeVisible();
+});
+
+test("Confluence says its state and what it may do in words", async ({ page }) => {
+  await page.goto(open("confluence"));
+  await expect(page.getByLabel("Confluence status")).toContainText("Connected");
+  await expect(page.getByRole("listitem").filter({ hasText: "Create and update pages" }).first()).toContainText("Allowed");
+  await expect(page.getByText("write:page:confluence")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Test connection" })).toBeEnabled();
+  await page.goto(open("confluence&role=member"));
+  await expect(page.getByRole("button", { name: /Test|Reconnect|Disconnect/ })).toHaveCount(0);
+});
+
+test("documents are one list you can search", async ({ page }) => {
+  await page.goto(open("documents"));
+  await expect(page.locator("#workspace-documents tbody tr:visible")).toHaveCount(13);
+  await page.getByRole("searchbox", { name: "Search documents" }).fill("strategy");
+  await expect(page.locator("#workspace-documents tbody tr:visible")).toHaveCount(3);
+});
+
+test("access settings keep every control", async ({ page }) => {
+  await page.goto(open("access"));
+  await page.getByRole("button", { name: "Change: Platform default" }).click();
+  await expect(page.getByTestId("default-level-select")).toBeVisible();
+  await page.getByRole("button", { name: "Change: Robin Support" }).click();
+  await expect(page.getByLabel("Access of robin@productvelocity.test")).toHaveValue("read_only");
+  await expect(page.getByRole("button", { name: "Remove robin@productvelocity.test as platform admin" })).toBeVisible();
+  await page.getByRole("button", { name: "Change: Pat Owner" }).click();
+  await expect(page.getByRole("button", { name: "Remove pat@productvelocity.test as platform admin" })).toHaveCount(0);
+  await page.goto(open("access&tab=log"));
+  await expect(page.getByTestId("config-log")).toContainText("Access of one admin");
+});
+
+const PAGES = ["ai", "ai&tab=connections", "ai&tab=rules", "profile", "profile&tab=brand", "confluence", "documents", "access", "access&tab=log"];
+
+test("every page passes the accessibility check", async ({ page }) => {
+  for (const q of PAGES) {
+    await page.goto(open(q));
+    const r = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(r.violations.map((v) => `${q}: ${v.id} ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+  }
+});
+
+test("no page scrolls sideways on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const q of PAGES) {
+    await page.goto(open(q));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), q).toBeLessThanOrEqual(0);
+  }
+});

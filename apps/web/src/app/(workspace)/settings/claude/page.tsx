@@ -1,9 +1,8 @@
-import { assistantLabel, CLAUDE_CAN, CLAUDE_CANNOT, claudeMayWrite, detectAssistant, formatDate, setupGuides } from "@pv/domain";
 import { requireWorkspace } from "@/lib/session";
 import { mcpEnabled } from "@/lib/mcp/auth";
 import { siteUrl } from "@/lib/site-url";
-import { CopyUrl } from "./copy-url";
-import { revokeConnection, setClaudeEnabled, setClaudeSingleOnly } from "./actions";
+import { parseTab } from "@/components/settings-header";
+import { AiHeader, aiTabs, ConnectionsTab, ConnectTab, RulesTab, type ConnectionView } from "./view";
 
 export const metadata = { title: "Connect an AI assistant · Product Velocity" };
 
@@ -31,11 +30,10 @@ type Conn = {
   revoked_at: string | null;
 };
 
-const day = (iso: string | null) => (iso ? formatDate(iso.slice(0, 10), new Date()) : "Never");
-
-/** Connect an AI assistant (docs/20 FR-1, docs/27): the connector URL, setup steps for Claude, ChatGPT and Gemini, this person's connections with Revoke, and for admins the workspace switch. */
-export default async function ConnectClaudePage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status } = await searchParams;
+/** Connect an AI assistant (docs/20 FR-1, docs/27): three sections (issue #833): setup steps, this person's connections with Revoke, and for admins the workspace rules. */
+export default async function ConnectClaudePage({ searchParams }: { searchParams: Promise<{ status?: string; tab?: string }> }) {
+  const q = await searchParams;
+  const { status } = q;
   const { supabase, user, memberships, active } = await requireWorkspace("/settings/claude");
   const isAdmin = active.role === "admin";
   const url = `${await siteUrl()}/mcp`;
@@ -72,150 +70,26 @@ export default async function ConnectClaudePage({ searchParams }: { searchParams
     for (const r of u ?? []) usage = { items: usage.items + r.items_written, bytes: usage.bytes + Number(r.bytes_uploaded), calls: usage.calls + r.calls };
   }
 
+  const tab = parseTab(aiTabs(isAdmin), q.tab);
+  const view = (c: Conn, who: string): ConnectionView => ({ id: c.id, clientId: c.client_id, clientName: c.client_name, who, createdAt: c.created_at, lastUsedAt: c.last_used_at, calls: c.call_count });
   return (
-    <div className="page-narrow">
-      <h1>Connect an AI assistant</h1>
+    <div className="page-narrow settings-page">
+      <AiHeader enabled={enabled} notMigrated={notMigrated} count={mine.length} isAdmin={isAdmin} current={tab} />
       {status && NOTICE[status] && <p role="status" className="notice">{NOTICE[status]}</p>}
-      <p className="muted">
-        Claude, ChatGPT and Gemini connect the same way and can read and draft in {active.tenantName} as you, with your role ({active.role}). Every change an assistant makes is recorded
-        as &ldquo;MCP&rdquo; (the source name for every AI assistant) with the AI name (Claude, ChatGPT or Gemini), the AI model it states and the connection it came from.
-      </p>
-
       {!mcpEnabled() && (
-        <p role="status" className="notice">AI assistant connections are not available on this deployment yet. The connector URL below will work once it is switched on.</p>
+        <p role="status" className="notice">AI assistant connections are not available on this deployment yet. The connector URL will work once they are switched on.</p>
       )}
       {notMigrated && (
         <p role="alert" className="notice">This deployment&rsquo;s database has not had migration 0043 applied yet, so the assistant switch and connections are not available. Apply the migration (docs/11-ENVIRONMENTS.md).</p>
       )}
-      {!enabled && !notMigrated && (
-        <p role="alert" className="notice" id="claude-off">
-          AI assistants are switched off for {active.tenantName}, so nobody can connect or use an existing connection.{" "}
-          {isAdmin ? "Switch it on below." : "A workspace admin can switch it on."}
-        </p>
-      )}
-
-      {isAdmin && (
-        <>
-          <h2>Workspace switch</h2>
-          <form action={setClaudeEnabled} className="card stack">
-            <label className="check-row">
-              <input type="checkbox" name="enabled" defaultChecked={enabled} />
-              <span>Allow AI assistants in {active.tenantName}</span>
-            </label>
-            <p className="muted">
-              Off by default. Switching it off stops every connection on its next call; switching it on lets members approve
-              an assistant on the consent screen. Today: {usage.items} of {limits.items} items, {Math.round(usage.bytes / (1024 * 1024))} of {limits.mb} MB, {usage.calls} calls
-              (daily limits for the workspace, counted in UTC).
-            </p>
-            <div><button className="btn btn-primary" type="submit" disabled={notMigrated}>Save</button></div>
-          </form>
-          <form action={setClaudeSingleOnly} className="card stack">
-            <label className="check-row">
-              <input type="checkbox" name="single_only" defaultChecked={singleOnly} disabled={!hasSingleOnly} />
-              <span>AI assistants may be used in {active.tenantName} only on their own</span>
-            </label>
-            <p className="muted">
-              A person can connect an assistant to several of their workspaces at once; it then names the workspace on every request and can read and report across them in one chat.
-              Tick this if what is in {active.tenantName} must never be in the same chat as another workspace (for example a client&rsquo;s confidential roadmap).
-              A connection that covers other workspaces stops working here; one that covers only {active.tenantName} is not affected.
-            </p>
-            <div><button className="btn btn-primary" type="submit" disabled={!hasSingleOnly}>Save</button></div>
-          </form>
-        </>
-      )}
-
-      <h2>What an AI assistant can and cannot do</h2>
-      <div className="card two-col">
-        <div>
-          <strong>Can</strong>
-          <ul>{CLAUDE_CAN.map((t) => <li key={t}>{t}</li>)}</ul>
-          {!claudeMayWrite(active.role) && <p className="muted">With your role ({active.role}) an assistant can read, not change.</p>}
-        </div>
-        <div>
-          <strong>Cannot</strong>
-          <ul>{CLAUDE_CANNOT.map((t) => <li key={t}>{t}</li>)}</ul>
-        </div>
-      </div>
-
-      <h2>Set it up</h2>
-      <div className="card stack">
-        <CopyUrl url={url} />
-        {setupGuides(url).map((g) => (
-          <div key={g.assistant}>
-            <p><strong>{g.title}</strong></p>
-            <ol>{g.steps.map((t) => <li key={t}>{t}</li>)}</ol>
-            {g.snippet && <pre className="code-block" aria-label={`${g.snippet.label} command`}>{g.snippet.code}</pre>}
-            {g.note && <p className="muted">{g.note}</p>}
-          </div>
-        ))}
-        <p className="muted">
-          Whichever assistant you use, it asks you to sign in to Product Velocity and approve on the consent screen. Menu names in these products change; if a step looks different, look for &ldquo;custom connector&rdquo; or &ldquo;MCP server&rdquo;.
-        </p>
-      </div>
-
-      <h2>Your connections</h2>
-      {mine.length === 0 ? (
-        <p className="muted">You have no active connections.</p>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr><th>Assistant</th><th>Client</th><th>Workspace</th><th>Created</th><th>Last used</th><th>Calls</th><th><span className="visually-hidden">Actions</span></th></tr>
-          </thead>
-          <tbody>
-            {mine.map((c) => (
-              <tr key={c.id}>
-                <td>{assistantLabel(detectAssistant(c.client_name))}</td>
-                <td>{c.client_name}</td>
-                <td>{workspaceName(c.tenant_id)}</td>
-                <td>{day(c.created_at)}</td>
-                <td>{day(c.last_used_at)}</td>
-                <td>{c.call_count}</td>
-                <td>
-                  <form action={revokeConnection}>
-                    <input type="hidden" name="id" value={c.id} />
-                    <input type="hidden" name="client_id" value={c.client_id} />
-                    <input type="hidden" name="own" value="1" />
-                    <button className="btn btn-danger-quiet" type="submit" aria-label={`Revoke ${c.client_name} in ${workspaceName(c.tenant_id)}`}>Revoke</button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {isAdmin && (
-        <>
-          <h2>Everyone&rsquo;s connections in {active.tenantName}</h2>
-          <p className="muted">Who connected, with which client, and how often. You see no content here.</p>
-          {others.length === 0 ? (
-            <p className="muted">Nobody else has an active connection.</p>
-          ) : (
-            <table className="table">
-              <thead>
-                <tr><th>Person</th><th>Assistant</th><th>Client</th><th>Created</th><th>Last used</th><th>Calls</th><th><span className="visually-hidden">Actions</span></th></tr>
-              </thead>
-              <tbody>
-                {others.map((c) => (
-                  <tr key={c.id}>
-                    <td>{people.get(c.user_id) ?? "Former member"}</td>
-                    <td>{assistantLabel(detectAssistant(c.client_name))}</td>
-                    <td>{c.client_name}</td>
-                    <td>{day(c.created_at)}</td>
-                    <td>{day(c.last_used_at)}</td>
-                    <td>{c.call_count}</td>
-                    <td>
-                      <form action={revokeConnection}>
-                        <input type="hidden" name="id" value={c.id} />
-                        <button className="btn btn-danger-quiet" type="submit" aria-label={`Revoke ${c.client_name} for ${people.get(c.user_id) ?? "a former member"}`}>Revoke</button>
-                      </form>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </>
+      {tab === "connect" && <ConnectTab url={url} tenantName={active.tenantName} role={active.role} enabled={enabled || notMigrated} isAdmin={isAdmin} />}
+      {tab === "connections" && <ConnectionsTab rows={mine.map((c) => view(c, workspaceName(c.tenant_id)))} />}
+      {tab === "rules" && (
+        <RulesTab
+          tenantName={active.tenantName} enabled={enabled} singleOnly={singleOnly} notMigrated={notMigrated} hasSingleOnly={hasSingleOnly}
+          usage={{ items: usage.items, itemLimit: limits.items, mb: Math.round(usage.bytes / (1024 * 1024)), mbLimit: limits.mb, calls: usage.calls }}
+          others={others.map((c) => view(c, people.get(c.user_id) ?? "Former member"))}
+        />
       )}
     </div>
   );

@@ -2331,7 +2331,7 @@ a.tool-btn { text-decoration: none; display: inline-flex; align-items: center; c
 .brand-swatches { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .brand-swatch { display: inline-block; width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border-strong); vertical-align: middle; }
 .brand-logo-preview { display: block; max-height: 64px; max-width: 240px; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
-.brand-picker { width: 44px; height: 30px; padding: 0; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); }
+input.brand-picker:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { flex: none; width: 44px; height: 30px; padding: 0; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); }
 .brand-preview { padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
 .brand-preview-button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 8px; background: var(--b); color: var(--bo); font-weight: 600; }
 .brand-preview-link { color: var(--bs); text-decoration: underline; font-weight: 600; }
@@ -2447,10 +2447,10 @@ a.tool-btn { text-decoration: none; display: inline-flex; align-items: center; c
 @media (prefers-reduced-motion: reduce) { .sync-bump, .sync-screen .sync-list > li { animation: none; } }
 
 /* Account (issue #831): one line per setting; its form opens under the line */
-.account-page > * + * { margin-top: 12px; }
-.account-page .card h2 { margin: 0; font-size: 15px; line-height: 20px; }
-.account-page .card p { margin: 0; }
-.account-page .plain-list { padding-left: 0; }
+:is(.account-page, .settings-page) > * + * { margin-top: 12px; }
+:is(.account-page, .settings-page) .card h2 { margin: 0; font-size: 15px; line-height: 20px; }
+:is(.account-page, .settings-page) .card p { margin: 0; }
+:is(.account-page, .settings-page) .plain-list { padding-left: 0; }
 .setting-row + .setting-row { border-top: 1px solid var(--grey-1); }
 .setting-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 36px; padding: 8px 0; }
 .setting-name { flex: 0 0 150px; font-weight: 600; }
@@ -2459,3 +2459,28 @@ a.tool-btn { text-decoration: none; display: inline-flex; align-items: center; c
 .setting-panel { padding: 4px 0 16px 166px; }
 .setting-buttons { display: flex; gap: 8px; }
 @media (max-width: 640px) { .setting-panel { padding-left: 0; } .setting-name { flex-basis: 100%; } }
+
+/* Settings pages (issue #833): the company profile as text, assistant steps, Confluence permissions, brand colours */
+.profile-part { padding: 14px 0; }
+.profile-part + .profile-part { border-top: 1px solid var(--grey-1); }
+.profile-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 32px; }
+.profile-head h3 { flex: 1 1 auto; margin: 0; }
+.profile-part textarea { width: 100%; }
+.profile-text { max-width: 72ch; overflow-wrap: anywhere; }
+.profile-text h1, .profile-text h2, .profile-text h3 { font-size: 13px; margin: 10px 0 4px; }
+.profile-text p, .profile-text ul, .profile-text ol { margin: 4px 0; }
+.copy-field { flex: 1 1 280px; }
+.guide-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; overflow-wrap: anywhere; }
+.code-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.grant-list { list-style: none; margin: 0; padding: 0; }
+.grant-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.grant-list li + li { border-top: 1px solid var(--grey-1); }
+.brand-dots { display: inline-flex; gap: 4px; margin-left: 8px; }
+.brand-dots .brand-swatch { width: 14px; height: 14px; }
+.settings-page h3 { font-size: 13px; }
+.settings-page .stack h3 { margin: 0; }
+.settings-page summary { cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--blue-text); }
+.settings-page details[open] > summary { margin-bottom: 8px; }
+.settings-page .docs-table .pill + .setting-note { margin-top: 2px; }
+.profile-part:first-child { padding-top: 0; }
+.profile-part:last-child { padding-bottom: 0; }
