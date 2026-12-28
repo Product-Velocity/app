@@ -18,11 +18,11 @@ import { BoardsCard } from "./boards";
 import { countWithValues, readStamp } from "@/lib/select-editor/counts";
 import { BoardSelectCard } from "@/components/board-select-card";
 import { EpicReposCard } from "./epic-repos-card";
-import { ConnectForm, ProjectRow, RepoRow } from "./forms";
-import { confirmWithGithub, continueOnGithub, disconnectGithub, refreshRepositories } from "./actions";
+import { GithubConnectionCard } from "./connection-card";
+import { ProjectRow, RepoRow } from "./forms";
 import { CopyMapping } from "@/components/copy-mapping";
 import { GITHUB_BASE, GithubHeader } from "./header";
-import { NOTICE, STATE } from "./shared";
+import { NOTICE } from "./shared";
 import { githubAppSlug } from "@/lib/github/server";
 
 type Repo = { id: string; full_name: string; is_private: boolean; access: string };
@@ -84,7 +84,7 @@ export async function GithubSettings({ section, searchParams }: { section: Exclu
   }
 
   return (
-    <div className="page-full">
+    <div className="page-full settings-page">
       <GithubHeader supabase={supabase} tenantId={active.tenantId} c={c} current={section} />
       {section === "connection" && <p className="muted">App name on GitHub: <strong>{githubAppSlug() ?? "not configured"}</strong>.</p>}
       {(state === "waiting_approval" || state === "installing") && section === "connection" && <AutoRefresh />}
@@ -94,43 +94,7 @@ export async function GithubSettings({ section, searchParams }: { section: Exclu
       {section === "connection" && (
         <>
           <SetupSteps steps={setupSteps({ tracker: "GitHub", connected, linkedProjects: githubProjects.length, customised: false })} base={GITHUB_BASE} />
-          <div className="card stack">
-            <h2>Connection</h2>
-            <p>
-              <strong>{STATE[state]}</strong>
-              {c?.account_login ? <> · {c.account_login} ({c.repository_selection === "all" ? "all repositories" : "selected repositories"})</> : c ? <> · {c.expected_account}</> : null}
-            </p>
-
-            {!c && isAdmin && <ConnectForm />}
-            {!c && !isAdmin && <p className="muted">An admin can connect GitHub.</p>}
-
-            {c && isAdmin && (
-              <div className="row-form">
-                {c.state === "installing" && c.installation_id !== null && (
-                  <form action={confirmWithGithub}><button className="btn" type="submit">Confirm with GitHub</button></form>
-                )}
-                {(c.state === "requested" || c.state === "waiting_approval" || c.state === "installing") && (
-                  <form action={continueOnGithub.bind(null, c.id)}><button className="btn" type="submit">Open GitHub again</button></form>
-                )}
-                {c.state === "connected" && (
-                  <form action={refreshRepositories}><button className="btn" type="submit">Refresh repositories</button></form>
-                )}
-                {c.installation_id !== null && <Link className="btn" href="/settings/integrations/github/test">Test connection</Link>}
-                <form action={disconnectGithub}>
-                  <button className={c.state === "connected" || c.state === "suspended" ? "btn btn-danger-quiet" : "btn"} type="submit">{c.state === "connected" || c.state === "suspended" ? "Disconnect" : "Cancel"}</button>
-                </form>
-              </div>
-            )}
-            {c?.state === "installing" && c.installation_id !== null && isAdmin && (
-              <p className="muted">GitHub has the App installed. This page updates when GitHub confirms. If it does not within a minute, press Confirm with GitHub: it asks GitHub directly and does not need the App owner.</p>
-            )}
-            {c?.state === "connected" && (
-              <p className="muted">
-                Issue type Epic: {c.epic_type_available === null ? "unknown (the App may not read issue types yet)" : c.epic_type_available ? "available" : "not available in this organisation, epics will use a label"}.
-                {c.repositories_synced_at ? <> Repositories last read {new Date(c.repositories_synced_at).toLocaleString()}.</> : null}
-              </p>
-            )}
-          </div>
+          <GithubConnectionCard connection={c} canAdmin={isAdmin} />
           {c?.state === "connected" && <GithubRulesCard tenantId={active.tenantId} canAdmin={isAdmin} />}
         </>
       )}

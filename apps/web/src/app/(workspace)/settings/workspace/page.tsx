@@ -18,7 +18,7 @@ export default async function WorkspaceSettingsPage({ searchParams }: { searchPa
   // Issue #764: the menu link is admin-only, so the page is too. Nothing is loaded for anyone else.
   if (!canOpenWorkspaceSettings(active)) {
     return (
-      <div className="page-narrow">
+      <div className="page-full settings-page">
         <h1>Workspace settings</h1>
         <p className="muted">Only workspace admins can open these settings. Ask an admin of {active.tenantName} if something needs to change. <Link href="/settings/members">Who is in this workspace</Link></p>
       </div>
@@ -47,7 +47,7 @@ export default async function WorkspaceSettingsPage({ searchParams }: { searchPa
   const lineItems = stats ? stats.projects.reduce((n, p) => n + p.live, 0) : null;
   const members = stats ? Object.values(stats.people.by_role).reduce((n, v) => n + v, 0) : null;
   return (
-    <div className="page-narrow">
+    <div className="page-full settings-page">
       <WorkspaceHeader
         name={t?.name ?? active.tenantName}
         plan={t?.plan ?? "Trial"}

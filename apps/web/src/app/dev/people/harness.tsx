@@ -28,7 +28,7 @@ export function HarnessPeople() {
     async linkPerson(id) { setPeople((all) => all.filter((p) => p.id !== id)); return { ok: true }; },
   };
   return (
-    <div className="page-wide">
+    <div className="page-full">
       <h1>Members</h1>
       <PeopleNotInvited people={people} members={MEMBERS} workspaceName="Meridian Media" emailEnabled actions={actions} />
     </div>

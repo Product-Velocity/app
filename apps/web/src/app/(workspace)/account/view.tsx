@@ -9,7 +9,7 @@ import { TwoFactor } from "../settings/security/two-factor";
 import { switchTenant } from "../actions";
 import { leaveWorkspace, linkProvider, signOutSessions, unlinkProvider } from "./actions";
 import { EmailForm, GithubUsernameForm, LeaveButton, LinkedEmails, PasswordForm, ProfileForm, type LinkedEmail } from "./forms";
-import { SettingRow } from "./setting-row";
+import { SettingRow } from "@/components/setting-row";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 

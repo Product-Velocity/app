@@ -5,6 +5,7 @@ import { MembersGrid, type GridRow } from "./members-grid";
 import { InviteForm } from "./forms";
 import { PeopleNotInvited, type NotInvitedPerson } from "./people-list";
 import { addPerson, allowAddressChange, changeMemberStatus, linkPerson, removePerson, resetTwoFactor, setMemberGithubUsername, updateMember, updatePerson } from "./actions";
+import { SettingsHeader } from "@/components/settings-header";
 import { PeopleRoster, rosterName } from "./people-roster";
 import type { Role } from "@/lib/roles";
 
@@ -16,8 +17,8 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
   if (active.isDemoAccount) {
     // the real tenant's members (including their email addresses) are not shown to an anonymous public visitor (issue #559)
     return (
-      <div className="page-wide">
-        <h1>People</h1>
+      <div className="page-full settings-page">
+        <SettingsHeader title="People" base="/settings/members" />
         <p className="notice">Member details are not shown in the read-only demo.</p>
       </div>
     );
@@ -40,7 +41,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
       .filter((p) => !p.is_service_account)
       .map((p) => ({ id: p.member_id, name: rosterName(namesByUser.get(p.user_id)?.first, namesByUser.get(p.user_id)?.last, p.email), role: p.role, isApprover: p.is_approver, self: p.user_id === user.id }))
       .sort((a, b) => a.name.localeCompare(b.name));
-    return <div className="page-narrow"><PeopleRoster rows={roster} workspaceName={active.tenantName} /></div>;
+    return <div className="page-full settings-page"><PeopleRoster rows={roster} workspaceName={active.tenantName} /></div>;
   }
 
   let rows: GridRow[] = [];
@@ -77,8 +78,8 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
   }
 
   return (
-    <div className="page-wide">
-      <h1>Members</h1>
+    <div className="page-full settings-page">
+      <SettingsHeader title="Members" base="/settings/members" facts={[`${rows.filter((r) => r.status === "active").length} active`]} />
       <p className="muted">
         Everyone who is, was or asked to be part of {active.tenantName}, in one table. Roles control what people can do. Approver is a
         separate permission: only Approvers can mark work &ldquo;Ready for build&rdquo;. Claude can never be an Approver. People who sign up

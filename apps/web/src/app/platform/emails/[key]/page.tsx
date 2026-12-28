@@ -53,7 +53,7 @@ export default async function PlatformEmailPage({ params, searchParams }: { para
   const label = (v: VersionRow) => `Version ${v.version}${v.status === "published" ? " (published)" : v.status === "draft" ? " (draft)" : ""}`;
   const n = notice ? NOTICE[notice] : undefined;
   return (
-    <div className="page-wide">
+    <div className="page-full">
       <p><Link href="/platform/emails">&larr; All emails</Link></p>
       <h1>{t.name}</h1>
       <dl className="meta-list">

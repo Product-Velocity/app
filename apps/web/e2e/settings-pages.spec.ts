@@ -59,11 +59,71 @@ test("Confluence says its state and what it may do in words", async ({ page }) =
   await expect(page.getByRole("button", { name: /Test|Reconnect|Disconnect/ })).toHaveCount(0);
 });
 
-test("documents are one list you can search", async ({ page }) => {
+test("documents are a grid with filters, search and a status in the row", async ({ page }) => {
   await page.goto(open("documents"));
-  await expect(page.locator("#workspace-documents tbody tr:visible")).toHaveCount(13);
+  const rows = page.getByRole("table", { name: "Workspace documents" }).locator("tbody tr");
+  await expect(rows).toHaveCount(13);
   await page.getByRole("searchbox", { name: "Search documents" }).fill("strategy");
-  await expect(page.locator("#workspace-documents tbody tr:visible")).toHaveCount(3);
+  await expect(rows).toHaveCount(3);
+  await page.getByRole("searchbox", { name: "Search documents" }).fill("");
+  await page.getByRole("button", { name: "AI drafts 4" }).click();
+  await expect(rows).toHaveCount(4);
+  await page.getByRole("button", { name: "Accept Vision 1", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("“Vision 1” is accepted.");
+  await expect(rows).toHaveCount(3);
+  await page.getByRole("button", { name: "All 12" }).click();
+  await page.getByLabel("Status of Vision 1", { exact: true }).selectOption("in_review");
+  await expect(page.getByRole("status")).toContainText("“Vision 1” is in review.");
+  // approved at a gate, nowhere else: no Approve anywhere and no way to change an approved document here
+  await expect(page.getByRole("button", { name: /^Approve(?!d)/ })).toHaveCount(0);
+  await expect(page.getByLabel("Status of North star 3")).toHaveCount(0);
+  await expect(page.locator("option", { hasText: "Approved" })).toHaveCount(0);
+});
+
+test("a refused change to a document is put back and explained", async ({ page }) => {
+  await page.goto(open("documents"));
+  await page.getByLabel("Status of Vision 5").selectOption("draft");
+  await expect(page.getByRole("status")).toContainText("We could not save the change.");
+  await expect(page.getByLabel("Status of Vision 5")).toHaveValue("in_review");
+});
+
+test("several documents change at once, and only the ones the action fits", async ({ page }) => {
+  await page.goto(open("documents"));
+  await page.getByRole("checkbox", { name: "Select all shown documents" }).check();
+  const bar = page.getByRole("region", { name: "Batch actions" });
+  await expect(bar).toContainText("12 selected");
+  await bar.getByRole("button", { name: "Accept (4)" }).click();
+  await expect(page.getByRole("status")).toContainText("4 documents are accepted.");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^AI drafts/ })).toContainText("0");
+});
+
+test("a reader sees the documents without any action", async ({ page }) => {
+  await page.goto(open("documents&role=member"));
+  const table = page.getByRole("table", { name: "Workspace documents" });
+  await expect(table.locator("tbody tr")).toHaveCount(13);
+  await expect(table.locator("button, select, input")).toHaveCount(0);
+});
+
+test("every settings page uses the whole width", async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 900 });
+  for (const q of PAGES) {
+    await page.goto(open(q));
+    const box = (await page.locator(".settings-page").boundingBox())!;
+    expect(box.width, q).toBeGreaterThan(1700);
+  }
+});
+
+test("Confluence and GitHub have the same connection lines", async ({ page }) => {
+  for (const [q, name] of [["confluence", "Confluence"], ["github", "GitHub"]] as const) {
+    await page.goto(open(q));
+    await expect(page.getByText("Test connection")).toBeVisible();
+    await expect(page.getByRole("button", { name: `Disconnect ${name}` })).toBeVisible();
+    await page.goto(open(`${q}&role=member`));
+    await expect(page.locator(".setting-rows").locator("button, a.btn")).toHaveCount(0);
+  }
+  await page.goto(open("github&state=installing"));
+  await expect(page.getByRole("button", { name: "Confirm with GitHub" })).toBeVisible();
 });
 
 test("access settings keep every control", async ({ page }) => {
@@ -79,7 +139,7 @@ test("access settings keep every control", async ({ page }) => {
   await expect(page.getByTestId("config-log")).toContainText("Access of one admin");
 });
 
-const PAGES = ["ai", "ai&tab=connections", "ai&tab=rules", "profile", "profile&tab=brand", "confluence", "documents", "access", "access&tab=log"];
+const PAGES = ["ai", "ai&tab=connections", "ai&tab=rules", "profile", "profile&tab=brand", "confluence", "github", "documents", "access", "access&tab=log"];
 
 test("every page passes the accessibility check", async ({ page }) => {
   for (const q of PAGES) {

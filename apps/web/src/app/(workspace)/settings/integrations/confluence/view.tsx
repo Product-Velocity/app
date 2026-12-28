@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { SettingsHeader } from "@/components/settings-header";
 import { CONFLUENCE_OPTIONAL, CONFLUENCE_REQUIRED, CONFLUENCE_SCOPES } from "@/lib/atlassian/oauth";
-import { SettingRow } from "../../../account/setting-row";
+import { SettingRow } from "@/components/setting-row";
 import { disconnectConfluence, startConfluenceConnect, testConfluence } from "./actions";
 import { PendingButton } from "./confluence-buttons";
 
@@ -17,7 +17,7 @@ export function ConfluenceView({ connection: c, canAdmin, configured, outcome }:
   const noFolders = c ? CONFLUENCE_OPTIONAL.some((s) => !granted.has(s)) : false;
   const site = c ? c.sites.join(", ") || "Confluence" : "";
   return (
-    <div className="page-narrow settings-page">
+    <div className="page-full settings-page">
       <SettingsHeader
         title="Confluence" base="/settings/integrations/confluence"
         state={!c ? "Not connected" : c.state === "connected" ? "Connected" : "Sign in again needed"} tone={!c ? "off" : c.state === "connected" && missing.length === 0 ? "ok" : "warn"}

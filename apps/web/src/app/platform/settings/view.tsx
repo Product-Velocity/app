@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SettingsHeader } from "@/components/settings-header";
-import { SettingRow } from "../../(workspace)/account/setting-row";
+import { SettingRow } from "@/components/setting-row";
 import { setAdminLevel, setDefaultLevel, setPlatformAdmin } from "../actions";
 
 export const ACCESS_TABS = [{ id: "access", label: "Access" }, { id: "log", label: "Change log" }] as const;
@@ -11,7 +11,7 @@ const word = (level: string) => (level === "read_only" ? "Read-only" : "Read & w
 /** Access settings of the platform (R-111): the default, each admin, and the log of changes, in the settings pattern (issue #833). */
 export function AccessView({ tab, defaultLevel, admins, selfId, log, notice }: { tab: (typeof ACCESS_TABS)[number]["id"]; defaultLevel: string; admins: AdminLine[]; selfId: string; log: LogLine[]; notice: ReactNode }) {
   return (
-    <div className="page-narrow settings-page">
+    <div className="page-full settings-page">
       <SettingsHeader title="Access settings" base="/platform/settings" tabs={ACCESS_TABS} current={tab} facts={[`Default: ${word(defaultLevel).toLowerCase()}`, `${admins.length} platform ${admins.length === 1 ? "admin" : "admins"}`]} />
       {notice}
       {tab === "access" && (

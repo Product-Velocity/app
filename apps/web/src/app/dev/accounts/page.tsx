@@ -64,19 +64,19 @@ export default async function AccountsHarness({ searchParams }: { searchParams: 
       )}
       <main className="content">
         {view === "audit" && (
-          <div className="page-wide">
+          <div className="page-full">
             <h1>Audit log</h1>
             <AuditView rows={AUDIT} lookup={{ projects: { p1: "Platform" }, objects: { i1: "R-12 Checkout redesign" } }} filters={{}} basePath="/dev/accounts" exportPath="/dev/accounts/export" projects={[{ id: "p1", name: "Platform" }]} showAccount={false} more={false} timeZone="UTC" />
           </div>
         )}
         {view === "console" && (
-          <div className="page-wide">
+          <div className="page-full">
             <h1>All accounts</h1>
             <AccountsGrid rows={CONSOLE_ROWS} emailEnabled fixtureMembers={CONSOLE_MEMBERS} />
           </div>
         )}
         {view === "account" && (
-          <div className="page-narrow account-page">
+          <div className="page-full account-page">
             <AccountHeader email="lena@meridian.test" managedBy={managed.workspaces} current={tab} />
             {tab === "profile" && <ProfileTab profile={profileFromMetadata({ full_name: "Lena Ortiz" })} zones={["UTC", "Europe/Amsterdam"]} githubUsername="" workspace="Meridian Media" />}
             {tab === "security" && <SecurityTab email="lena@meridian.test" managed={managed} identities={[{ provider: "email" }, { provider: "google" }]} emails={[{ email: "lena@meridian.test", is_sign_in: true, verified: true, use_for_notifications: true }]} factors={[]} codesLeft={0} hasPasskey={false} recovered={false} passkeys={<p className="muted">Passkeys need a sign-in service, which this page does not have.</p>} />}
@@ -84,7 +84,7 @@ export default async function AccountsHarness({ searchParams }: { searchParams: 
           </div>
         )}
         {view === "emails" && (
-          <div className="page-narrow">
+          <div className="page-full">
             <h1>Account</h1>
             <h2>Linked emails</h2>
             <div className="card">

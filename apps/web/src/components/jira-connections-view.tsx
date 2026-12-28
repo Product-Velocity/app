@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AutoRefresh } from "@/app/(workspace)/settings/integrations/github/auto-refresh";
 import { RefreshButton } from "@/app/(workspace)/settings/integrations/github/refresh-button";
 import { JiraProjectRow, type JiraProjectChoice, type JiraRowLink } from "@/components/jira-project-row";
+import { SettingRow } from "@/components/setting-row";
 import { SetupSteps, TrackerStatusHeader, type StatusChip } from "@/components/tracker-status-header";
 import { FieldWorkbench } from "@/components/tracker-field-workbench";
 import { CopyMapping } from "@/components/copy-mapping";
@@ -151,8 +152,9 @@ export function JiraConnectionsView({ connections, canAdmin, configured, status,
         { text: header.lastCheck ? `Last check ${new Date(header.lastCheck).toLocaleString("en-GB")}` : "Not checked yet", section: "logs" },
       ]
     : [];
+  const live = connections.some((c) => c.state !== "disconnected");
   return (
-    <div className="page-full">
+    <div className="page-full settings-page">
       <TrackerStatusHeader
         tracker="Jira" base={basePath} current={section} state={state} tone={tone} chips={chips} steps={steps} badges={header.waiting > 0 ? { inbox: header.waiting } : {}}
         summary={connected.length > 0 ? connected.flatMap((c) => c.sites.map((x) => x.name)).join(", ") : undefined}
@@ -170,41 +172,39 @@ export function JiraConnectionsView({ connections, canAdmin, configured, status,
       {section === "connection" && (
       <div className="card stack">
         <h2>Connection</h2>
-        {connections.length === 0 && <p><strong>Not connected</strong></p>}
-        {connections.map((c) => (
-          <section key={c.id} className="stack" aria-labelledby={`jira-${c.id}`}>
-            <p id={`jira-${c.id}`}>
-              <strong>{STATE[c.state]}</strong> · {c.sites.map((s) => s.name).join(", ") || "Jira"} · since {date(c.created_at)}
-              {c.state === "reconnect_needed" ? <> · stopped {date(c.state_changed_at)}</> : null}
-            </p>
-            {canAdmin && c.state !== "disconnected" && (
-              <div className="row-form">
-                {c.state === "connected" && <Link className="btn" href={`${basePath}/test`}>Test connection</Link>}
-                <form action={connectAction}><button className="btn" type="submit" disabled={!configured} title="Signs in to Atlassian again and replaces the saved sign-in. Your project links, field mapping and everything else stay as they are.">Reconnect (keeps your settings)</button></form>
-                <form action={disconnectAction}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <button className="btn btn-danger-quiet" type="submit">Disconnect</button>
-                </form>
-              </div>
-            )}
-            {canAdmin && c.state !== "disconnected" && (
-              <p className="muted">
-                <strong>Reconnect</strong> signs in again and keeps your project links, field mapping and everything else. <strong>Disconnect</strong> deletes the saved sign-in and also removes the project links and mapping of projects that have no linked initiatives, so use Reconnect to refresh the sign-in. Confluence has its own connection under <a href="/settings/integrations/confluence">Settings, Integrations, Confluence</a> and is not affected.
-              </p>
+        {!live && <p><strong>Not connected</strong></p>}
+        {connections.filter((c) => c.state !== "disconnected").map((c) => (
+          <section key={c.id} className="setting-rows" aria-label={c.sites.map((x) => x.name).join(", ") || "Jira"}>
+            <SettingRow title="Site" value={<>{c.sites.map((x) => x.name).join(", ") || "Jira"}<span className="hint setting-note">Connected since {date(c.created_at)}</span></>}>
+              {canAdmin && c.state === "connected" && <Link className="btn" href={`${basePath}/test`}>Test connection</Link>}
+            </SettingRow>
+            <SettingRow title="Sign-in" value={<>{c.state === "connected" ? "Accepted by Atlassian" : `${STATE[c.state]} · stopped ${date(c.state_changed_at)}`}<span className="hint setting-note">Reconnecting signs in again and keeps your project links, field mapping and everything else.</span></>}>
+              {canAdmin && <form action={connectAction}><button className={c.state === "connected" ? "btn" : "btn btn-primary"} type="submit" disabled={!configured}>Reconnect</button></form>}
+            </SettingRow>
+            {canAdmin && (
+              <SettingRow title="Disconnect" value={<>Deletes the saved sign-in<span className="hint setting-note">Also removes the project links and mapping of projects that have no linked initiatives. To refresh the sign-in, use Reconnect.</span></>}>
+                <form action={disconnectAction}><input type="hidden" name="id" value={c.id} /><button className="btn btn-danger-quiet" type="submit">Disconnect Jira</button></form>
+              </SettingRow>
             )}
           </section>
         ))}
         {canAdmin ? (
-          <form action={connectAction} className="stack">
-            <p className="muted">
-              You will be sent to Atlassian to approve Product Velocity for the Jira site you choose. It asks to read and write Jira work and to read users, and to stay signed in. It never asks to change a site&rsquo;s settings.
-            </p>
-            {connections.length === 0 && <div><button className="btn btn-primary" type="submit" disabled={!configured}>Connect Jira</button></div>}
-            {connections.length > 0 && <div><button className="btn" type="submit" disabled={!configured}>Connect another Jira site</button></div>}
-          </form>
+          <>
+            {live ? (
+              <div className="setting-rows">
+                <SettingRow title="Another site" value={<>Use a second Jira site in this workspace<span className="hint setting-note">Atlassian asks which site.</span></>}>
+                  <form action={connectAction}><button className="btn" type="submit" disabled={!configured}>Connect another Jira site</button></form>
+                </SettingRow>
+              </div>
+            ) : (
+              <form action={connectAction}><button className="btn btn-primary" type="submit" disabled={!configured}>Connect Jira</button></form>
+            )}
+            <p className="hint">Atlassian asks you to approve Product Velocity for the site you choose: to read and write Jira work, to read users, and to stay signed in. It never asks to change a site&rsquo;s settings.</p>
+          </>
         ) : (
           <p className="muted">An admin can connect Jira.</p>
         )}
+        <p className="hint">Confluence has its own connection and is not affected. <Link href="/settings/integrations/confluence">Confluence settings</Link></p>
       </div>
       )}
 

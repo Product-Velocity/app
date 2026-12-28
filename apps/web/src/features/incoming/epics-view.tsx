@@ -81,10 +81,10 @@ export function EpicsView({ rows, initiatives, projects, lastRead, canEdit, canA
   return (
     <section className="ep-wrap" aria-label="Open epics and their initiatives">
       <div className="incoming-check">
-        {canEdit && <button className="btn" type="button" disabled={busy} onClick={() => void read()}>{busy ? `Reading ${copy.name}…` : "Read epics now"}</button>}
         <span className="muted" role="status">
           {note ?? (lastRead ? `Last read ${new Date(lastRead).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}. Projects: ${projects.join(", ")}.` : `Not read yet. Projects: ${projects.join(", ")}.`)}
         </span>
+        {canEdit && <button className="btn" type="button" disabled={busy} onClick={() => void read()}>{busy ? `Reading ${copy.name}…` : "Read epics now"}</button>}
       </div>
       <p className="muted">{needsDecision(rows)} of {rows.length} open epics have no initiative in Product Velocity. Reading is read only{copy.canList ? `; listing an epic on an initiative changes nothing in ${copy.name} until you confirm it in ${copy.where}` : `, and nothing is written to ${copy.name}`}.</p>
       <div className="ep-filters">

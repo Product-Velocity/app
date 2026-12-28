@@ -73,7 +73,7 @@ export default async function ConnectClaudePage({ searchParams }: { searchParams
   const tab = parseTab(aiTabs(isAdmin), q.tab);
   const view = (c: Conn, who: string): ConnectionView => ({ id: c.id, clientId: c.client_id, clientName: c.client_name, who, createdAt: c.created_at, lastUsedAt: c.last_used_at, calls: c.call_count });
   return (
-    <div className="page-narrow settings-page">
+    <div className="page-full settings-page">
       <AiHeader enabled={enabled} notMigrated={notMigrated} count={mine.length} isAdmin={isAdmin} current={tab} />
       {status && NOTICE[status] && <p role="status" className="notice">{NOTICE[status]}</p>}
       {!mcpEnabled() && (

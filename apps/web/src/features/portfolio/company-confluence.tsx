@@ -46,7 +46,7 @@ export function CompanyDocConfluence({ doc, confluence, publishRequest, refreshR
 }
 
 /** Import a Confluence page as a company document, and the open requests to do so (issue #804). */
-export function CompanyConfluenceImport({ tenantId, requests }: { tenantId: string; requests: ReadRequestView[] }) {
+export function CompanyConfluenceImport({ tenantId, requests, show }: { tenantId: string; requests: ReadRequestView[]; /** the button sits in the toolbar of the grid, the open requests above it */ show: "button" | "requests" }) {
   const router = useRouter();
   const [importing, setImporting] = useState<{ pageUrl?: string; kind?: DocKind; after?: "once" | "sync"; twoWay?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,8 +57,8 @@ export function CompanyConfluenceImport({ tenantId, requests }: { tenantId: stri
     router.refresh();
   };
   return (
-    <div className="stack">
-      <p><button type="button" className="btn" onClick={() => setImporting({})}>Import from Confluence…</button></p>
+    <>
+      {show === "button" && <button type="button" className="btn" onClick={() => setImporting({})}>Import from Confluence…</button>}
       {requests.map((q) => (
         <p className="notice" key={q.pageUrl}>
           <strong>{q.requestedBy === "Claude" ? `Claude${q.aiModel ? ` (${q.aiModel})` : ""} asked for a Confluence page to be imported as a company document.` : "A request to import a Confluence page is open."}</strong>{q.note ? ` “${q.note}”` : ""} {q.pageUrl}{" "}
@@ -68,6 +68,6 @@ export function CompanyConfluenceImport({ tenantId, requests }: { tenantId: stri
       ))}
       {error && <p role="alert" className="error">{error}</p>}
       {importing && <ConfluenceImportDialog mode="import" itemId={null} tenantId={tenantId} prefill={importing} onClose={() => setImporting(null)} onChanged={() => router.refresh()} />}
-    </div>
+    </>
   );
 }

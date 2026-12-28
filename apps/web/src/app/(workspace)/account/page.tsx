@@ -32,7 +32,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const { supabase, user, memberships, active } = await requireWorkspace("/account");
   if (active.isDemoAccount) {
     return (
-      <div className="page-narrow">
+      <div className="page-full">
         <h1>Account</h1>
         <p className="notice">This is the shared read-only demo account, so its profile, email, password and sign-in methods are not available to change here. <Link href="/">Sign up</Link> for your own workspace.</p>
       </div>
@@ -63,7 +63,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     body = <ProfileTab profile={profileFromMetadata(user.user_metadata)} zones={timeZones()} githubUsername={(mine?.github_username as string | null) ?? ""} workspace={active.tenantName} />;
   }
   return (
-    <div className="page-narrow account-page">
+    <div className="page-full account-page">
       <AccountHeader email={user.email ?? ""} managedBy={managed.workspaces} current={tab} />
       {status && NOTICE[status] && <p role="status" className="notice">{NOTICE[status]}</p>}
       {body}

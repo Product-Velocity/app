@@ -191,12 +191,12 @@ export function IncomingView({ source, projects, canEdit, canAdmin, now: nowProp
     onChanged?.();
   };
 
-  if (error && !issues) return <><div className="page-head"><h1>Incoming</h1></div><div role="alert" className="error">{error}</div></>;
-  if (!issues) return <><div className="page-head"><h1>Incoming</h1></div><p role="status" className="muted">Loading the incoming issues…</p></>;
+  if (error && !issues) return <div role="alert" className="error">{error}</div>;
+  if (!issues) return <p role="status" className="muted">Loading the incoming issues…</p>;
 
   return (
     <>
-      {embedded ? <h3>New items in {terms.tracker}</h3> : <div className="page-head"><h1>Incoming</h1></div>}
+      {embedded && <h3>New items in {terms.tracker}</h3>}
       {!embedded && <p className="muted">Issues in {terms.tracker} that are not initiatives. Nothing comes into the roadmap just because it exists: pull in what belongs, ignore the rest (bugs, chores, support). Both can be changed any time, and nothing here ever writes to {terms.tracker}.</p>}
       {error && <div role="alert" className="error">{error}</div>}
       <p role="status" className="trash-status">
@@ -206,7 +206,7 @@ export function IncomingView({ source, projects, canEdit, canAdmin, now: nowProp
 
       <div className="incoming-tabs" role="tablist" aria-label="Incoming issues by choice">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "ip-tab ip-tab-on" : "ip-tab"} onClick={() => { setTab(t.id); setPicked(new Set()); setShown(SHOWN); }}>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "chip chip-on" : "chip"} onClick={() => { setTab(t.id); setPicked(new Set()); setShown(SHOWN); }}>
             {t.label} <span className="muted">{counts[t.id]}</span>
           </button>
         ))}
@@ -265,7 +265,7 @@ export function IncomingView({ source, projects, canEdit, canAdmin, now: nowProp
         </>
       )}
 
-      {canEdit && tab !== "pulled" && (
+      {canEdit && tab !== "pulled" && counts[tab] > 0 && (
         <section className="incoming-bring" aria-label="Bring in the selected issues">
           <h3>{tab === "not_pulled" ? "What to do with the selected issues" : "Bring the selected issues back"}</h3>
           <div className="incoming-actions">
@@ -302,7 +302,7 @@ export function IncomingView({ source, projects, canEdit, canAdmin, now: nowProp
           )}
         </section>
       )}
-      {canRefresh && tab === "pulled" && (
+      {canRefresh && tab === "pulled" && counts[tab] > 0 && (
         <section className="incoming-bring" aria-label="Re-pull the selected initiatives">
           <h3>Re-pull from {terms.tracker}</h3>
           <p className="muted">Reads each selected issue again and fills the Description, Change Type (from a <code>type:</code> label) and Focus Area (from an <code>area:</code> label) that are still empty on its initiative. A field that already has a value is never replaced, nothing is written to {terms.tracker}, and an initiative nobody can read is skipped.</p>

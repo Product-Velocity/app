@@ -9,7 +9,7 @@ export default async function MembersHarness({ searchParams }: { searchParams: P
   const q = await searchParams;
   if (q.role === "viewer") {
     return (
-      <HarnessShell><div className="shell" data-ux="v2"><main className="content"><div className="page-narrow">
+      <HarnessShell><div className="shell" data-ux="v2"><main className="content"><div className="page-full">
         <PeopleRoster workspaceName="Meridian Media" rows={[
           { id: "m1", name: "Lena Ortiz", role: "admin", isApprover: true, self: false },
           { id: "m2", name: "Omar Haddad", role: "creator", isApprover: false, self: false },

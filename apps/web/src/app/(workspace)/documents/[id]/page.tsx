@@ -29,7 +29,7 @@ export default async function WorkspaceDocumentPage({ params }: { params: Promis
   const day = (iso: string) => formatDate(iso.slice(0, 10), new Date());
   const by = (t: string | null, m: string | null) => (t ? `${AI_TOOL_LABEL[t] ?? t}${m ? ` (${m})` : ""}` : "a person");
   return (
-    <div className="page-narrow">
+    <div className="page-full">
       <p><Link href="/documents">← Documents</Link></p>
       <h1>{doc.title}</h1>
       <p className="muted">

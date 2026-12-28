@@ -37,7 +37,7 @@ export default async function AccountExceptionsPage({ params, searchParams }: { 
   }
   const ex = new Map(((exData ?? []) as Ex[]).map((r) => [r.feature, r]));
   return (
-    <div className="page-wide">
+    <div className="page-full">
       <p><Link href="/platform">All accounts</Link> · <Link href="/platform/plans">Plans</Link></p>
       <h1>Feature exceptions: {account.name}</h1>
       <p className="muted">

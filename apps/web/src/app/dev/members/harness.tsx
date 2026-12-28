@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { MEMBER_STATUS_LABEL, allowedStatusTargets, type MemberStatus } from "@pv/domain";
+import { SettingsHeader } from "@/components/settings-header";
 import { AppHeader } from "@/components/app-header";
 import { WorkspaceProvider } from "@/features/workspace/provider";
 import { MemoryWorkspaceStore } from "@/features/workspace/store";
@@ -59,8 +60,8 @@ export function HarnessMembers({ admin }: { admin: boolean }) {
     <div className="shell" data-ux="v2">
       <AppHeader tenantName="Meridian Media" email="ashu@meridian.test" roleLabel="Admin" isApprover current="grid" />
       <main className="content">
-        <div className="page-wide">
-          <h1>Members</h1>
+        <div className="page-full settings-page">
+          <SettingsHeader title="Members" base="/settings/members" facts={["4 active"]} />
           <p className="muted">Everyone who is, was or asked to be part of Meridian Media, in one table. ({MEMBER_STATUS_LABEL.requested} people get no access until you set them to Active.)</p>
           <MembersGrid
             rows={admin ? ROWS : ROWS.filter((r) => r.status === "active")}
