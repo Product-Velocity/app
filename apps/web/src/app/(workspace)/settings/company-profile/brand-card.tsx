@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { derivePalette, normalizeHex } from "@pv/domain";
 import { useRouter } from "next/navigation";
-import { SettingRow } from "../../account/setting-row";
+import { SettingRow } from "@/components/setting-row";
 import { detectFromWebsite, removeLogo, removeThemeFile, saveBrand, setBrandStatus, uploadLogo, useLogoFromUrl, type BrandState, type Proposal } from "./brand-actions";
 
 export type BrandRow = {

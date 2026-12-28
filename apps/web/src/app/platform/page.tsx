@@ -35,7 +35,7 @@ export default async function PlatformAccountsPage({ searchParams }: { searchPar
   const { data: planData } = await supabase.rpc("platform_plans");
   const plans = ((planData ?? []) as { name: string; retired: boolean }[]).filter((p) => !p.retired).map((p) => p.name);
   return (
-    <div className="page-wide">
+    <div className="page-full">
       <h1>All accounts</h1>
       <p className="muted">
         Default access when you enter an account: <strong data-testid="default-level">{defaults?.default_access_level === "read_only" ? "read-only" : "read & write"}</strong>

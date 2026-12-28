@@ -2,7 +2,7 @@ import Link from "next/link";
 import { assistantLabel, CLAUDE_CAN, CLAUDE_CANNOT, claudeMayWrite, detectAssistant, formatDate, setupGuides } from "@pv/domain";
 import { SettingsHeader } from "@/components/settings-header";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
-import { SettingRow } from "../../account/setting-row";
+import { SettingRow } from "@/components/setting-row";
 import { revokeConnection, setClaudeEnabled, setClaudeSingleOnly } from "./actions";
 import { AssistantGuides } from "./assistant-guides";
 

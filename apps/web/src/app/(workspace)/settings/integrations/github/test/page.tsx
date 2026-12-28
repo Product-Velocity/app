@@ -7,7 +7,7 @@ export const metadata = { title: "Test GitHub connection · Product Velocity" };
 export default async function GithubTestPage() {
   const { active } = await requireWorkspace("/settings/integrations/github/test");
   return (
-    <div className="page-narrow">
+    <div className="page-full">
       <p><Link href="/settings/integrations/github">← GitHub</Link></p>
       <h1>Test GitHub connection</h1>
       <p className="muted">

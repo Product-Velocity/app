@@ -38,7 +38,7 @@ export default async function PlatformPlansPage({ searchParams }: { searchParams
   const retired = plans.filter((p) => p.retired);
   const columns = [...active, ...retired];
   return (
-    <div className="page-wide">
+    <div className="page-full">
       <h1>Plans</h1>
       <p className="muted">
         What each plan includes. <strong>On</strong>: included. <strong>Off, tracked only</strong>: switched off in the plan, but nothing is blocked; use it while piloting to see what would be hit.

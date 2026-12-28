@@ -38,7 +38,7 @@ export default async function CompanyProfilePage({ searchParams }: { searchParam
     confirmedOn: day(row?.confirmed_at ?? null), researchedOn: day(row?.researched_at ?? null),
   };
   return (
-    <div className="page-narrow settings-page">
+    <div className="page-full settings-page">
       <ProfileHeader profile={sum.state} brand={brand?.status ?? "none"} current={tab} />
       {tab === "profile" && <><BrandHash /><ProfileTab profile={profile} url={url} canEdit={isAdmin} /></>}
       {tab === "brand" && (brandAllowed

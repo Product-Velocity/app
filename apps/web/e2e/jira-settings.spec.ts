@@ -19,8 +19,8 @@ test.describe("Jira settings, laid out like GitHub (decision 2026-11-03-tracker-
     await expect(page.getByRole("table")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Sync", level: 2, exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Test connection" })).toHaveAttribute("href", "/dev/jira/test");
-    await expect(page.getByRole("button", { name: /^Reconnect/ })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Disconnect Jira" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Connect another Jira site" })).toBeEnabled();
     await page.screenshot({ path: "../../docs/screenshots/jira-connection.png", fullPage: true });
   });
@@ -29,7 +29,7 @@ test.describe("Jira settings, laid out like GitHub (decision 2026-11-03-tracker-
     await page.goto("/dev/jira?state=needs");
     await expect(page.locator("p[role=alert]")).toContainText("no longer accepts the saved sign-in");
     await expect(page.getByText("Sign in again needed").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Reconnect/ }).first()).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Reconnect", exact: true }).first()).toBeEnabled();
   });
 
   test("not connected, not set up and a non-admin", async ({ page }) => {

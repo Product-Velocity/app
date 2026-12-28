@@ -17,7 +17,7 @@ export default async function PlatformDocumentSubmissionsPage({ searchParams }: 
   const all = (data ?? []) as DocSubmission[];
   const list = (accounts ?? []) as { tenant_id: string; name: string }[];
   return (
-    <div className="page-wide">
+    <div className="page-full">
       <h1>Document submissions, all accounts</h1>
       <p className="muted">
         Who saved which document, with which AI tool and model. Titles and names only. To open a document, enter its account first (All accounts, Enter): entering is logged and shown to that account&rsquo;s admins. <Link href="/platform/audit">Back to the audit log</Link>

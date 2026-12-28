@@ -11,7 +11,7 @@ export default async function PlatformEmailsPage() {
   const { data: statuses } = await supabase.rpc("platform_email_statuses");
   const { data: opens } = await supabase.rpc("platform_email_open_stats", { p_days: 30 });
   return (
-    <div className="page-wide">
+    <div className="page-full">
       <h1>Emails</h1>
       <p className="muted">
         Every product email is rendered by the app from one template registry, in one branded layout. The mapping from trigger to template, the links,

@@ -1,11 +1,13 @@
-import { docKindLabel, formatDate, summarizeProfile, type ProfileSections } from "@pv/domain";
+import { canEditItems, docKindLabel, formatDate, summarizeProfile, type ProfileSections } from "@pv/domain";
 import { SettingsHeader } from "@/components/settings-header";
 import { requireWorkspace } from "@/lib/session";
 import { CompanyConfluenceImport } from "@/features/portfolio/company-confluence";
 import { confluenceStatus } from "@/features/portfolio/share-state";
 import { companyConfluence } from "@/lib/confluence/company";
 import { confluenceSiteFor } from "@/lib/confluence/server";
-import { DocumentsTable } from "./table";
+import { changeDocuments } from "./actions";
+import { DocumentsGrid } from "./documents-grid";
+import type { DocumentStatus } from "./rules";
 
 export const metadata = { title: "Documents · Product Velocity" };
 
@@ -28,16 +30,19 @@ export default async function DocumentsPage() {
   const [conf, site] = await Promise.all([companyConfluence(supabase, active.tenantId, list), canPublish ? confluenceSiteFor(active.tenantId) : null]);
   const day = (iso: string) => formatDate(iso.slice(0, 10), new Date());
   return (
-    <div className="page-narrow settings-page">
+    <div className="page-full settings-page">
       <SettingsHeader title="Documents" base="/documents" facts={[`${list.length} ${list.length === 1 ? "document" : "documents"} and the company profile`]} />
       <p className="muted">What belongs to the whole workspace: vision, strategy, the north star, weekly updates. Documents about one initiative are on its Spec tab.</p>
-      {site && <CompanyConfluenceImport tenantId={active.tenantId} requests={conf.imports} />}
-      <DocumentsTable
+      {site && <CompanyConfluenceImport show="requests" tenantId={active.tenantId} requests={conf.imports} />}
+      <DocumentsGrid
+        change={changeDocuments}
+        rights={{ canEdit: canEditItems(active.role), isApprover: active.isApprover, isAdmin: active.role === "admin" }}
+        tools={site ? <CompanyConfluenceImport show="button" tenantId={active.tenantId} requests={[]} /> : undefined}
         profile={{ state: sum.state, aiDraft: Boolean(sum.ai_draft), updated: profile ? day(profile.updated_at) : null, version: profile?.version ?? null }}
-        documents={list.map((d) => {
+        rows={list.map((d) => {
           const page = conf.pages.get(d.id);
           return {
-            id: d.id, title: d.title, kind: docKindLabel(d.kind), status: d.status, aiDraft: d.ai_draft, version: d.version, updated: day(d.updated_at),
+            id: d.id, title: d.title, kind: docKindLabel(d.kind), status: d.status as DocumentStatus, aiDraft: d.ai_draft, version: d.version, updated: day(d.updated_at),
             confluence: conf.publish.has(d.id) || conf.refresh.has(d.id) ? "Request waiting" : page?.linked ? confluenceStatus(page).chip : null,
           };
         })}

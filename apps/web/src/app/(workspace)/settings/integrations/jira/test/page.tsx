@@ -51,7 +51,7 @@ export default async function JiraTestPage() {
   }
   const report = checks.map((c) => `${c.ok ? "OK  " : "FAIL"} ${c.label}: ${c.detail}`).join("\n");
   return (
-    <div className="page-narrow">
+    <div className="page-full">
       <p><Link href="/settings/integrations/jira">← Jira</Link></p>
       <h1>Test Jira connection</h1>
       <p className="muted">Checks this workspace&rsquo;s own connection: sign-in, permissions, Jira answering and live updates. The table below only reads. The Initiative-level checks further down are saved, so you never need to copy results into chat; only the write test changes Jira, and only after you confirm it. No secret is shown. Include the copied report when you ask for help.</p>

@@ -36,8 +36,8 @@ export function IncomingClient({ tenantId, projects, canEdit, canAdmin, tracker 
     <>
       {tracker === "jira" && canEdit && (
         <div className="incoming-check">
+          <span className="muted" role="status">{note ?? "Reading Jira looks for new issues in the linked projects. Nothing is written to Jira."}</span>
           <button className="btn" type="button" disabled={reading} onClick={() => void readJira()}>{reading ? "Reading Jira…" : "Read Jira now"}</button>
-          {note && <span className="muted" role="status">{note}</span>}
         </div>
       )}
       <IncomingView key={`${tracker}-${reads}`} source={source} terms={tracker === "jira" ? JIRA_TERMS : GITHUB_TERMS} projects={projects} canEdit={canEdit} canAdmin={canAdmin} />

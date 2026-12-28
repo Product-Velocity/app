@@ -849,7 +849,9 @@ input.sw-input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2
 .ip-gh { margin: 2px 0 6px; font-size: 12px; color: #5b6272; }
 
 /* Incoming list (R-024) */
-.incoming-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-top: 12px; }
+.incoming-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.incoming-tabs .chip { cursor: pointer; font: inherit; font-size: 12.5px; }
+.incoming-tabs .chip-on { border-color: var(--blue); background: var(--blue-tint-2); color: var(--blue-text); font-weight: 600; }
 .incoming-filters, .incoming-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .incoming-filters input[type="search"] { min-width: 240px; }
 .incoming-filters select, .incoming-filters input, .incoming-actions select, .incoming-actions input { font: inherit; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 6px; background: var(--bg); }
@@ -857,7 +859,7 @@ input.sw-input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2
 .incoming-table td { vertical-align: top; }
 .incoming-rules { margin-top: 32px; border-top: 1px solid var(--border); padding-top: 12px; }
 .incoming-rules h2 { font-size: 15px; margin: 0 0 4px; }
-.incoming-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; }
+.incoming-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; justify-content: space-between; }
 
 
 /* Layout of the roadmap head (0.22.0): Views after the view chips; Filters, Columns and Export on the saved-changes line; Import beside Add an initiative; Help in the top bar */
@@ -2487,3 +2489,11 @@ input.brand-picker:not([type="checkbox"]):not([type="radio"]):not([type="hidden"
 .settings-page .docs-table .pill + .setting-note { margin-top: 2px; }
 .profile-part:first-child { padding-top: 0; }
 .profile-part:last-child { padding-bottom: 0; }
+
+/* One width for every settings page (issue #836): the page uses the whole screen, but running text and forms stop where they are still easy to read */
+.settings-page > p, .settings-page .card > p, .account-page > p, .account-page .card > p { max-width: 110ch; }
+:is(.settings-page, .account-page) .setting-panel > * { max-width: 720px; }
+.docs-grid td:last-child, .docs-grid th:last-child { white-space: nowrap; }
+.settings-page > .notice, .account-page > .notice { max-width: none; }
+:is(.settings-page, .account-page) .card form:is(.stack, .row-form):not(:has(table)) { max-width: 720px; }
+.settings-page .table .row-actions { text-align: right; }

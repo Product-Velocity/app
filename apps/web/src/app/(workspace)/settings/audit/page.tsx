@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireWorkspace } from "@/lib/session";
 import { parseAuditFilters } from "@/lib/audit-log";
 import { loadAudit, PAGE_SIZE } from "@/lib/audit-query";
+import { SettingsHeader } from "@/components/settings-header";
 import { AuditView } from "@/components/audit-view";
 
 export const metadata = { title: "Audit log · Product Velocity" };
@@ -13,8 +14,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const allowed = active.role === "admin" || !!active.platform;
   if (!allowed) {
     return (
-      <div className="page-narrow">
-        <h1>Audit log</h1>
+      <div className="page-full">
+        <SettingsHeader title="Audit log" base="/settings/audit" />
         <p className="muted">Only workspace admins can read the audit log.</p>
       </div>
     );
@@ -26,9 +27,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     supabase.from("tenants").select("time_zone").eq("id", active.tenantId).single(),
   ]);
   return (
-    <div className="page-wide">
-      <h1>Audit log</h1>
-      <p><Link href="/settings/audit/documents">Document submissions</Link>: who saved which document, with which AI tool and model.</p>
+    <div className="page-full">
+      <SettingsHeader title="Audit log" base="/settings/audit" action={<Link className="btn" href="/settings/audit/documents">Document submissions</Link>} />
       <p className="muted">
         Every change in {active.tenantName}: who made it (name and email as they were at the time), their role, when, where, what changed and how.
         Entries cannot be edited or deleted. Product Velocity staff work is recorded by Product Velocity and is not listed here.

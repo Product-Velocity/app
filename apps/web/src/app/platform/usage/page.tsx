@@ -24,7 +24,7 @@ export default async function PlatformUsagePage() {
   const max = Math.max(1, ...days.map((d) => d.writes));
   const total = days.reduce((a, d) => a + d.writes, 0);
   return (
-    <div className="page-wide">
+    <div className="page-full">
       <h1>Usage</h1>
       <p className="muted">
         The last 30 days in each workspace: how many different people made a change, how many changes were made, and when the last one was. These are team

@@ -1,3 +1,4 @@
+import { SettingsHeader } from "@/components/settings-header";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 
 export type RosterRow = { id: string; name: string; role: Role; isApprover: boolean; self: boolean };
@@ -10,7 +11,7 @@ export const rosterName = (first: string | null | undefined, last: string | null
 export function PeopleRoster({ rows, workspaceName }: { rows: RosterRow[]; workspaceName: string }) {
   return (
     <>
-      <h1>People</h1>
+      <SettingsHeader title="People" base="/settings/members" facts={[`${rows.length} ${rows.length === 1 ? "person" : "people"}`]} />
       <p className="muted">Who works in {workspaceName}. Admins invite people and change roles.</p>
       <div className="card">
         <table className="table">
