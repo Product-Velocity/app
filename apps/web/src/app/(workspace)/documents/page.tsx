@@ -36,7 +36,7 @@ export default async function DocumentsPage() {
       {site && <CompanyConfluenceImport show="requests" tenantId={active.tenantId} requests={conf.imports} />}
       <DocumentsGrid
         change={changeDocuments}
-        rights={{ canEdit: canEditItems(active.role), isAdmin: active.role === "admin" }}
+        rights={{ canEdit: canEditItems(active.role), isApprover: active.isApprover, isAdmin: active.role === "admin" }}
         tools={site ? <CompanyConfluenceImport show="button" tenantId={active.tenantId} requests={[]} /> : undefined}
         profile={{ state: sum.state, aiDraft: Boolean(sum.ai_draft), updated: profile ? day(profile.updated_at) : null, version: profile?.version ?? null }}
         rows={list.map((d) => {

@@ -4,26 +4,21 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canEditItems } from "@pv/domain";
 import { requireWorkspace } from "@/lib/session";
+import { changeDocuments } from "../actions";
+import type { DocumentChange } from "../rules";
 
 export type DocState = { error?: string; saved?: string } | null;
 const UUID = /^[0-9a-f-]{36}$/i;
 
-/** A person accepts an AI draft as their own, or moves a document between draft and in review. Approval is not offered here (an Approver does it in the database's own flow). */
+const CHANGE: Record<string, DocumentChange> = { accept: "accept", draft: "draft", review: "in_review", approve: "approved" };
+
+/** The buttons on a document's own page: the same change, with the same rules, as in the Documents grid. */
 export async function updateWorkspaceDocument(_prev: DocState, form: FormData): Promise<DocState> {
-  const id = String(form.get("id") ?? "");
-  if (!UUID.test(id)) return { error: "That document does not exist." };
-  const { supabase, active } = await requireWorkspace(`/documents/${id}`);
-  if (!canEditItems(active.role)) return { error: "Your role in this workspace is read-only." };
-  const action = String(form.get("action") ?? "");
-  const patch: Record<string, unknown> =
-    action === "accept" ? { ai_draft: false } : action === "draft" ? { status: "draft" } : action === "review" ? { status: "in_review" } : {};
-  if (Object.keys(patch).length === 0) return { error: "Nothing to change." };
-  const { data, error } = await supabase.from("workspace_documents").update(patch).eq("tenant_id", active.tenantId).eq("id", id).select("id");
-  if (error) return { error: "We could not save the change." };
-  if (!data?.length) return { error: "That document no longer exists." };
-  revalidatePath(`/documents/${id}`);
-  revalidatePath("/documents");
-  return { saved: "Saved." };
+  const change = CHANGE[String(form.get("action") ?? "")];
+  if (!change) return { error: "Nothing to change." };
+  const r = await changeDocuments([String(form.get("id") ?? "")], change);
+  if (!r.ok) return { error: r.error };
+  return r.changed.length ? { saved: "Saved." } : { error: "That document cannot be changed any more. Reload the page." };
 }
 
 export async function deleteWorkspaceDocument(form: FormData): Promise<void> {

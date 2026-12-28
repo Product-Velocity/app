@@ -2,21 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { afterChange, DOCUMENT_STATUS, mayChange, type DocumentChange, type DocumentOutcome, type DocumentRow, type DocumentStatus } from "./rules";
+import { afterChange, DOCUMENT_STATUS, mayChange, type DocumentChange, type DocumentOutcome, type DocumentRights, type DocumentRow, type DocumentStatus } from "./rules";
 
 export type ProfileLine = { state: "none" | "draft" | "confirmed"; aiDraft: boolean; updated: string | null; version: number | null };
 type Filter = "all" | "ai" | DocumentStatus;
 
 const FILTERS: { id: Filter; label: string }[] = [{ id: "all", label: "All" }, { id: "ai", label: "AI drafts" }, { id: "draft", label: "Draft" }, { id: "in_review", label: "In review" }, { id: "approved", label: "Approved" }];
-const BULK: { change: DocumentChange; label: string }[] = [{ change: "accept", label: "Accept" }, { change: "in_review", label: "Send to review" }, { change: "draft", label: "Back to draft" }];
-const DONE: Record<DocumentChange, string> = { accept: "accepted", draft: "back in draft", in_review: "in review" };
+const BULK: { change: DocumentChange; label: string }[] = [{ change: "accept", label: "Accept" }, { change: "in_review", label: "Send to review" }, { change: "draft", label: "Back to draft" }, { change: "approved", label: "Approve" }];
+const DONE: Record<DocumentChange, string> = { accept: "accepted", draft: "back in draft", in_review: "in review", approved: "approved" };
 const PROFILE = { none: "Not set up", draft: "Draft", confirmed: "Confirmed" } as const;
+const STATUSES = ["draft", "in_review", "approved"] as const;
 const TONE: Record<string, string> = { draft: "tone-neutral", in_review: "tone-risk", approved: "tone-good", confirmed: "tone-good", none: "tone-neutral" };
 const matches = (d: DocumentRow, f: Filter) => f === "all" || (f === "ai" ? d.aiDraft : d.status === f);
 
 /** The documents of the workspace in a grid like Members (issue #836): filters with counts, search, tick boxes with a bulk bar, and the actions in the row. */
 export function DocumentsGrid({ rows: given, profile, rights, change, tools }: {
-  rows: DocumentRow[]; profile: ProfileLine; rights: { canEdit: boolean; isAdmin: boolean };
+  rows: DocumentRow[]; profile: ProfileLine; rights: DocumentRights & { isAdmin: boolean };
   /** the server action; the test page passes its own */ change: (ids: string[], change: DocumentChange) => Promise<DocumentOutcome>;
   /** a button at the end of the toolbar */ tools?: ReactNode;
 }) {
@@ -41,7 +42,7 @@ export function DocumentsGrid({ rows: given, profile, rights, change, tools }: {
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   function apply(targets: DocumentRow[], what: DocumentChange) {
-    const before = new Map(targets.filter((d) => mayChange(d, what)).map((d) => [d.id, d]));
+    const before = new Map(targets.filter((d) => mayChange(d, what, rights)).map((d) => [d.id, d]));
     if (before.size === 0) return;
     setRows((list) => list.map((d) => (before.has(d.id) ? afterChange(d, what) : d)));
     setMessage({ error: false, text: "Saving…" });
@@ -73,7 +74,7 @@ export function DocumentsGrid({ rows: given, profile, rights, change, tools }: {
           <span className="bulk-count">{chosen.length} selected</span>
           <span className="bulk-sep" />
           {BULK.map((b) => {
-            const n = chosen.filter((d) => mayChange(d, b.change)).length;
+            const n = chosen.filter((d) => mayChange(d, b.change, rights)).length;
             return n > 0 && <button key={b.change} type="button" className="bulk-btn" disabled={busy} onClick={() => apply(chosen, b.change)}>{b.label}{n < chosen.length ? ` (${n})` : ""}</button>;
           })}
           <button type="button" className="bulk-link" onClick={() => setPicked(new Set())}>Clear selection</button>
@@ -112,9 +113,9 @@ export function DocumentsGrid({ rows: given, profile, rights, change, tools }: {
                 <td><Link href={`/documents/${d.id}`}><strong>{d.title}</strong></Link>{d.aiDraft && <> <span className="pill tone-info">AI draft</span></>}</td>
                 <td>{d.kind}</td>
                 <td>
-                  {rights.canEdit && d.status !== "approved" ? (
-                    <select aria-label={`Status of ${d.title}`} value={d.status} disabled={busy} onChange={(e) => apply([d], e.target.value as "draft" | "in_review")}>
-                      {(["draft", "in_review"] as const).map((s) => <option key={s} value={s}>{DOCUMENT_STATUS[s]}</option>)}
+                  {STATUSES.some((s) => mayChange(d, s, rights)) ? (
+                    <select aria-label={`Status of ${d.title}`} value={d.status} disabled={busy} onChange={(e) => apply([d], e.target.value as DocumentStatus)}>
+                      {STATUSES.filter((s) => s === d.status || mayChange(d, s, rights)).map((s) => <option key={s} value={s}>{DOCUMENT_STATUS[s]}</option>)}
                     </select>
                   ) : <span className={`pill ${TONE[d.status]}`}>{DOCUMENT_STATUS[d.status]}</span>}
                 </td>
@@ -123,7 +124,10 @@ export function DocumentsGrid({ rows: given, profile, rights, change, tools }: {
                 <td>{d.updated}</td>
                 {rights.canEdit && (
                   <td>
-                    {mayChange(d, "accept") && <button type="button" className="btn btn-sm" disabled={busy} title="Take this AI draft as your own" aria-label={`Accept ${d.title}`} onClick={() => apply([d], "accept")}>Accept</button>}
+                    <div className="setting-buttons">
+                      {mayChange(d, "accept", rights) && <button type="button" className="btn btn-sm" disabled={busy} title="Take this AI draft as your own" aria-label={`Accept ${d.title}`} onClick={() => apply([d], "accept")}>Accept</button>}
+                      {mayChange(d, "approved", rights) && <button type="button" className="btn btn-sm" disabled={busy} aria-label={`Approve ${d.title}`} onClick={() => apply([d], "approved")}>Approve</button>}
+                    </div>
                   </td>
                 )}
               </tr>
@@ -134,7 +138,7 @@ export function DocumentsGrid({ rows: given, profile, rights, change, tools }: {
       </div>
       {rows.length === 0
         ? <p>No documents yet. Ask your AI assistant for <code>pv-vision</code>, <code>pv-strategy</code> or <code>pv-northstar</code>, and the draft appears here.</p>
-        : rights.canEdit && <p className="hint">Accept takes an AI draft as your own. It does not approve the document.</p>}
+        : rights.canEdit && <p className="hint">Accept takes an AI draft as your own. Approving needs the Approver permission, and a later change to the text sends the document back to review.</p>}
     </div>
   );
 }

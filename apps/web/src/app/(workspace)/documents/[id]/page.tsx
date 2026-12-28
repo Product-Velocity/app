@@ -36,7 +36,7 @@ export default async function WorkspaceDocumentPage({ params }: { params: Promis
         {docKindLabel(doc.kind)} · {STATUS[doc.status] ?? doc.status}{doc.ai_draft ? " · AI draft: a person has not accepted it yet" : ""} · version {doc.version} · updated {day(doc.updated_at)}
         {doc.ai_tool ? ` · written by ${by(doc.ai_tool, doc.ai_model)}` : ""}
       </p>
-      {canEditItems(active.role) && <DocumentControls id={doc.id} status={doc.status} aiDraft={doc.ai_draft} />}
+      {canEditItems(active.role) && <DocumentControls id={doc.id} status={doc.status} aiDraft={doc.ai_draft} isApprover={active.isApprover} />}
       {canPublish && (site || conf.pages.has(doc.id)) && (
         <CompanyDocConfluence
           doc={{ id: doc.id, title: doc.title, version: doc.version, aiDraft: doc.ai_draft, characters: doc.body.length }}

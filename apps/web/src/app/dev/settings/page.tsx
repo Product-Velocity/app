@@ -11,7 +11,7 @@ import { ACCESS_TABS, AccessView } from "@/app/platform/settings/view";
 import { CONFLUENCE_REQUIRED } from "@/lib/atlassian/oauth";
 import { HarnessShell } from "../accounts/shell";
 
-/** Test page for the settings pages of issue #833, with fictional data. ?page=ai|profile|confluence|github|documents|access, &tab=, &role=member, &empty=1. Only in the test build. */
+/** Test page for the settings pages of issue #833, with fictional data. ?page=ai|profile|confluence|github|documents|access, &tab=, &role=member, &approver=1, &empty=1. Only in the test build. */
 export default async function SettingsHarness({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (process.env.NEXT_PUBLIC_E2E_HARNESS !== "1") notFound();
   const q = await searchParams;
@@ -36,7 +36,7 @@ export default async function SettingsHarness({ searchParams }: { searchParams: 
     if (q.page === "documents") {
       const kinds = ["Vision", "Strategy", "North star", "Weekly update"];
       const docs = empty ? [] : Array.from({ length: 12 }, (_, n) => ({ id: `d${n}`, title: `${kinds[n % 4]} ${n + 1}`, kind: kinds[n % 4]!, status: (["draft", "in_review", "approved"] as const)[n % 3]!, aiDraft: n % 3 === 0, version: n + 1, updated: "12 Dec 2026", confluence: n === 1 ? "Up to date" : null }));
-      return <div className="page-full settings-page"><SettingsHeader title="Documents" base="/documents" /><HarnessDocuments canEdit={admin} profile={{ state: empty ? "none" : "confirmed", aiDraft: false, updated: empty ? null : "1 Dec 2026", version: empty ? null : 3 }} rows={docs} /></div>;
+      return <div className="page-full settings-page"><SettingsHeader title="Documents" base="/documents" /><HarnessDocuments canEdit={admin} isApprover={q.approver === "1"} profile={{ state: empty ? "none" : "confirmed", aiDraft: false, updated: empty ? null : "1 Dec 2026", version: empty ? null : 3 }} rows={docs} /></div>;
     }
     if (q.page === "access") return <AccessView tab={parseTab(ACCESS_TABS, q.tab)} defaultLevel="read_write" selfId="u1" notice={null} admins={[{ id: "u1", name: "Pat Owner", email: "pat@productvelocity.test", level: null }, { id: "u2", name: "Robin Support", email: "robin@productvelocity.test", level: "read_only" }]} log={[{ id: 1, when: "1 Dec 2026, 09:00", who: "Pat Owner", email: "pat@productvelocity.test", what: "Access of one admin", from: "default", to: "read only" }]} />;
     const tab = parseTab(aiTabs(admin), q.tab);

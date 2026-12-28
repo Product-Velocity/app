@@ -74,10 +74,25 @@ test("documents are a grid with filters, search and a status in the row", async 
   await page.getByRole("button", { name: "All 12" }).click();
   await page.getByLabel("Status of Vision 1", { exact: true }).selectOption("in_review");
   await expect(page.getByRole("status")).toContainText("“Vision 1” is in review.");
-  // approved at a gate, nowhere else: no Approve anywhere and no way to change an approved document here
+  // without the Approver permission: no Approve anywhere and no way to change an approved document
   await expect(page.getByRole("button", { name: /^Approve(?!d)/ })).toHaveCount(0);
   await expect(page.getByLabel("Status of North star 3")).toHaveCount(0);
   await expect(page.locator("option", { hasText: "Approved" })).toHaveCount(0);
+});
+
+test("an Approver approves in the row or for several, and can take it back", async ({ page }) => {
+  await page.goto(open("documents&approver=1"));
+  await page.getByRole("button", { name: "Approve Vision 1", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("“Vision 1” is approved.");
+  await expect(page.getByLabel("Status of Vision 1", { exact: true })).toHaveValue("approved");
+  await expect(page.getByRole("button", { name: "Accept Vision 1", exact: true })).toHaveCount(0); // approving also accepts the AI draft
+  await page.getByLabel("Status of Vision 1", { exact: true }).selectOption("in_review");
+  await expect(page.getByRole("status")).toContainText("“Vision 1” is in review.");
+  await page.getByRole("checkbox", { name: "Select all shown documents" }).check();
+  await page.getByRole("region", { name: "Batch actions" }).getByRole("button", { name: "Approve (8)" }).click();
+  await expect(page.getByRole("status")).toContainText("8 documents are approved.");
+  const r = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 
 test("a refused change to a document is put back and explained", async ({ page }) => {

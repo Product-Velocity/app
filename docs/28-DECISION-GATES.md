@@ -32,7 +32,7 @@ Phases: **Discover, Define, Build, Test, Experiment, Roll-out, Completed.** **Su
 | **B** | Define and Build | Do we commit to build it? | Approves the PRD; phase becomes Build; **Ready for build** shows until the tracker starts; offers the tracker handover |
 | **C** | Experiment and Roll-out | Did the experiment pass; may it roll out? | Phase becomes Roll-out |
 
-- **Gate B approval is the PRD approval.** A document is never approved anywhere else. There is no Spec Status field any more: the PRD includes the spec.
+- **Gate B approval is the PRD approval.** An initiative document is never approved anywhere else. **Company documents** (vision, strategy and others under Documents) belong to no initiative and pass no gate: an Approver approves them on the Documents page (Ashu, 2026-12-28, `docs/decisions/2026-12-28-approve-company-documents.md`). There is no Spec Status field any more: the PRD includes the spec.
 - The outcome review at +30, +60 and +90 days is **not** a gate.
 - Between gates, moves (Build to Test, Test to Experiment, Roll-out to Completed) need a Creator or above, and stage validation (required fields per stage) still applies. When the tracker says the build is done (closed as completed), Needs attention **suggests** moving to Test; one click accepts it. Nothing moves by itself.
 
